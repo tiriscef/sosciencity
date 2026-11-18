@@ -38,7 +38,7 @@ local get_building_details = Buildings.get
 local has_power = Subentities.has_power
 local set_effects = Effects.set
 
-local evaluate_workforce = Workforce.evaluate_workforce
+local evaluate_workforce = Workforce.evaluate
 
 ---------------------------------------------------------------------------------------------------
 -- << lua state lifecycle stuff >>

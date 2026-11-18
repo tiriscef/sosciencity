@@ -12,7 +12,7 @@ local Subentities = require("classes.subentities")
 local Workforce = require("classes.inhabitants.workforce")
 
 local has_power = Subentities.has_power
-local evaluate_workforce = Workforce.evaluate_workforce
+local evaluate_workforce = Workforce.evaluate
 
 -- 1000 mixtapes: 156%
 -- 10000 mixtapes: 200%

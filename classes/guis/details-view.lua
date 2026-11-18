@@ -154,7 +154,7 @@ local function update_general_building_details(container, entry, player_id)
             building_data["staff-target-input"].text = tostring(target_count)
         end
 
-        local staff_performance = Workforce.evaluate_workforce(entry)
+        local staff_performance = Workforce.evaluate(entry)
         Datalist.set_kv_pair_value(
             building_data,
             "staff-performance",

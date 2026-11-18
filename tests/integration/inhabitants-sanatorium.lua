@@ -313,7 +313,7 @@ Tirislib.Testing.add_test_case(
         Inhabitants.update_free_space_status(normal_house)
         Inhabitants.update_free_space_status(sanatorium)
 
-        local immigrants = InhabitantGroup.new_immigrant_group(Type.clockwork, 5)
+        local immigrants = InhabitantGroup.new_immigrants(Type.clockwork, 5)
         Inhabitants.distribute(immigrants, false, MoveCause.immigration)
 
         Assert.greater_than(normal_house[EK.inhabitants], 0, "normal house should receive inhabitants despite lower priority than sanatorium")
@@ -330,7 +330,7 @@ Tirislib.Testing.add_test_case(
         sanatorium[EK.is_sanatorium] = true
         Inhabitants.update_free_space_status(sanatorium)
 
-        local immigrants = InhabitantGroup.new_immigrant_group(Type.clockwork, 5)
+        local immigrants = InhabitantGroup.new_immigrants(Type.clockwork, 5)
         Inhabitants.distribute(immigrants, false, MoveCause.immigration)
 
         Assert.greater_than(sanatorium[EK.inhabitants], 0, "sanatorium should accept inhabitants when it is the only available house")

@@ -17,7 +17,7 @@ local Workforce = require("classes.inhabitants.workforce")
 local min = math.min
 local max = math.max
 
-local evaluate_workforce = Workforce.evaluate_workforce
+local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local get_building_details = Buildings.get
 local set_crafting_machine_performance = Entity.set_crafting_machine_performance

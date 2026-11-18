@@ -203,7 +203,7 @@ function Inhabitants.migration_wave(immigration_port_details)
         capacity = capacity - count_immigrated
         immigration[caste] = immigration[caste] - count_immigrated
 
-        local immigrants = InhabitantGroup.new_immigrant_group(caste, count_immigrated)
+        local immigrants = InhabitantGroup.new_immigrants(caste, count_immigrated)
 
         Inhabitants.add_to_city(immigrants, MoveCause.immigration)
     end
@@ -268,7 +268,7 @@ end
 function Inhabitants.try_allow_for_caste(entry, caste_id, loud)
     if
         entry[EK.type] == Type.empty_house and is_researched(caste_id) and
-            HousingCore.allowes_caste(HousingCore.get(entry), caste_id)
+            HousingCore.allows_caste(HousingCore.get(entry), caste_id)
      then
         local saved_comfort = entry[EK.current_comfort]
         local saved_target = entry[EK.target_comfort]

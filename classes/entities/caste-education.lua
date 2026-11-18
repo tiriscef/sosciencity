@@ -42,7 +42,7 @@ function CasteEducation.is_education_recipe(recipe)
 end
 
 local function update_caste_education_building(entry)
-    if Workforce.get_workforce_count(entry) > 0 then
+    if Workforce.count_workers(entry) > 0 then
         set_active(entry, true)
     else
         set_active(entry, false, {diode = defines.entity_status_diode.red, label = {"sosciencity.no-students"}})

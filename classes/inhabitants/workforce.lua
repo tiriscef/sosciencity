@@ -225,7 +225,7 @@ Workforce.unemploy_all_inhabitants = unemploy_all_inhabitants
 --- Looks for employees if this entry needs them, or fires them if there are too many.
 --- @param manufactory Entry with workforce
 --- @param workforce table workforce specification
-function Workforce.update_workforce(manufactory, workforce)
+function Workforce.update(manufactory, workforce)
     local nominal_count = manufactory[EK.target_worker_count] or workforce.count
     local current_workers = manufactory[EK.worker_count]
 
@@ -247,7 +247,7 @@ end
 --- Returns a percentage on how satisfied the given building's need for workers is.
 --- @param manufactory Entry
 --- @return number ratio between 0 and 1+
-function Workforce.evaluate_workforce(manufactory)
+function Workforce.evaluate(manufactory)
     local workforce = get_building_details(manufactory).workforce
 
     if not workforce then
@@ -301,7 +301,7 @@ end
 --- Returns the count of employed workers this building has.
 --- @param manufactory Entry
 --- @return integer
-function Workforce.get_workforce_count(manufactory)
+function Workforce.count_workers(manufactory)
     local workers = 0
 
     for unit_number, worker_count in pairs(manufactory[EK.workers]) do

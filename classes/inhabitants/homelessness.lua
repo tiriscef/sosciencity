@@ -68,7 +68,7 @@ local function try_occupy_empty_housing()
         local empty_houses = {}
 
         for _, empty_house in Register.iterate_type(Type.empty_house) do
-            if empty_house[EK.is_liveable] and HousingCore.allowes_caste(get_housing_details(empty_house), caste_id) then
+            if empty_house[EK.is_liveable] and HousingCore.allows_caste(get_housing_details(empty_house), caste_id) then
                 empty_houses[#empty_houses + 1] = empty_house
             end
         end

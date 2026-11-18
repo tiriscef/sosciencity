@@ -15,7 +15,7 @@ local Subentities = require("classes.subentities")
 local Workforce = require("classes.inhabitants.workforce")
 
 local get_building_details = Buildings.get
-local evaluate_workforce = Workforce.evaluate_workforce
+local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local has_power = Subentities.has_power
 local try_get = Register.try_get

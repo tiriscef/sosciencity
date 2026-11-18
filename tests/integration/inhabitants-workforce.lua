@@ -18,7 +18,7 @@ Tirislib.Testing.add_test_case(
         local hospital = Helpers.create_and_register(test_surface, "test-hospital", {5, 0})
         local workforce = Buildings.get(hospital).workforce
 
-        Workforce.update_workforce(hospital, workforce)
+        Workforce.update(hospital, workforce)
 
         Assert.greater_than(hospital[EK.worker_count], 0, "hospital should have hired workers")
     end,
@@ -37,7 +37,7 @@ Tirislib.Testing.add_test_case(
     function()
         local hospital = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
 
-        local ratio = Workforce.evaluate_workforce(hospital)
+        local ratio = Workforce.evaluate(hospital)
 
         Assert.equals(ratio, 0, "workforce ratio should be 0 with no workers")
     end,
@@ -58,9 +58,9 @@ Tirislib.Testing.add_test_case(
         local hospital = Helpers.create_and_register(test_surface, "test-hospital", {5, 0})
         local workforce = Buildings.get(hospital).workforce
 
-        Workforce.update_workforce(hospital, workforce)
+        Workforce.update(hospital, workforce)
 
-        local ratio = Workforce.evaluate_workforce(hospital)
+        local ratio = Workforce.evaluate(hospital)
 
         Assert.greater_than(ratio, 0, "workforce ratio should be above 0")
         Assert.less_than(ratio, 1, "workforce ratio should be below 1 with only 5 of 20 workers")
@@ -82,7 +82,7 @@ Tirislib.Testing.add_test_case(
         local hospital = Helpers.create_and_register(test_surface, "test-hospital", {5, 0})
         local workforce = Buildings.get(hospital).workforce
 
-        Workforce.update_workforce(hospital, workforce)
+        Workforce.update(hospital, workforce)
         Assert.greater_than(hospital[EK.worker_count], 0, "should have hired workers before clearing")
 
         Workforce.unemploy_all_workers(hospital)
@@ -112,7 +112,7 @@ Tirislib.Testing.add_test_case(
         local hospital = Helpers.create_and_register(test_surface, "test-hospital", {5, 0})
         local workforce = Buildings.get(hospital).workforce
 
-        Workforce.update_workforce(hospital, workforce)
+        Workforce.update(hospital, workforce)
 
         local after = Workforce.get_employable_count(house)
         Assert.less_than(after, before, "employable count should decrease after hiring")
@@ -134,7 +134,7 @@ Tirislib.Testing.add_test_case(
         local hospital = Helpers.create_and_register(test_surface, "test-hospital", {5, 0})
         local workforce = Buildings.get(hospital).workforce
 
-        Workforce.update_workforce(hospital, workforce)
+        Workforce.update(hospital, workforce)
 
         Assert.equals(hospital[EK.worker_count], 0, "hospital should not hire clockwork workers (needs plasma)")
     end,
@@ -200,7 +200,7 @@ Tirislib.Testing.add_test_case(
         local manufactory = Helpers.create_and_register(test_surface, "test-ember-manufactory", {5, 0})
         local workforce = Buildings.get(manufactory).workforce
 
-        Workforce.update_workforce(manufactory, workforce)
+        Workforce.update(manufactory, workforce)
         Assert.greater_than(manufactory[EK.worker_count], 0, "should have hired workers before strike")
 
         -- force happiness below full_strike_threshold (Ember: 2) and run update
@@ -229,7 +229,7 @@ Tirislib.Testing.add_test_case(
         local manufactory = Helpers.create_and_register(test_surface, "test-orchid-manufactory", {5, 0})
         local workforce = Buildings.get(manufactory).workforce
 
-        Workforce.update_workforce(manufactory, workforce)
+        Workforce.update(manufactory, workforce)
         Assert.greater_than(manufactory[EK.worker_count], 0, "should have hired workers before strike")
 
         -- force happiness below full_strike_threshold (Orchid: 1) and run update

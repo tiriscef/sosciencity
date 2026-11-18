@@ -62,7 +62,7 @@ local new_group = InhabitantGroup.new
 --- @param caste Type
 --- @param count integer
 --- @return InhabitantGroup
-function InhabitantGroup.new_immigrant_group(caste, count)
+function InhabitantGroup.new_immigrants(caste, count)
     count = count or 0
 
     return {

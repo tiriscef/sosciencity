@@ -35,7 +35,7 @@ end
 --- @param house HouseDefinition
 --- @param caste_id integer
 --- @return boolean
-function HousingCore.allowes_caste(house, caste_id)
+function HousingCore.allows_caste(house, caste_id)
     return Housing.allows_caste(house, castes[caste_id])
 end
 

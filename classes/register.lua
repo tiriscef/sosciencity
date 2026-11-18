@@ -101,7 +101,7 @@ local function set_locals()
     unsubscribe_neighborhood = Neighborhood.unsubscribe_all
     remove_notifications = Communication.remove_notifications
 
-    update_workforce = late_require("classes.inhabitants.workforce").update_workforce
+    update_workforce = late_require("classes.inhabitants.workforce").update
 end
 
 function Register.init()

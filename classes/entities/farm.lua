@@ -18,7 +18,7 @@ local Register = require("classes.register")
 local Workforce = require("classes.inhabitants.workforce")
 
 local get_building_details = Buildings.get
-local evaluate_workforce = Workforce.evaluate_workforce
+local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local set_crafting_machine_performance = Entity.set_crafting_machine_performance
 local multiply_percentages = Entity.multiply_percentages

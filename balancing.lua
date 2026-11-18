@@ -169,7 +169,7 @@ local function write_files()
             local res = name .. ";" .. size .. ";" .. housing.room_count .. ";" .. housing.room_count / size .. ";" .. housing.comfort .. ";" .. get_housing_level(name) .. ";"
 
             for caste_id, caste in pairs(Castes.values) do
-                if housing.is_improvised or HousingCore.allowes_caste(housing, caste_id) then
+                if housing.is_improvised or HousingCore.allows_caste(housing, caste_id) then
                     local quality_assessment = 0
                     local preferences = caste.housing_preferences
                     for _, trait in pairs(housing.traits) do
