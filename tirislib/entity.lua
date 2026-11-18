@@ -362,15 +362,30 @@ local SPRITE_DATA_MAPS = {
     {"glow", {draw_as_glow = true}}
 }
 
+--- Set of the given map names, or nil (= every map) for nil.
+--- @param maps string[]|nil
+--- @return table|nil
+local function map_filter(maps)
+    if not maps then
+        return nil
+    end
+    local filter = {}
+    for _, name in pairs(maps) do
+        filter[name] = true
+    end
+    return filter
+end
+
 --- Animation of one direction of a sprite-data part.
 --- @param part table
+--- @param filter table|nil set of map names to use, nil for all
 --- @return AnimationPrototype
-local function animation_from_sprite_data(part)
+local function animation_from_sprite_data(part, filter)
     local layers = {}
 
     for _, map in pairs(SPRITE_DATA_MAPS) do
         local sheet = part.maps[map[1]]
-        if sheet then
+        if sheet and (not filter or filter[map[1]]) then
             local layer = {
                 filenames = sheet.filenames,
                 lines_per_file = sheet.lines_per_file or 1,
@@ -402,17 +417,21 @@ local SPRITE_DATA_DIRECTIONS = {"north", "east", "south", "west"}
 --- **maps**: one entry per map (diffuse, shadowmap, lightmap, glow) with its own **width**,
 --- **height**, **shift**, **filenames**, **line_length** and **lines_per_file** in px at 64 px/tile.\
 --- Parts of rotatable entities hold one such entry per direction (**north**, **east**, **south**,
---- **west**) and become an Animation4Way.
+--- **west**) and become an Animation4Way.\
+--- **maps** limits the animation to some maps, e.g. everything but the glow, when the glow is drawn
+--- separately as a working visualisation.
 --- @param part table
+--- @param maps string[]|nil names of the maps to use (diffuse, shadowmap, lightmap, glow), nil for all
 --- @return AnimationPrototype|Animation4Way
-function Tirislib.Entity.create_animation_from_sprite_data(part)
+function Tirislib.Entity.create_animation_from_sprite_data(part, maps)
+    local filter = map_filter(maps)
     if not part.north then
-        return animation_from_sprite_data(part)
+        return animation_from_sprite_data(part, filter)
     end
 
     local animation = {}
     for _, direction in pairs(SPRITE_DATA_DIRECTIONS) do
-        animation[direction] = animation_from_sprite_data(part[direction])
+        animation[direction] = animation_from_sprite_data(part[direction], filter)
     end
     return animation
 end
@@ -422,19 +441,69 @@ end
 --- ... instead of **animation**.
 --- @param part table
 --- @param properties table|nil further fields of the working visualisation (always_draw, ...)
+--- @param maps string[]|nil names of the maps to use (diffuse, shadowmap, lightmap, glow), nil for all
 --- @return WorkingVisualisation
-function Tirislib.Entity.create_working_visualisation_from_sprite_data(part, properties)
+function Tirislib.Entity.create_working_visualisation_from_sprite_data(part, properties, maps)
     local visualisation = Tirislib.Tables.copy(properties or {})
+    local filter = map_filter(maps)
 
     if part.north then
         for _, direction in pairs(SPRITE_DATA_DIRECTIONS) do
-            visualisation[direction .. "_animation"] = animation_from_sprite_data(part[direction])
+            visualisation[direction .. "_animation"] = animation_from_sprite_data(part[direction], filter)
         end
     else
-        visualisation.animation = animation_from_sprite_data(part)
+        visualisation.animation = animation_from_sprite_data(part, filter)
     end
 
     return visualisation
+end
+
+-- vanilla's chemical plant smoke: an outer and an inner plume. offset_y is the plume's own offset at scale 0.5
+-- (vanilla writes it with util.by_pixel, i.e. 32 px per tile), so the plume rises from the given position.
+local SMOKE_PLUMES = {
+    {filename = "__base__/graphics/entity/chemical-plant/chemical-plant-smoke-outer.png", width = 90, height = 188,
+        offset_y = -40 / 32},
+    {filename = "__base__/graphics/entity/chemical-plant/chemical-plant-smoke-inner.png", width = 40, height = 84,
+        offset_y = -14 / 32}
+}
+
+--- Creates working visualisations of vanilla's chemical plant smoke, two per source (outer and inner plume),
+--- shown only while the machine works and fading out when it stops.\
+--- Every source has a **position** (tiles from the entity centre, where the smoke comes out) and optionally
+--- **scale** (0.5 = vanilla size) and **tint**, which override the defaults.
+--- @param sources table[]
+--- @param defaults table|nil scale and tint for sources that don't set them
+--- @return WorkingVisualisation[]
+function Tirislib.Entity.create_smoke_visualisations(sources, defaults)
+    defaults = defaults or {}
+    local visualisations = {}
+
+    for _, source in pairs(sources) do
+        local scale = source.scale or defaults.scale or 0.5
+        local tint = source.tint or defaults.tint
+        local x, y = source.position[1], source.position[2]
+
+        for _, plume in pairs(SMOKE_PLUMES) do
+            visualisations[#visualisations + 1] = {
+                fadeout = true,
+                constant_speed = true,
+                render_layer = "wires",
+                animation = {
+                    filename = plume.filename,
+                    frame_count = 47,
+                    line_length = 16,
+                    width = plume.width,
+                    height = plume.height,
+                    animation_speed = 0.5,
+                    shift = {x, y + plume.offset_y * scale / 0.5},
+                    tint = tint,
+                    scale = scale
+                }
+            }
+        end
+    end
+
+    return visualisations
 end
 
 --- Creates a picture from the static part of a sprite-data.lua, for entities that take a Sprite

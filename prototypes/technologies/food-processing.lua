@@ -63,8 +63,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "smokehouse",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/smokehouse.png",
+    icon_size = 128,
     -- gated by population
     enabled = false,
     prerequisites = {"smoking", "orchid-caste", "clockwork-caste", "chemical-science-pack"},

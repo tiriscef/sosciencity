@@ -1,7 +1,9 @@
+local sprites = require("__sosciencity-graphics__.graphics.entity.smokehouse.sprite-data")
+
 Tirislib.Item.create {
     type = "item",
     name = "smokehouse",
-    use_placeholder_icon = true,
+    icon = "__sosciencity-graphics__/graphics/icon/smokehouse.png",
     icon_size = 64,
     subgroup = "sosciencity-food-buildings",
     order = "dab",
@@ -23,9 +25,9 @@ Tirislib.RecipeGenerator.create {
     unlock = "smokehouse"
 }
 
--- TODO: sprite. The placeholder picture is stretched to the size of the building.
-local placeholder_picture = Tirislib.Entity.get_placeholder_picture()
-placeholder_picture.scale = 4 * 32 / placeholder_picture.width
+local SMOKE_TINT = {r = 0.52, g = 0.48, b = 0.44, a = 0.9}
+local STACK_SMOKE_SCALE = 0.38
+local LEAK_SMOKE_SCALE = 0.18
 
 Tirislib.Entity.create {
     type = "assembling-machine",
@@ -40,7 +42,22 @@ Tirislib.Entity.create {
     close_sound = {filename = "__base__/sound/machine-close.ogg", volume = 0.75},
     allowed_effects = {"productivity", "consumption", "speed", "pollution"},
     graphics_set = {
-        animation = placeholder_picture
+        animation = Tirislib.Entity.create_animation_from_sprite_data(
+            sprites.static, {"diffuse", "shadowmap", "lightmap"}
+        ),
+        working_visualisations = Tirislib.Arrays.merge(
+            -- ember window and the smouldering chamber only glow while working
+            {Tirislib.Entity.create_working_visualisation_from_sprite_data(sprites.static, {fadeout = true}, {"glow"})},
+            -- positions in tiles from the entity centre, measured in smokehouse.blend
+            Tirislib.Entity.create_smoke_visualisations(
+                {
+                    {position = {1.148, -3.872}, scale = STACK_SMOKE_SCALE}, -- stack
+                    {position = {0.948, -2.669}}, -- taped flange on the exhaust header
+                    {position = {-0.299, -0.234}} -- top seal of the closed chamber door
+                },
+                {scale = LEAK_SMOKE_SCALE, tint = SMOKE_TINT}
+            )
+        )
     },
     crafting_speed = 2,
     crafting_categories = {"sosciencity-smoking"},

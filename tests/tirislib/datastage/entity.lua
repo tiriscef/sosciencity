@@ -426,3 +426,63 @@ Tirislib.Testing.add_test_case(
         Assert.is_nil(properties.animation, "the properties table stays untouched")
     end
 )
+
+Tirislib.Testing.add_test_case(
+    "Entity.create_animation_from_sprite_data only uses the maps it's given",
+    "lib.entity",
+    function()
+        local part = {
+            maps = {
+                diffuse = sprite_data_sheet("diffuse"),
+                shadowmap = sprite_data_sheet("shadowmap"),
+                glow = sprite_data_sheet("glow")
+            }
+        }
+
+        local without_glow = Tirislib.Entity.create_animation_from_sprite_data(part, {"diffuse", "shadowmap"})
+        Assert.equals(#without_glow.layers, 2)
+        Assert.equals(without_glow.layers[1].filenames, {"__test__/diffuse.png"})
+        Assert.equals(without_glow.layers[2].filenames, {"__test__/shadowmap.png"})
+
+        local glow = Tirislib.Entity.create_working_visualisation_from_sprite_data(part, {fadeout = true}, {"glow"})
+        Assert.equals(#glow.animation.layers, 1)
+        Assert.is_true(glow.animation.layers[1].draw_as_glow)
+        Assert.is_true(glow.fadeout)
+
+        local rotatable = Tirislib.Entity.create_animation_from_sprite_data(directional_sprite_data(), {"glow"})
+        Assert.equals(#rotatable.north.layers, 0, "a part without the map gets no layer")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.create_smoke_visualisations makes an outer and an inner plume per source",
+    "lib.entity",
+    function()
+        local tint = {r = 0.5, g = 0.5, b = 0.5}
+        local visualisations = Tirislib.Entity.create_smoke_visualisations(
+            {
+                {position = {1, -2}},
+                {position = {0, 0}, scale = 0.25, tint = {r = 1, g = 0, b = 0}}
+            },
+            {scale = 0.5, tint = tint}
+        )
+
+        Assert.equals(#visualisations, 4)
+        for _, visualisation in pairs(visualisations) do
+            Assert.is_true(visualisation.fadeout)
+            Assert.is_nil(visualisation.always_draw, "smoke only while working")
+        end
+
+        -- default scale: the outer plume keeps vanilla's offset of 40 px at 32 px per tile
+        local outer = visualisations[1].animation
+        Assert.equals(outer.scale, 0.5)
+        Assert.equals(outer.tint, tint)
+        Assert.equals(outer.shift, {1, -2 - 40 / 32})
+
+        -- a source's own scale and tint win; the offset shrinks with the plume
+        local small = visualisations[3].animation
+        Assert.equals(small.scale, 0.25)
+        Assert.equals(small.tint, {r = 1, g = 0, b = 0})
+        Assert.equals(small.shift, {0, -20 / 32})
+    end
+)
