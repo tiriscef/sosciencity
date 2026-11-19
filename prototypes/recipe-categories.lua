@@ -109,6 +109,10 @@ Tirislib.Prototype.batch_create {
     },
     {
         type = "recipe-category",
+        name = "sosciencity-apiary"
+    },
+    {
+        type = "recipe-category",
         name = "sosciencity-fermentation-tank"
     },
     {

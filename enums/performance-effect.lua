@@ -43,5 +43,7 @@ PE.biomass = 18
 PE.power = 19
 --- culture bonus from city-wide mixtape production (nightclub)
 PE.culture_bonus = 20
+PE.forage = 21
+PE.pollination = 22
 
 return PE

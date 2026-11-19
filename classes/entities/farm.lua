@@ -9,6 +9,7 @@ local Biology = require("constants.biology")
 local Buildings = require("constants.buildings")
 local Time = require("constants.time")
 
+local Apiary = require("classes.entities.apiary")
 local Entity = require("classes.entity")
 local Fertilization = require("classes.entities.fertilization")
 local Inhabitants = require("classes.inhabitants")
@@ -137,6 +138,12 @@ local function update_farm(entry, delta_ticks)
         record_effect(effects, PE.pruning, pruning_bonus, Dim.productivity, Comb.flat)
     end
 
+    local pollination_bonus = Apiary.get_pollination_bonus(entry)
+    if pollination_bonus > 0 then
+        productivity = multiply_percentages(productivity, pollination_bonus)
+        record_effect(effects, PE.pollination, pollination_bonus, Dim.productivity, Comb.flat)
+    end
+
     -- species-dependent effects: required-module gate, growth variance, persistent biomass
     if species_name then
         local flora_details = flora[species_name]
@@ -198,6 +205,12 @@ local function build_farm_report(entry)
     if pruning_bonus > 0 then
         productivity = multiply_percentages(productivity, pruning_bonus)
         record_effect(effects, PE.pruning, pruning_bonus, Dim.productivity, Comb.flat)
+    end
+
+    local pollination_bonus = Apiary.get_pollination_bonus(entry)
+    if pollination_bonus > 0 then
+        productivity = multiply_percentages(productivity, pollination_bonus)
+        record_effect(effects, PE.pollination, pollination_bonus, Dim.productivity, Comb.flat)
     end
 
     local species_name = entry[EK.species]

@@ -200,3 +200,11 @@ CityView.add_page {
     creator = BuildingOverview.make_creator("tree-tappers"),
     enabler = BuildingOverview.make_enabler("tree-tappers")
 }
+
+CityView.add_page {
+    name = "apiaries",
+    category = "buildings",
+    localised_name = {"city-view.apiaries"},
+    creator = BuildingOverview.make_creator("apiaries"),
+    enabler = BuildingOverview.make_enabler("apiaries")
+}

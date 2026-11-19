@@ -90,6 +90,21 @@ Tirislib.Technology.create {
 }
 
 Tirislib.Technology.create {
+    name = "beekeeping",
+    icon = Tirislib.Prototype.placeholder_icon,
+    icon_size = 64,
+    prerequisites = {"open-environment-farming", "orchid-caste", "logistic-science-pack"},
+    unit = {
+        count = 97,
+        ingredients = {
+            {"automation-science-pack", 1},
+            {"logistic-science-pack", 1}
+        },
+        time = 20
+    }
+}
+
+Tirislib.Technology.create {
     name = "robo-plant-care",
     icon = "__sosciencity-graphics__/graphics/technology/robo-plant-care.png",
     icon_size = 128,

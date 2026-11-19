@@ -101,10 +101,13 @@ Entity.MINIMUM_PERFORMANCE = MINIMUM_PERFORMANCE
 
 --- Sets the performance of a crafting machine entry, updating its active status and effects.
 --- Deactivates the entity if performance is below MINIMUM_PERFORMANCE.
+--- With **inactive_status**, the entity shows it while deactivated instead of "Disabled by script", and the
+--- status is cleared while it works. Without it, the custom status is left alone (others may own it).
 --- @param entry Entry
 --- @param performance number 0-1+ performance factor
 --- @param productivity integer? optional productivity bonus percentage
-local function set_crafting_machine_performance(entry, performance, productivity)
+--- @param inactive_status CustomEntityStatus? the reason the machine stands still at too little performance
+local function set_crafting_machine_performance(entry, performance, productivity, inactive_status)
     entry[EK.performance] = performance
 
     local entity = entry[EK.entity]
@@ -114,6 +117,10 @@ local function set_crafting_machine_performance(entry, performance, productivity
     entry[EK.active] = is_active
     entity.disabled_by_script = not is_active
     Subentities.set_active(entry, is_active)
+
+    if inactive_status then
+        entity.custom_status = (not is_active) and inactive_status or nil
+    end
 
     if is_active then
         set_effects(entry, {speed = get_speed_from_performance(performance), productivity = productivity})

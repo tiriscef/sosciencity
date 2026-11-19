@@ -256,6 +256,13 @@ Sosciencity.configure_building("test-farm")
 
 -- Void energy so entity.status == working as soon as a recipe is set, without needing
 -- a power network on the test surface.
+create_test_assembling_machine("closed-farm", {"sosciencity-farming-annual", "sosciencity-farming-perennial"})
+Sosciencity.configure_building("test-closed-farm")
+create_test_assembling_machine("forageless-farm", {"sosciencity-farming-annual", "sosciencity-farming-perennial"})
+Sosciencity.configure_building("test-forageless-farm")
+create_test_assembling_machine("apiary", {"sosciencity-apiary"}, {type = "void"})
+Sosciencity.configure_building("test-apiary")
+
 create_test_assembling_machine("animal-farm", {"sosciencity-animal-farming"}, {type = "void"})
 Sosciencity.configure_building("test-animal-farm")
 

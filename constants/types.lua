@@ -398,7 +398,8 @@ Types.definitions = {
         subscriptions = {
             [Type.fertilization_station] = ConnectionType.from_neighbor,
             [Type.pruning_station] = ConnectionType.from_neighbor,
-            [Type.tree_tapper] = ConnectionType.from_neighbor
+            [Type.tree_tapper] = ConnectionType.from_neighbor,
+            [Type.apiary] = ConnectionType.from_neighbor
         },
         needs_huwan_habitat = true
     },
@@ -423,6 +424,15 @@ Types.definitions = {
     [Type.pruning_station] = {
         localised_name = {"sosciencity.pruning-station"},
         localised_description = {"sosciencity.explain-pruning-station"},
+        is_civil = true,
+        subscriptions = {
+            [Type.farm] = ConnectionType.to_neighbor
+        },
+        signature_color = Color.yellowish_green
+    },
+    [Type.apiary] = {
+        localised_name = {"sosciencity.apiary"},
+        localised_description = {"sosciencity.explain-apiary"},
         is_civil = true,
         subscriptions = {
             [Type.farm] = ConnectionType.to_neighbor

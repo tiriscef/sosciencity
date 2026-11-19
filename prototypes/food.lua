@@ -389,6 +389,11 @@ local foods = {
         spoil_result = "expired-food"
     },
     {
+        -- no spoil time: honey keeps
+        name = "honey",
+        use_placeholder_icon = true
+    },
+    {
         name = "ortrot-syrup",
         use_placeholder_icon = true,
         spoil_ticks = 4 * Time.hour,
@@ -416,6 +421,20 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- << recipes >>
+
+-- honeycomb from the apiary: cut off the wax caps, spin out the honey
+Tirislib.RecipeGenerator.create {
+    results = {
+        {type = "item", name = "honey", amount = 2, product = true},
+        {type = "item", name = "wax", amount = 1}
+    },
+    ingredients = {
+        {type = "item", name = "honeycomb", amount = 1}
+    },
+    energy_required = 2,
+    unlock = "beekeeping",
+    auto_recycle = false
+}
 
 Tirislib.RecipeGenerator.create {
     results = {

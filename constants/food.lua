@@ -838,6 +838,18 @@ Food.values = {
         item_weight = 1,
         group = "fish-meat"
     },
+    ["honey"] = {
+        fat = 0,
+        carbohydrates = 82,
+        proteins = 0.3,
+        healthiness = 5,
+        food_category = "processed",
+        taste_category = Taste.fruity,
+        appeal = 7,
+        nutrition_tags = {[NutritionTag.carb_rich] = true},
+        item_weight = 1,
+        group = "honey"
+    },
     ["ortrot-syrup"] = {
         fat = 0.1,
         carbohydrates = 55,

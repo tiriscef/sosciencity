@@ -55,6 +55,10 @@ local biology_items = {
     {
         name = "pemtenn-extract",
         subgroup = "sosciencity-microorganism-products"
+    },
+    {
+        name = "honeycomb",
+        use_placeholder_icon = true
     }
 }
 
@@ -165,6 +169,20 @@ Tirislib.RecipeGenerator.create {
     energy_required = 1.6,
     allow_productivity = true,
     unlock = Unlocks.get_tech_name("sugar-cane"),
+    auto_recycle = false
+}
+
+Tirislib.RecipeGenerator.create {
+    results = {
+        {type = "item", name = "sugar", amount = 2}
+    },
+    ingredients = {
+        {type = "item", name = "honey", amount = 1}
+    },
+    category = "chemistry",
+    energy_required = 1.6,
+    allow_productivity = true,
+    unlock = "beekeeping",
     auto_recycle = false
 }
 

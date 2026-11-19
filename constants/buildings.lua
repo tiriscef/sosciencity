@@ -22,6 +22,8 @@ local Building = {}
 --- @field inhabitant_count integer? number of inhabitants the building needs to function (shown as a tooltip)
 --- @field recipe_visualisation RecipeVisualisationDefinition? shows what the building is currently working on (crafting machines only)
 --- @field taps integer? how many taps a tree tapper works at full performance
+--- @field forage_needed number? forage an apiary needs to work at full speed
+--- @field forage number? forage a farm offers to the apiaries in range while it grows something, shared by all of them; absent means bees find nothing there
 
 --- Definition table for a building's workforce
 --- @class WorkforceDefinition
@@ -58,10 +60,16 @@ Building.values = {
         type = Type.animal_farm,
         range = 50
     },
+    ["apiary"] = {
+        type = Type.apiary,
+        range = 20,
+        forage_needed = 2
+    },
     ["arboretum"] = {
         type = Type.farm,
         open_environment = true,
-        accepts_plant_care = true
+        accepts_plant_care = true,
+        forage = 1
     },
     ["architectural-office"] = {
         type = Type.manufactory,
@@ -102,6 +110,7 @@ Building.values = {
     },
     ["bloomhouse"] = {
         type = Type.farm,
+        forage = 0.5,
         workforce = {
             count = 2,
             castes = {Type.orchid},
@@ -196,7 +205,8 @@ Building.values = {
     ["farm"] = {
         type = Type.farm,
         open_environment = true,
-        accepts_plant_care = true
+        accepts_plant_care = true,
+        forage = 1
     },
     ["fertilization-station"] = {
         type = Type.fertilization_station,
@@ -273,7 +283,8 @@ Building.values = {
     },
     ["greenhouse"] = {
         type = Type.farm,
-        accepts_plant_care = true
+        accepts_plant_care = true,
+        forage = 0.5
     },
     ["groundwater-pump"] = {
         type = Type.waterwell,
@@ -437,7 +448,8 @@ Building.values = {
     },
     ["orangery"] = {
         type = Type.farm,
-        accepts_plant_care = true
+        accepts_plant_care = true,
+        forage = 0.5
     },
     ["orchid-food-factory"] = {
         type = Type.manufactory,
@@ -780,7 +792,8 @@ Building.values = {
     ["test-farm"] = {
         type = Type.farm,
         open_environment = true,
-        accepts_plant_care = true
+        accepts_plant_care = true,
+        forage = 1
     },
     ["test-fertilization-station"] = {
         type = Type.fertilization_station,
@@ -793,6 +806,18 @@ Building.values = {
         range = 10,
         slots = 5,
         eei = true
+    },
+    ["test-apiary"] = {
+        type = Type.apiary,
+        range = 10,
+        forage_needed = 2
+    },
+    ["test-closed-farm"] = {
+        type = Type.farm,
+        forage = 0.5
+    },
+    ["test-forageless-farm"] = {
+        type = Type.farm
     },
     ["test-tree-tapper"] = {
         type = Type.tree_tapper,

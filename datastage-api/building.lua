@@ -17,6 +17,7 @@ local range_descriptions = {
     [Type.fertilization_station] = {"range-description.plant-care-station"},
     [Type.pruning_station] = {"range-description.plant-care-station"},
     [Type.tree_tapper] = {"range-description.tree-tapper"},
+    [Type.apiary] = {"range-description.apiary"},
     [Type.salt_pond] = {"range-description.fishery"},
     [Type.hospital] = {"range-description.hospital"},
     [Type.improvised_hospital] = {"range-description.hospital"},

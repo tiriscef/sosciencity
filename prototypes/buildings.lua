@@ -1,5 +1,6 @@
 require("buildings.algae-farm")
 require("buildings.aquafarm")
+require("buildings.apiary")
 require("buildings.arboretum")
 require("buildings.architectural-office")
 require("buildings.atelier")
