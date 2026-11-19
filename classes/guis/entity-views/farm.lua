@@ -13,6 +13,7 @@ local Farm = require("classes.entities.farm")
 local Fertilization = require("classes.entities.fertilization")
 local Pruning = require("classes.entities.pruning")
 local TreeTapping = require("classes.entities.tree-tapping")
+local DevMode = require("classes.dev-mode")
 local Gui = require("classes.gui")
 local BuildingOverview = require("classes.guis.building-overview")
 local DetailsView = require("classes.guis.details-view")
@@ -89,6 +90,32 @@ local function update_farm(container, entry, player_id)
     end
 end
 
+local function create_farm_debug_tab(tabbed_pane, entry, player_id)
+    local content = Elements.Tabs.create(tabbed_pane, "debug", {"city-view.debug-tab"}, "sosciencity_details_tab")
+    local row = content.add {type = "flow", direction = "horizontal"}
+    row.style.vertical_align = "center"
+    row.style.horizontal_spacing = 6
+
+    row.add {type = "label", caption = {"sosciencity.biomass"}}
+    local textfield =
+        row.add {
+        type = "textfield",
+        numeric = true,
+        allow_decimal = false,
+        allow_negative = false
+    }
+    textfield.style.width = 80
+    textfield.text = tostring(floor(entry[EK.biomass] or 0))
+    Gui.register_element(textfield, entry[EK.unit_number], "debug_biomass", player_id)
+    row.add {
+        type = "button",
+        style = "red_button",
+        caption = {"city-view.debug-farm-set-biomass-go"},
+        tooltip = {"city-view.debug-farm-set-biomass-tooltip", table.concat(Biology.biomass_per_tap, ", ")},
+        tags = {sosciencity_gui_event = "debug_farm_set_biomass"}
+    }
+end
+
 local function create_farm(container, entry, player_id)
     local tabbed_pane = DetailsView.create_general(container, entry, player_id)
 
@@ -142,6 +169,10 @@ local function create_farm(container, entry, player_id)
 
     Datalist.add_kv_pair(building_data, "module")
 
+    if DevMode.is_active() then
+        create_farm_debug_tab(tabbed_pane, entry, player_id)
+    end
+
     update_farm(container, entry)
 end
 
@@ -158,6 +189,31 @@ Gui.set_checked_state_handler(
     function(event)
         local entry = Register.try_get(storage.details_view[event.player_index])
         entry[EK.pruning_mode] = event.element.state
+    end
+)
+
+Gui.set_click_handler(
+    "debug_farm_set_biomass",
+    function(event)
+        local entry = Register.try_get(storage.details_view[event.player_index])
+        if not entry then
+            return
+        end
+
+        local player = game.players[event.player_index]
+        local biomass = tonumber(Gui.get_element(entry[EK.unit_number], "debug_biomass", event.player_index).text)
+        if not biomass then
+            player.print({"city-view.debug-invalid-count"})
+            return
+        end
+        local flora_details = Biology.flora[entry[EK.species]]
+        if not (flora_details and flora_details.persistent) then
+            player.print({"city-view.debug-farm-set-biomass-noop"})
+            return
+        end
+
+        entry[EK.biomass] = biomass
+        player.print({"city-view.debug-farm-set-biomass-done", biomass})
     end
 )
 
