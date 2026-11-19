@@ -142,3 +142,153 @@ Tirislib.Testing.add_test_case(
         Assert.equals(ret, proto)
     end
 )
+
+---------------------------------------------------------------------------------------------------
+-- << append/prepend localised name and description >>
+
+local created_locale_prototypes = {}
+
+local creators = {
+    technology = Tirislib.Technology.create,
+    item = Tirislib.Item.create
+}
+
+local function create_locale_prototype(proto)
+    created_locale_prototypes[#created_locale_prototypes + 1] = proto
+    return (creators[proto.type] or Tirislib.Prototype.create)(proto)
+end
+
+local function create_locale_tech(name, fields)
+    local proto = {
+        type = "technology",
+        name = name,
+        unit = {count = 10, time = 30, ingredients = {{"automation-science-pack", 1}}},
+        effects = {}
+    }
+    for k, v in pairs(fields or {}) do
+        proto[k] = v
+    end
+    return create_locale_prototype(proto)
+end
+
+local function locale_setup()
+    created_locale_prototypes = {}
+end
+
+local function locale_teardown()
+    for _, proto in pairs(created_locale_prototypes) do
+        data.raw[proto.type][proto.name] = nil
+    end
+    created_locale_prototypes = {}
+end
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:append_localised_description stores the default description with the appended elements",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-append-default")
+
+        tech:append_localised_description("\n", {"extra"})
+
+        Assert.equals(tech.localised_description, {"", {"technology-description.test-tech-append-default"}, "\n", {"extra"}})
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:append_localised_description appends to an explicit description",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-append-explicit", {localised_description = {"custom"}})
+
+        tech:append_localised_description({"extra"})
+
+        Assert.equals(tech.localised_description, {"", {"custom"}, {"extra"}})
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:append_localised_description appends repeatedly",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-append-twice")
+
+        tech:append_localised_description({"first"})
+        tech:append_localised_description({"second"})
+
+        Assert.equals(tech.localised_description, {"", {"technology-description.test-tech-append-twice"}, {"first"}, {"second"}})
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:prepend_localised_description stores the default description after the prepended elements",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-prepend-default")
+
+        tech:prepend_localised_description({"before"}, "\n")
+
+        Assert.equals(tech.localised_description, {"", {"before"}, "\n", {"technology-description.test-tech-prepend-default"}})
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:append_localised_name and prepend_localised_name change the name",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-name")
+
+        tech:append_localised_name(" II")
+        tech:prepend_localised_name("Super ")
+
+        Assert.equals(tech.localised_name, {"", "Super ", {"technology-name.test-tech-name"}, " II"})
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:append_localised_description returns the prototype",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-append-chain")
+
+        Assert.equals(tech:append_localised_description({"extra"}), tech)
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:append_localised_description on an item doesn't change the description of its entity",
+    "lib.base-prototype",
+    function()
+        local entity_description = {"custom-entity-description"}
+        create_locale_prototype {
+            type = "simple-entity",
+            name = "test-locale-entity",
+            localised_description = entity_description
+        }
+        local item = create_locale_prototype {
+            type = "item",
+            name = "test-locale-item",
+            icon = "__base__/graphics/icons/iron-plate.png",
+            stack_size = 50,
+            place_result = "test-locale-entity"
+        }
+
+        item:append_localised_description({"extra"})
+
+        Assert.equals(item.localised_description, {"", {"custom-entity-description"}, {"extra"}})
+        Assert.equals(data.raw["simple-entity"]["test-locale-entity"].localised_description, {"custom-entity-description"})
+    end,
+    locale_setup,
+    locale_teardown
+)

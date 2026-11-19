@@ -34,18 +34,13 @@ local function apply_building_description(name, def)
     if not found then return end
 
     if def.power_usage then
-        entity.localised_description = entity:get_localised_description()
-
-        Tirislib.Locales.append(
-            entity.localised_description,
+        entity:append_localised_description(
             "\n\n",
             {"sosciencity-util.power-usage", tostring(def.power_usage * Time.second / 1000)}
         )
     end
 
     if def.workforce then
-        entity.localised_description = entity:get_localised_description()
-
         local castes =
             Tirislib.Luaq.from(def.workforce.castes):select(
             function(_, caste_id)
@@ -53,8 +48,7 @@ local function apply_building_description(name, def)
             end
         ):call(Tirislib.Locales.create_enumeration, nil, {"sosciencity.or"})
 
-        Tirislib.Locales.append(
-            entity.localised_description,
+        entity:append_localised_description(
             "\n\n",
             {
                 "sosciencity-util.workforce-" .. Types.get_workforce_noun(def.type, def.workforce),
@@ -72,10 +66,7 @@ local function apply_building_description(name, def)
     end
 
     if def.range then
-        entity.localised_description = entity:get_localised_description()
-
-        Tirislib.Locales.append(
-            entity.localised_description,
+        entity:append_localised_description(
             "\n\n",
             {
                 "sosciencity-util.official-looking-point",
@@ -86,11 +77,7 @@ local function apply_building_description(name, def)
         )
 
         if range_descriptions[def.type] then
-            Tirislib.Locales.append(
-                entity.localised_description,
-                "\n",
-                {"sosciencity.grey", range_descriptions[def.type]}
-            )
+            entity:append_localised_description("\n", {"sosciencity.grey", range_descriptions[def.type]})
         end
     end
 end

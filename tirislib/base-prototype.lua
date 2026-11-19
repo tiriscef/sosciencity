@@ -231,3 +231,50 @@ function Tirislib.BasePrototype:add_custom_tooltip(tooltip_table)
 
     return self
 end
+
+---------------------------------------------------------------------------------------------------
+-- << localisation >>
+-- The get_localised_* getters of the subclasses return a new table when the prototype has no explicit locale,
+-- so changing their result doesn't change the prototype. These methods store the locale first.
+
+--- Returns the prototype's own locale table for the given field, storing a copy of the getter's result if
+--- there was none. The copy matters because a getter can return another prototype's table (an item without a
+--- name of its own returns its entity's), which must not change with this one.
+local function own_locale(self, field, getter_name)
+    if not self[field] then
+        self[field] = Tirislib.Tables.recursive_copy(self[getter_name](self))
+    end
+    return self[field]
+end
+
+--- Appends the given elements to the localised name. Stores the default name first if there was none.
+--- Needs a subclass with get_localised_name.
+--- @return BasePrototype itself
+function Tirislib.BasePrototype:append_localised_name(...)
+    Tirislib.Locales.append(own_locale(self, "localised_name", "get_localised_name"), ...)
+    return self
+end
+
+--- Prepends the given elements to the localised name. Stores the default name first if there was none.
+--- Needs a subclass with get_localised_name.
+--- @return BasePrototype itself
+function Tirislib.BasePrototype:prepend_localised_name(...)
+    Tirislib.Locales.prepend(own_locale(self, "localised_name", "get_localised_name"), ...)
+    return self
+end
+
+--- Appends the given elements to the localised description. Stores the default description first if there was none.
+--- Needs a subclass with get_localised_description.
+--- @return BasePrototype itself
+function Tirislib.BasePrototype:append_localised_description(...)
+    Tirislib.Locales.append(own_locale(self, "localised_description", "get_localised_description"), ...)
+    return self
+end
+
+--- Prepends the given elements to the localised description. Stores the default description first if there was
+--- none. Needs a subclass with get_localised_description.
+--- @return BasePrototype itself
+function Tirislib.BasePrototype:prepend_localised_description(...)
+    Tirislib.Locales.prepend(own_locale(self, "localised_description", "get_localised_description"), ...)
+    return self
+end

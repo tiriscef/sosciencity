@@ -33,7 +33,5 @@ for tech_name, conditions in pairs(Unlocks.gated_technologies) do
         localised_conditions[#localised_conditions+1] = condition_fns[condition.type](condition)
     end
 
-    -- the getter returns a new table when the technology has no description of its own, so store it first
-    technology.localised_description = technology:get_localised_description()
-    Tirislib.Locales.append(technology.localised_description, table.unpack(localised_conditions))
+    technology:append_localised_description(table.unpack(localised_conditions))
 end
