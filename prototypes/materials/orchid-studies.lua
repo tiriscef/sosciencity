@@ -120,7 +120,8 @@ Tirislib.RecipeGenerator.create {
     energy_required = 6,
     ingredients = {
         {type = "item", name = "paper", amount = 2},
-        {type = "item", name = "wild-algae", amount = 1}
+        -- bait for the animals they watch
+        {type = "item", name = "food-leftovers", amount = 1}
     },
     unlock = "orchid-caste",
     auto_recycle = false
