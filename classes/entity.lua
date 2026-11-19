@@ -84,6 +84,16 @@ local function multiply_percentages(...)
 end
 Entity.multiply_percentages = multiply_percentages
 
+--- Effective slot count of a per-target slot building (pruning station, tree tapper) at the given performance.
+--- Performance is floored to the nearest 10% to damp tick-to-tick slot thrashing;
+--- shared between the updaters and the details GUIs.
+--- @param performance number
+--- @param max_slots integer slots at 100% performance
+--- @return integer
+function Entity.effective_slots(performance, max_slots)
+    return floor(max_slots * floor(performance * 10) / 10)
+end
+
 --- Performance below this is treated as a standstill instead of a very slow crawl.
 --- The value is nudged down a bit so that a performance of exactly 0.05 still counts as active.
 local MINIMUM_PERFORMANCE = 0.049999

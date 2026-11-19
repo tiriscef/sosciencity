@@ -19,20 +19,12 @@ local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local has_power = Subentities.has_power
 local try_get = Register.try_get
-local floor = math.floor
 
 --- Static class for plant-pruning mechanics.
 local Pruning = {}
 
 --- Productivity bonus % granted to a farm by an active pruning station.
 Pruning.productivity = 20 --%
-
---- Effective slot count for a pruning station at the given performance.
---- Performance is floored to the nearest 10% to damp tick-to-tick slot thrashing;
---- shared between the updater and the details GUI.
-function Pruning.effective_slots(performance, max_slots)
-    return floor(max_slots * floor(performance * 10) / 10)
-end
 
 --- Returns the productivity bonus % a farm currently receives from being pruned (0 if not pruned).
 --- Releases dangling claims when the claiming station is gone, inactive, or pruning mode is off.
@@ -108,7 +100,7 @@ Register.set_entity_updater(
         entry[EK.performance] = performance
 
         local max_slots = building_details.slots
-        local effective_slots = Pruning.effective_slots(performance, max_slots)
+        local effective_slots = Entity.effective_slots(performance, max_slots)
 
         local slots = entry[EK.slots]
         local unit_number = entry[EK.unit_number]

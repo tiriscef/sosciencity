@@ -7,6 +7,7 @@ local Type = require("enums.type")
 -- constants
 local Buildings = require("constants.buildings")
 
+local Entity = require("classes.entity")
 local Pruning = require("classes.entities.pruning")
 local BuildingOverview = require("classes.guis.building-overview")
 local DetailsView = require("classes.guis.details-view")
@@ -46,7 +47,7 @@ local function update_pruning_station(container, entry, player_id)
     local building_details = get_building_details(entry)
     local max_slots = building_details.slots
     local performance = entry[EK.performance] or 0
-    local effective_slots = Pruning.effective_slots(performance, max_slots)
+    local effective_slots = Entity.effective_slots(performance, max_slots)
     Datalist.set_kv_pair_value(
         building_data,
         "capacity",
@@ -89,7 +90,7 @@ BuildingOverview.register_type("pruning-stations", {
     stats_creator = function(flow, entry)
         BuildingOverview.generic_stats_creator(flow, entry)
         local max_slots = get_building_details(entry).slots
-        local effective_slots = Pruning.effective_slots(entry[EK.performance] or 0, max_slots)
+        local effective_slots = Entity.effective_slots(entry[EK.performance] or 0, max_slots)
         flow.add {
             type = "label",
             caption = {"sosciencity.show-slots-capped", #entry[EK.slots], effective_slots, max_slots}

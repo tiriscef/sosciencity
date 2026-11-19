@@ -4,7 +4,6 @@ local PK = require("enums.performance-key")
 
 local Helpers = require("tests.integration.helpers")
 local Farm = require("classes.entities.farm")
-local Pruning = require("classes.entities.pruning")
 local Entity = require("classes.entity")
 local Register = require("classes.register")
 local Assert = Tirislib.Testing.Assert
@@ -61,29 +60,29 @@ Tirislib.Testing.add_test_case(
 )
 
 ---------------------------------------------------------------------------------------------------
--- << Pruning.effective_slots >>
+-- << Entity.effective_slots >>
 
 Tirislib.Testing.add_test_case(
-    "Pruning.effective_slots returns max at full performance",
+    "Entity.effective_slots returns max at full performance",
     "integration|integration.farm",
     function()
-        Assert.equals(Pruning.effective_slots(1.0, 5), 5)
+        Assert.equals(Entity.effective_slots(1.0, 5), 5)
     end
 )
 
 Tirislib.Testing.add_test_case(
-    "Pruning.effective_slots returns 0 at zero performance",
+    "Entity.effective_slots returns 0 at zero performance",
     "integration|integration.farm",
     function()
-        Assert.equals(Pruning.effective_slots(0.0, 5), 0)
+        Assert.equals(Entity.effective_slots(0.0, 5), 0)
     end
 )
 
 Tirislib.Testing.add_test_case(
-    "Pruning.effective_slots scales linearly in 10% steps",
+    "Entity.effective_slots scales linearly in 10% steps",
     "integration|integration.farm",
     function()
-        Assert.equals(Pruning.effective_slots(0.5, 10), 5)
+        Assert.equals(Entity.effective_slots(0.5, 10), 5)
     end
 )
 
