@@ -15,6 +15,7 @@ local Inhabitants = require("classes.inhabitants")
 local Inventories = require("classes.inventories")
 local Pruning = require("classes.entities.pruning")
 local Register = require("classes.register")
+local TreeTapping = require("classes.entities.tree-tapping")
 local Workforce = require("classes.inhabitants.workforce")
 
 local get_building_details = Buildings.get
@@ -168,6 +169,8 @@ local function update_farm(entry, delta_ticks)
     end
 
     set_crafting_machine_performance(entry, performance, productivity)
+
+    TreeTapping.validate_farm(entry)
 end
 Register.set_entity_updater(Type.farm, update_farm)
 
@@ -245,6 +248,9 @@ local function copy_farm(source, destination)
 
     -- preserve claim back-reference; stations keep pointing at this farm because unit_number is stable
     destination[EK.pruned_by] = source[EK.pruned_by]
+    if source[EK.tapped_by] then
+        destination[EK.tapped_by] = Tirislib.Tables.copy(source[EK.tapped_by])
+    end
 end
 Register.set_entity_copy_handler(Type.farm, copy_farm)
 

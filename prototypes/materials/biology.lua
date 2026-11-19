@@ -1,3 +1,4 @@
+local Biology = require("constants.biology")
 local Unlocks = require("constants.unlocks")
 
 ---------------------------------------------------------------------------------------------------
@@ -166,6 +167,25 @@ Tirislib.RecipeGenerator.create {
     unlock = Unlocks.get_tech_name("sugar-cane"),
     auto_recycle = false
 }
+
+-- one recipe per tapped syrup, so every sugar consumer can take sugar from any of them
+for _, details in pairs(Biology.flora) do
+    if details.tapping then
+        Tirislib.RecipeGenerator.create {
+            results = {
+                {type = "item", name = "sugar", amount = 2}
+            },
+            ingredients = {
+                {type = "item", name = details.tapping.product, amount = 1}
+            },
+            category = "chemistry",
+            energy_required = 1.6,
+            allow_productivity = true,
+            unlock = "tree-tapping",
+            auto_recycle = false
+        }
+    end
+end
 
 Tirislib.RecipeGenerator.create {
     results = {

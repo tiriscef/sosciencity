@@ -1,4 +1,5 @@
 local Time = require("constants.time")
+local Unit = require("constants.unit")
 
 --- Values regarding carbon-based life-forms
 local Biology = {}
@@ -6,6 +7,9 @@ local Biology = {}
 -- growth coefficient:\
 --  persistent: biomass growth per tick\
 --  non-persistent: divider for the 'energy_required'-field, coincidentally also the number of items yielded per second
+-- tapping: what a tree tapper gets from this species (tree-tapping.lua), only for persistent species\
+--  product: item name\
+--  rate: items per tick and tap
 Biology.flora = {
     ["apple"] = {
         persistent = true,
@@ -24,6 +28,8 @@ Biology.flora = {
         --preferred_humidity = Humidity.moderate,
         --wrong_humidity_coefficient = 0.8,
         recipes = {"farming-perennial-apple"},
+        -- budded onto ortrot rootstock, like its wood
+        tapping = {product = "ortrot-syrup", rate = 1 * Unit.per_minute},
         required_module = "apple-sapling"
     },
     ["avocado"] = {
@@ -311,6 +317,8 @@ Biology.flora = {
         --preferred_humidity = Humidity.dry,
         --wrong_humidity_coefficient = 0.75,
         recipes = {"farming-perennial-lemon"},
+        -- budded onto zetorn rootstock, like its wood
+        tapping = {product = "zetorn-syrup", rate = 1 * Unit.per_minute},
         required_module = "lemon-sapling"
     },
     ["liontooth"] = {
@@ -404,6 +412,8 @@ Biology.flora = {
         --preferred_humidity = Humidity.dry,
         --wrong_humidity_coefficient = 0.75,
         recipes = {"farming-perennial-orange"},
+        -- budded onto zetorn rootstock, like its wood
+        tapping = {product = "zetorn-syrup", rate = 1 * Unit.per_minute},
         required_module = "orange-sapling"
     },
     ["ortrot"] = {
@@ -423,7 +433,8 @@ Biology.flora = {
         --preferred_humidity = Humidity.dry,
         --wrong_humidity_coefficient = 0.95,
         recipes = {"farming-perennial-ortrot"},
-        required_module = "ortrot-sapling"
+        required_module = "ortrot-sapling",
+        tapping = {product = "ortrot-syrup", rate = 1 * Unit.per_minute}
     },
     ["phytofall-blossom"] = {
         persistent = false,
@@ -677,7 +688,8 @@ Biology.flora = {
         --wrong_climate_coefficient = 0.9,
         --preferred_humidity = Humidity.moderate,
         --wrong_humidity_coefficient = 0.8,
-        recipes = {"farming-perennial-tiriscefing-willow-wood"}
+        recipes = {"farming-perennial-tiriscefing-willow-wood", "test-farming-perennial-tiriscefing-willow-wood"},
+        tapping = {product = "tiriscefing-willow-syrup", rate = 1 * Unit.per_minute}
     },
     ["unnamed-fruit"] = {
         persistent = false,
@@ -732,9 +744,35 @@ Biology.flora = {
         --preferred_humidity = Humidity.dry,
         --wrong_humidity_coefficient = 0.85,
         recipes = {"farming-perennial-zetorn"},
-        required_module = "zetorn-sapling"
+        required_module = "zetorn-sapling",
+        tapping = {product = "zetorn-syrup", rate = 1 * Unit.per_minute}
     }
 }
+
+--- Biomass a tree needs for each tap it offers: the n-th tap needs the n-th value.
+--- Biomass grows by 1 per second at full farm performance, so these are about 5 min, 20 min and 1 h of growing.
+Biology.biomass_per_tap = {300, 1250, 4000}
+
+--- Returns the localised name of the given species: its flora-species locale, or else the name of its item.
+--- @param species string
+--- @param item_localised_name locale
+--- @return locale
+function Biology.get_species_localised_name(species, item_localised_name)
+    return {"?", {"flora-species." .. species}, item_localised_name}
+end
+
+--- Returns the number of taps a tree of the given biomass offers.
+--- @param biomass number
+--- @return integer
+function Biology.get_tap_count(biomass)
+    local count = 0
+    for i, threshold in pairs(Biology.biomass_per_tap) do
+        if biomass >= threshold then
+            count = i
+        end
+    end
+    return count
+end
 
 -- create the lookup table
 local species_lookup = {}

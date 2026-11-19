@@ -387,6 +387,24 @@ local foods = {
         use_placeholder_icon = true,
         spoil_ticks = 8 * Time.hour,
         spoil_result = "expired-food"
+    },
+    {
+        name = "ortrot-syrup",
+        use_placeholder_icon = true,
+        spoil_ticks = 4 * Time.hour,
+        spoil_result = "expired-food"
+    },
+    {
+        name = "tiriscefing-willow-syrup",
+        use_placeholder_icon = true,
+        spoil_ticks = 4 * Time.hour,
+        spoil_result = "expired-food"
+    },
+    {
+        name = "zetorn-syrup",
+        use_placeholder_icon = true,
+        spoil_ticks = 4 * Time.hour,
+        spoil_result = "expired-food"
     }
 }
 

@@ -61,6 +61,7 @@ Type.fertilization_station = 1202
 Type.pruning_station = 1203
 Type.waste_dump = 1204
 Type.cold_storage = 1205
+Type.tree_tapper = 1206
 
 Type.turret = 2000
 Type.lab = 2001

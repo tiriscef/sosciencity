@@ -838,6 +838,42 @@ Food.values = {
         item_weight = 1,
         group = "fish-meat"
     },
+    ["ortrot-syrup"] = {
+        fat = 0.1,
+        carbohydrates = 55,
+        proteins = 4,
+        healthiness = 4,
+        food_category = "processed",
+        taste_category = Taste.weirdly_chemical,
+        appeal = 4,
+        nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.mineral_rich] = true},
+        item_weight = 1,
+        group = "ortrot-syrup"
+    },
+    ["tiriscefing-willow-syrup"] = {
+        fat = 0.1,
+        carbohydrates = 62,
+        proteins = 0.2,
+        healthiness = 5,
+        food_category = "processed",
+        taste_category = Taste.bitter,
+        appeal = 5,
+        nutrition_tags = {[NutritionTag.carb_rich] = true},
+        item_weight = 1,
+        group = "tiriscefing-willow-syrup"
+    },
+    ["zetorn-syrup"] = {
+        fat = 0.2,
+        carbohydrates = 65,
+        proteins = 0.1,
+        healthiness = 3,
+        food_category = "processed",
+        taste_category = Taste.fruity,
+        appeal = 6,
+        nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.lucidin_rich] = true},
+        item_weight = 1,
+        group = "zetorn-syrup"
+    },
 
     -- Test food items. Prototypes are only created when sosciencity-debug is active. At control
     -- stage, the entries are removed when their prototypes don't exist.

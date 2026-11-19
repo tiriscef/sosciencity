@@ -275,10 +275,22 @@ EK.donation_slots = 1503
 --- array of vaccination slots for bed buildings: {uid, vaccine, work_done}
 EK.vaccination_slots = 1504
 
+--- table of (farm unit_number → number of taps) a tree tapper has claimed
+EK.taps = 1505
+
+--- table of (product item name → false) for the products a tree tapper doesn't tap trees for; absent means allowed
+EK.tapping_permissions = 1506
+
+--- table of (item name → fractional amount) a tree tapper has tapped but not output yet
+EK.tapping_progress = 1507
+
 -- farms (slot-based claim fields)
 
 --- unit_number of the pruning station that has claimed this farm, or nil
 EK.pruned_by = 1501
+
+--- table of (tree tapper unit_number → number of taps) on this farm
+EK.tapped_by = 1508
 
 -- housing (slot-based claim fields)
 

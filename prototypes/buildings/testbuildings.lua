@@ -65,6 +65,7 @@ create_test_container("egg-collector")
 create_test_container("dumpster")
 create_test_container("fertilization-station")
 create_test_container("pruning-station")
+create_test_container("tree-tapper")
 create_test_container("waste-dump")
 create_test_container("immigration-port")
 create_test_container("ember-manufactory")
@@ -277,6 +278,11 @@ Tirislib.RecipeGenerator.create {
     name = "test-farming-perennial-olive",
     category = "sosciencity-farming-perennial",
     results = {{type = "item", name = "olive", amount = 1}}
+}
+Tirislib.RecipeGenerator.create {
+    name = "test-farming-perennial-tiriscefing-willow-wood",
+    category = "sosciencity-farming-perennial",
+    results = {{type = "item", name = "tiriscefing-willow-wood", amount = 1}}
 }
 
 -- A spoilable item that is NOT in Food.values, used by cold storage tests to verify

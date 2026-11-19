@@ -12,6 +12,7 @@ local Time = require("constants.time")
 local Farm = require("classes.entities.farm")
 local Fertilization = require("classes.entities.fertilization")
 local Pruning = require("classes.entities.pruning")
+local TreeTapping = require("classes.entities.tree-tapping")
 local Gui = require("classes.gui")
 local BuildingOverview = require("classes.guis.building-overview")
 local DetailsView = require("classes.guis.details-view")
@@ -58,10 +59,25 @@ local function update_farm(container, entry, player_id)
         else
             Datalist.set_kv_pair_visibility(building_data, "module", false)
         end
+
+        Datalist.set_kv_pair_visibility(building_data, "taps", flora_details.tapping ~= nil)
+        if flora_details.tapping then
+            Datalist.set_kv_pair_value(
+                building_data,
+                "taps",
+                {
+                    "sosciencity.show-taps",
+                    TreeTapping.count_taps(entry[EK.tapped_by]),
+                    TreeTapping.get_offered_taps(entry),
+                    #Biology.biomass_per_tap
+                }
+            )
+        end
     else
         -- no recipe set
         Datalist.set_kv_pair_visibility(building_data, "biomass", false)
         Datalist.set_kv_pair_visibility(building_data, "module", false)
+        Datalist.set_kv_pair_visibility(building_data, "taps", false)
     end
 
     if building_details.accepts_plant_care then
@@ -80,6 +96,8 @@ local function create_farm(container, entry, player_id)
     local building_data = general.building
 
     Datalist.add_kv_pair(building_data, "biomass", {"sosciencity.biomass"})
+    Datalist.add_kv_pair(building_data, "taps", {"sosciencity.taps"})
+    Datalist.set_kv_pair_tooltip(building_data, "taps", {"sosciencity.taps-tooltip"})
 
     if get_building_details(entry).accepts_plant_care then
         local humus_checkbox, _ =

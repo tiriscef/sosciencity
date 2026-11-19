@@ -63,6 +63,7 @@ Tirislib.ItemGroups.create {
         "sosciencity-flora",
         "sosciencity-flora-perennial",
         "sosciencity-saplings",
+        "sosciencity-tree-tapping-info",
         "sosciencity-flora-bloomhouse",
         "sosciencity-algae",
         "sosciencity-mushrooms",

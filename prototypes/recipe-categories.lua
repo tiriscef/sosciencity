@@ -105,6 +105,10 @@ Tirislib.Prototype.batch_create {
     },
     {
         type = "recipe-category",
+        name = "sosciencity-tree-tapping"
+    },
+    {
+        type = "recipe-category",
         name = "sosciencity-fermentation-tank"
     },
     {

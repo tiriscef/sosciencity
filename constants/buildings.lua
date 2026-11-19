@@ -21,6 +21,7 @@ local Building = {}
 --- @field eei boolean? if true, an EEI is registered so the building can consume power
 --- @field inhabitant_count integer? number of inhabitants the building needs to function (shown as a tooltip)
 --- @field recipe_visualisation RecipeVisualisationDefinition? shows what the building is currently working on (crafting machines only)
+--- @field taps integer? how many taps a tree tapper works at full performance
 
 --- Definition table for a building's workforce
 --- @class WorkforceDefinition
@@ -562,6 +563,19 @@ Building.values = {
         type = Type.dumpster,
         range = range_by_foot
     },
+    ["tree-tapper"] = {
+        type = Type.tree_tapper,
+        range = 25,
+        taps = 8,
+        workforce = {
+            count = 2,
+            castes = {Type.orchid},
+            disease_category = DiseaseCategory.moderate_work,
+            disease_frequency_fully_staffed = 0.1 * Unit.per_minute,
+            happiness_weight = 1,
+            noun = "tappers"
+        }
+    },
     ["upbringing-station"] = {
         type = Type.upbringing_station,
         power_usage = 150 * Unit.kW,
@@ -779,6 +793,11 @@ Building.values = {
         range = 10,
         slots = 5,
         eei = true
+    },
+    ["test-tree-tapper"] = {
+        type = Type.tree_tapper,
+        range = 10,
+        taps = 4
     },
     ["test-waste-dump"] = {
         type = Type.waste_dump,

@@ -43,7 +43,9 @@ ScriptedProducts.hatcheries = {producers = {Type.upbringing_station}}
 --- The recipes only exist to show the costs, like the house upgrades in housing-upgrade-info.lua.
 --- @type {category: string, producers: Type[]}[]
 ScriptedProducts.crafting_categories = {
-    {category = "sosciencity-comfort-upgrade", producers = {Type.empty_house}}
+    {category = "sosciencity-comfort-upgrade", producers = {Type.empty_house}},
+    -- tree-tapping.lua: the tappers tap the trees of farms in range, tree-tapping-info.lua shows the products
+    {category = "sosciencity-tree-tapping", producers = {Type.tree_tapper}}
 }
 
 --- Recipes that a building's script only lets run with a module inserted, by recipe name.
