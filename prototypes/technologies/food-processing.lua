@@ -67,6 +67,7 @@ Tirislib.Technology.create {
     icon_size = 128,
     -- gated by population
     enabled = false,
+    visible_when_disabled = true,
     prerequisites = {"smoking", "orchid-caste", "clockwork-caste", "chemical-science-pack"},
     unit = {
         count = 157,
