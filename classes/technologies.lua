@@ -164,6 +164,19 @@ function Technologies.update()
     end
 end
 
+--- Researches all gated technologies when a player turns on cheat mode. research_all_technologies, which
+--- /cheat all calls, skips technologies that are disabled, and the gated ones are disabled until their
+--- conditions are met.
+function Technologies.on_cheat_mode_enabled()
+    local technologies = game.forces.player.technologies
+    for technology_name in pairs(gated_technologies) do
+        local tech = technologies[technology_name]
+        tech.enabled = true
+        tech.researched = true
+        gated_technologies[technology_name] = true
+    end
+end
+
 ---------------------------------------------------------------------------------------------------
 -- << effects >>
 

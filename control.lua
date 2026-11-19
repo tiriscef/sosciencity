@@ -765,6 +765,7 @@ script.on_event(defines.events.on_gui_selection_state_changed, Gui.on_gui_select
 
 -- research
 script.on_event(defines.events.on_research_finished, on_research_finished)
+script.on_event(defines.events.on_player_cheat_mode_enabled, Technologies.on_cheat_mode_enabled)
 
 -- selection
 script.on_event(defines.events.on_selected_entity_changed, on_selection_changed)
