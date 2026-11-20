@@ -1288,7 +1288,9 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
     Label.heading_3(content, {"city-view.debug-housing-add"})
 
     local count_row = DebugWidgets.labelled(content, "city-view.debug-spawn-count", true)
-    local add_count_panel = NumericTextField.Panel.create(count_row, nil, {step = 1, min = 1, max = HousingCore.get_capacity(entry), default = 1})
+    -- defaults to filling the house, the common case when setting up a test
+    local free_capacity = math.max(1, HousingCore.get_free_capacity(entry))
+    local add_count_panel = NumericTextField.Panel.create(count_row, nil, {step = 1, min = 1, max = HousingCore.get_capacity(entry), default = free_capacity})
     Gui.register_element(add_count_panel["numeric_input"], unit_number, "debug_add_count", player_id)
 
     local gender_dd, egg_dd = DebugWidgets.build_gender_picker(content, unit_number, "debug_add_egg", true)
