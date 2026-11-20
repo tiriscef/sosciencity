@@ -9,11 +9,15 @@ local Castes = require("constants.castes")
 local DrinkingWater = require("constants.drinking-water")
 local Time = require("constants.time")
 
+local DevMode = require("classes.dev-mode")
+local WaterDistributer = require("classes.entities.water-distributer")
+local Gui = require("classes.gui")
 local BuildingOverview = require("classes.guis.building-overview")
 local DetailsView = require("classes.guis.details-view")
 local Elements = require("classes.guis.elements")
 local Locale = require("classes.locale")
 local Neighborhood = require("classes.neighborhood")
+local Register = require("classes.register")
 
 local floor = math.floor
 local format = string.format
@@ -108,6 +112,49 @@ local function update_water_distributer(container, entry, player_id)
     end
 end
 
+-- the drop-down's items after "off", in the order of the constants
+local debug_water_names = {}
+for name in pairs(DrinkingWater.values) do
+    debug_water_names[#debug_water_names + 1] = name
+end
+
+local function create_water_distributer_debug_tab(tabbed_pane, entry)
+    local content = Elements.Tabs.create(tabbed_pane, "debug", {"city-view.debug-tab"}, "sosciencity_details_tab")
+
+    local items = {{"city-view.debug-water-off"}}
+    local selected_index = 1
+    local current = WaterDistributer.get_debug_water(entry)
+    for i, name in pairs(debug_water_names) do
+        items[i + 1] = {"", "[fluid=" .. name .. "] ", prototypes.fluid[name].localised_name}
+        if name == current then
+            selected_index = i + 1
+        end
+    end
+
+    local row = content.add {type = "flow", direction = "horizontal"}
+    row.style.vertical_align = "center"
+    row.style.horizontal_spacing = 6
+    row.add {type = "label", caption = {"city-view.debug-water"}, tooltip = {"city-view.debug-water-tooltip"}}
+    row.add {
+        type = "drop-down",
+        items = items,
+        selected_index = selected_index,
+        tooltip = {"city-view.debug-water-tooltip"},
+        tags = {sosciencity_gui_event = "debug_water_selected", unit_number = entry[EK.unit_number]}
+    }
+end
+
+Gui.set_selection_state_changed_handler(
+    "debug_water_selected",
+    function(event)
+        local entry = Register.try_get(event.element.tags.unit_number)
+        if entry then
+            -- index 1 is "off", so this is nil for it
+            WaterDistributer.set_debug_water(entry, debug_water_names[event.element.selected_index - 1])
+        end
+    end
+)
+
 local function create_water_distributer(container, entry, player_id)
     local tabbed_pane = DetailsView.create_general(container, entry, player_id)
 
@@ -118,6 +165,10 @@ local function create_water_distributer(container, entry, player_id)
     Datalist.add_kv_pair(building_data, "dependants", {"sosciencity.dependants"})
     Datalist.add_kv_pair(building_data, "dependants-demand")
     Datalist.add_kv_pair(building_data, "supply", {"sosciencity.supply"})
+
+    if DevMode.is_active() then
+        create_water_distributer_debug_tab(tabbed_pane, entry)
+    end
 
     update_water_distributer(container, entry)
 

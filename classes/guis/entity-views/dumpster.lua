@@ -10,10 +10,14 @@ local Food = require("constants.food")
 local InhabitantsConstants = require("constants.inhabitants")
 local Time = require("constants.time")
 
+local DevMode = require("classes.dev-mode")
+local Dumpster = require("classes.entities.dumpster")
+local Gui = require("classes.gui")
 local BuildingOverview = require("classes.guis.building-overview")
 local DetailsView = require("classes.guis.details-view")
 local Elements = require("classes.guis.elements")
 local Neighborhood = require("classes.neighborhood")
+local Register = require("classes.register")
 
 local round_to_step = Tirislib.Utils.round_to_step
 local display_item_stack = Tirislib.Locales.display_item_stack
@@ -78,6 +82,27 @@ local function update_dumpster(container, entry, player_id)
     )
 end
 
+local function create_dumpster_debug_tab(tabbed_pane, entry)
+    local content = Elements.Tabs.create(tabbed_pane, "debug", {"city-view.debug-tab"}, "sosciencity_details_tab")
+    content.add {
+        type = "checkbox",
+        state = Dumpster.is_debug_emptying(entry),
+        caption = {"city-view.debug-dumpster-emptying"},
+        tooltip = {"city-view.debug-dumpster-emptying-tooltip"},
+        tags = {sosciencity_gui_event = "debug_dumpster_emptying", unit_number = entry[EK.unit_number]}
+    }
+end
+
+Gui.set_checked_state_handler(
+    "debug_dumpster_emptying",
+    function(event)
+        local entry = Register.try_get(event.element.tags.unit_number)
+        if entry then
+            Dumpster.set_debug_emptying(entry, event.element.state)
+        end
+    end
+)
+
 local function create_dumpster(container, entry, player_id)
     local tabbed_pane = DetailsView.create_general(container, entry, player_id)
 
@@ -87,6 +112,10 @@ local function create_dumpster(container, entry, player_id)
     Datalist.add_kv_pair(building_data, "dependants", {"sosciencity.dependants"})
     Datalist.add_kv_pair(building_data, "garbage", {"item-name.garbage"})
     Datalist.add_kv_pair(building_data, "food_leftovers")
+
+    if DevMode.is_active() then
+        create_dumpster_debug_tab(tabbed_pane, entry)
+    end
 
     update_dumpster(container, entry)
 end

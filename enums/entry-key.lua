@@ -302,4 +302,13 @@ EK.treatment_claims = 1502
 --- table of debug pins of a house (see classes/inhabitants/debug-pins.lua): {happiness = number?, health = number?, sanity = number?, healthy = true?, population = true?}
 EK.debug_pins = 1601
 
+--- table of (food item name -> true) a market keeps stocked
+EK.debug_stocked_foods = 1602
+
+--- name of the drinking water a water distributer keeps itself filled with
+EK.debug_water = 1603
+
+--- true if a trash site empties its inventory on every update
+EK.debug_emptying = 1604
+
 return EK
