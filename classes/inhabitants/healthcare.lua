@@ -14,6 +14,7 @@ local late_require = require("classes.late-require")
 local DiseaseGroup = require("classes.groups.disease-group")
 local ImmunityGroup = require("classes.groups.immunity-group")
 local InhabitantGroup = require("classes.groups.inhabitant-group")
+local DebugPins = require("classes.inhabitants.debug-pins")
 local Technologies = require("classes.technologies")
 local Communication = require("classes.communication")
 local Neighborhood = require("classes.neighborhood")
@@ -38,6 +39,7 @@ local cure = DiseaseGroup.cure
 local take_deceased = InhabitantGroup.take_deceased
 local take_natural_deaths = InhabitantGroup.take_natural_deaths
 local floor = math.floor
+local get_debug_pin = DebugPins.get
 
 -- set during load
 local update_unclaimed_disease_ticks
@@ -83,7 +85,7 @@ local function cure_side_effects(entry, disease_id, count, cured, new_diseases)
         lethal_probability = disease.lethality
     end
     local dead_count = 0
-    if lethal_probability then
+    if lethal_probability and not get_debug_pin(entry, "population") then
         dead_count = take_deceased(entry, count, disease_id, lethal_probability)
         if dead_count > 0 then
             Communication.report_disease_death(dead_count, disease_id)
@@ -373,6 +375,7 @@ end
 -- << main disease update >>
 
 --- Updates diseases for a housing entry: natural deaths, new cases and natural recovery.
+--- The population and healthy debug pins turn off the parts they would undo anyway.
 --- Employment correction is handled by validate_employment_capacity in update_house.
 --- @param entry Entry
 --- @param delta_ticks integer
@@ -380,9 +383,14 @@ local function update_diseases(entry, delta_ticks)
     local disease_group = entry[EK.diseases]
 
     wane_immunities(entry[EK.immunities], delta_ticks)
-    update_natural_deaths(entry, delta_ticks)
-    create_disease_cases(entry, delta_ticks)
-    update_disease_cases(entry, disease_group, delta_ticks)
+    if not get_debug_pin(entry, "population") then
+        update_natural_deaths(entry, delta_ticks)
+    end
+    -- the healthy pin already cured everyone
+    if not get_debug_pin(entry, "healthy") then
+        create_disease_cases(entry, delta_ticks)
+        update_disease_cases(entry, disease_group, delta_ticks)
+    end
     update_unclaimed_disease_ticks(entry, delta_ticks)
 end
 Inhabitants.update_diseases = update_diseases

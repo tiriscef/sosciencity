@@ -13,6 +13,7 @@ local InhabitantGroup = require("classes.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local Workforce = require("classes.inhabitants.workforce")
 local HousingCore = require("classes.inhabitants.housing-core")
+local DebugPins = require("classes.inhabitants.debug-pins")
 local Subentities = require("classes.subentities")
 local Consumption = require("classes.consumption")
 local Locale = require("classes.locale")
@@ -25,6 +26,7 @@ local Utils = Tirislib.Utils
 local Tables = Tirislib.Tables
 local map_range = Utils.map_range
 local set_power_usage = Subentities.set_power_usage
+local apply_debug_pins = DebugPins.apply
 local HEALTHY = DiseaseGroup.HEALTHY
 local floor = math.floor
 local max = math.max
@@ -404,6 +406,9 @@ local function update_house(entry, delta_ticks)
     -- update happiness
     local nominal_happiness = get_nominal_value(happiness_summands, happiness_factors)
     update_happiness(entry, nominal_happiness, delta_ticks)
+
+    -- after the values converged and before anything depends on them
+    apply_debug_pins(entry)
 
     update_strike_level(entry, entry[EK.happiness], caste)
     validate_employment_capacity(entry, moving_healthy)

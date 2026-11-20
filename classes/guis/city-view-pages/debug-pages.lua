@@ -69,6 +69,13 @@ local function build_spawn_section(content, player_index)
     }
 end
 
+local function build_pins_section(content, player_index)
+    local section = CollapsibleSection.heading_1_compact(content, {"city-view.debug-pins-city"}, {collapsed = false})
+    local explanation = section.add {type = "label", caption = {"city-view.debug-pins-city-explanation"}}
+    explanation.style.single_line = false
+    DebugWidgets.build_pins(section, nil, player_index)
+end
+
 local function build_infect_section(content, player_index)
     local section = CollapsibleSection.heading_1_compact(content, {"city-view.debug-infect"}, {collapsed = false})
 
@@ -225,6 +232,7 @@ CityView.add_page {
                 {"city-view.debug-dev-mode-record", Tirislib.Locales.display_time(first_activation)} or
                 {"city-view.debug-dev-mode-record-never"}
         }
+        build_pins_section(main_flow, container.player_index)
         build_spawn_section(main_flow, container.player_index)
         build_infect_section(main_flow, container.player_index)
         build_homelessness_section(main_flow)

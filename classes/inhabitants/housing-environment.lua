@@ -18,6 +18,7 @@ local DiseaseGroup = require("classes.groups.disease-group")
 local InhabitantGroup = require("classes.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local HousingCore = require("classes.inhabitants.housing-core")
+local DebugPins = require("classes.inhabitants.debug-pins")
 local Subentities = require("classes.subentities")
 local Consumption = require("classes.consumption")
 local Communication = require("classes.communication")
@@ -34,6 +35,7 @@ local Utils = Tirislib.Utils
 local coin_flips = Utils.coin_flips
 local occurrence_probability = Utils.occurrence_probability
 local make_sick = InhabitantGroup.make_sick
+local get_debug_pin = DebugPins.get
 local HEALTHY = DiseaseGroup.HEALTHY
 local floor = math.floor
 local max = math.max
@@ -257,7 +259,7 @@ local function social_meeting(entry, meeting_count)
 
                 if infections > 0 then
                     local random_house = try_get(environment[random(#environment)])
-                    if random_house then
+                    if random_house and not get_debug_pin(random_house, "healthy") then
                         local infected = make_sick(random_house, disease_id, infections)
                         Communication.report_diseased(disease_id, infected, DiseasedCause.infection)
                     end

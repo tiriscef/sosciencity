@@ -160,6 +160,7 @@ function Inhabitants.copy_house(source, destination)
     destination[EK.target_comfort] = source[EK.target_comfort] or destination[EK.current_comfort]
     destination[EK.trait_upgrades] = source[EK.trait_upgrades] and Tables.copy(source[EK.trait_upgrades])
     destination[EK.target_tags] = source[EK.target_tags] and Tables.copy(source[EK.target_tags])
+    destination[EK.debug_pins] = source[EK.debug_pins] and Tables.copy(source[EK.debug_pins])
     -- deep-copy treatment_claims so each housing entry owns its own claimer arrays
     if type(source[EK.treatment_claims]) == "table" then
         local claims_copy = {}

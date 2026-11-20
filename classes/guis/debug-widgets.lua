@@ -1,4 +1,4 @@
---- Shared debug GUI widgets: dropdown data, scope picker, gender/age pickers, per-entry infect/cure primitives.
+--- Shared debug GUI widgets: dropdown data, scope picker, gender/age pickers, pins, per-entry infect/cure primitives.
 --- Consumed by both the city-view broadcast page (Surface 2) and the detail-view debug tabs (Surface 3).
 --- Only shown when DevMode.is_active() (both consumers check it).
 
@@ -14,6 +14,8 @@ local AgeGroup = require("classes.groups.age-group")
 local DiseaseGroup = require("classes.groups.disease-group")
 local GenderGroup = require("classes.groups.gender-group")
 local Inhabitants = require("classes.inhabitants")
+local DebugPins = require("classes.inhabitants.debug-pins")
+local Register = require("classes.register")
 
 local random = math.random
 local min = math.min
@@ -307,6 +309,165 @@ function DebugWidgets.make_age_group(age_idx, count, age_value)
         return AgeGroup.new(count, age_value or 0)
     end
 end
+
+---------------------------------------------------------------------------------------------------
+-- << Pins widget >>
+---------------------------------------------------------------------------------------------------
+
+local CITY_PINS_CONTEXT = "debug-city-pins"
+
+local PIN_TOOLTIPS = {
+    happiness = {"city-view.debug-pin-value-tooltip"},
+    health = {"city-view.debug-pin-value-tooltip"},
+    sanity = {"city-view.debug-pin-value-tooltip"},
+    healthy = {"city-view.debug-pin-healthy-tooltip"},
+    population = {"city-view.debug-pin-population-tooltip"}
+}
+
+local PIN_CAPTIONS = {
+    happiness = {"sosciencity.happiness"},
+    health = {"sosciencity.health"},
+    sanity = {"sosciencity.sanity"},
+    healthy = {"city-view.debug-pin-healthy"},
+    population = {"city-view.debug-pin-population"}
+}
+
+--- Builds the pin controls for the given house, or for the city-wide pins if no house is given:
+--- a checkbox per pin, a value field next to the value pins, and 'pin all' / 'unpin all' buttons.
+--- @param parent LuaGuiElement
+--- @param entry Entry?
+--- @param player_index integer
+function DebugWidgets.build_pins(parent, entry, player_index)
+    local unit_number = entry and entry[EK.unit_number]
+    local context = unit_number or CITY_PINS_CONTEXT
+    local pins = DebugPins.get_pins(entry) or {}
+
+    for _, kind in pairs(DebugPins.kinds) do
+        local row = parent.add {type = "flow", direction = "horizontal"}
+        row.style.vertical_align = "center"
+        row.style.horizontal_spacing = 6
+
+        local checkbox = row.add {
+            type = "checkbox",
+            state = pins[kind] ~= nil,
+            caption = PIN_CAPTIONS[kind],
+            tooltip = PIN_TOOLTIPS[kind],
+            tags = {sosciencity_gui_event = "debug_pin_toggled", pin_kind = kind, pin_unit = unit_number}
+        }
+        Gui.register_element(checkbox, context, "pin_" .. kind, player_index)
+
+        if DebugPins.value_kinds[kind] then
+            local field = Elements.NumericTextField.create(row, nil, {
+                min = 0,
+                step = 0.1,
+                numeric_confirmed_event = "debug_pin_value_confirmed",
+                pin_kind = kind,
+                pin_unit = unit_number
+            })
+            field.text = tostring(pins[kind] or DebugPins.default_value)
+            Gui.register_element(field, context, "pin_value_" .. kind, player_index)
+        end
+    end
+
+    local buttons = parent.add {type = "flow", direction = "horizontal"}
+    buttons.add {
+        type = "button",
+        style = "red_button",
+        caption = {"city-view.debug-pins-all"},
+        tooltip = {"city-view.debug-pins-all-tooltip"},
+        tags = {sosciencity_gui_event = "debug_pins_all", pin_unit = unit_number}
+    }
+    buttons.add {
+        type = "button",
+        caption = {"city-view.debug-pins-none"},
+        tags = {sosciencity_gui_event = "debug_pins_none", pin_unit = unit_number}
+    }
+end
+
+--- Returns the house the pin element belongs to (nil for the city-wide pins), its element context and
+--- whether it can still be changed (false if the house is gone).
+local function get_pin_owner(tags)
+    local unit_number = tags.pin_unit
+    if not unit_number then
+        return nil, CITY_PINS_CONTEXT, true
+    end
+    local entry = Register.try_get(unit_number)
+    return entry, unit_number, entry ~= nil
+end
+
+--- Returns the number in the value field of the given pin kind, or the default value if it isn't one.
+local function read_pin_value(context, kind, player_index)
+    local field = Gui.get_element(context, "pin_value_" .. kind, player_index)
+    return field and tonumber(field.text) or DebugPins.default_value
+end
+
+--- Sets the checkboxes of the player's pin controls to the stored pins.
+local function refresh_pin_checkboxes(entry, context, player_index)
+    local pins = DebugPins.get_pins(entry) or {}
+    for _, kind in pairs(DebugPins.kinds) do
+        local checkbox = Gui.get_element(context, "pin_" .. kind, player_index)
+        if checkbox then
+            checkbox.state = pins[kind] ~= nil
+        end
+    end
+end
+
+Gui.set_checked_state_handler(
+    "debug_pin_toggled",
+    function(event)
+        local tags = event.element.tags
+        local entry, context, valid = get_pin_owner(tags)
+        if not valid then return end
+
+        local kind = tags.pin_kind
+        local value = event.element.state
+        if value and DebugPins.value_kinds[kind] then
+            value = read_pin_value(context, kind, event.player_index)
+        end
+        DebugPins.set(entry, kind, value)
+    end
+)
+
+Elements.NumericTextField.set_confirmed_handler(
+    "debug_pin_value_confirmed",
+    function(event, result)
+        local tags = event.element.tags
+        local entry, _, valid = get_pin_owner(tags)
+        if not valid then return end
+
+        -- a new number only changes a pin that is on, else it's what the pin starts with
+        local pins = DebugPins.get_pins(entry)
+        if pins and pins[tags.pin_kind] ~= nil then
+            DebugPins.set(entry, tags.pin_kind, result)
+        end
+    end
+)
+
+Gui.set_click_handler(
+    "debug_pins_all",
+    function(event)
+        local entry, context, valid = get_pin_owner(event.element.tags)
+        if not valid then return end
+
+        local values = {}
+        for kind in pairs(DebugPins.value_kinds) do
+            values[kind] = read_pin_value(context, kind, event.player_index)
+        end
+        DebugPins.pin_all(entry, values)
+        refresh_pin_checkboxes(entry, context, event.player_index)
+    end
+)
+
+Gui.set_click_handler(
+    "debug_pins_none",
+    function(event)
+        local entry, context, valid = get_pin_owner(event.element.tags)
+        if not valid then return end
+
+        DebugPins.unpin_all(entry)
+        refresh_pin_checkboxes(entry, context, event.player_index)
+    end
+)
 
 ---------------------------------------------------------------------------------------------------
 -- << Per-entry infect/cure primitives >>

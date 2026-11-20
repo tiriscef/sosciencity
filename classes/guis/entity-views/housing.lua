@@ -35,6 +35,7 @@ local ImmunityGroup = require("classes.groups.immunity-group")
 local InhabitantGroup = require("classes.groups.inhabitant-group")
 local Workforce = require("classes.inhabitants.workforce")
 local HousingCore = require("classes.inhabitants.housing-core")
+local DebugPins = require("classes.inhabitants.debug-pins")
 local Consumption = require("classes.consumption")
 local Locale = require("classes.locale")
 local Technologies = require("classes.technologies")
@@ -1258,6 +1259,19 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
 
     local tab = Elements.Tabs.create(tabbed_pane, "debug", {"city-view.debug-tab"}, "sosciencity_details_tab")
     local content = tab.add {type = "flow", name = "debug-content", direction = "vertical"}
+
+    -- Pins
+    Label.heading_3(content, {"city-view.debug-pins"})
+    local pins_explanation = content.add {type = "label", caption = {"city-view.debug-pins-house-explanation"}}
+    pins_explanation.style.single_line = false
+    if DebugPins.get_pins(nil) then
+        local city_pins_note = content.add {type = "label", caption = {"city-view.debug-pins-city-active"}}
+        city_pins_note.style.single_line = false
+        city_pins_note.style.font_color = Color.orange
+    end
+    DebugWidgets.build_pins(content, entry, player_id)
+
+    separator(content)
 
     -- New disease cases per category, filled by update_housing_debug_tab
     Label.heading_3(content, {"city-view.debug-housing-disease-rates"})

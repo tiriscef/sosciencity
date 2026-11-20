@@ -297,4 +297,9 @@ EK.tapped_by = 1508
 --- table of (disease_id → array of hospital_uids) currently treating that disease in this housing entry
 EK.treatment_claims = 1502
 
+-- debug options, they only take effect while DevMode.is_active()
+
+--- table of debug pins of a house (see classes/inhabitants/debug-pins.lua): {happiness = number?, health = number?, sanity = number?, healthy = true?, population = true?}
+EK.debug_pins = 1601
+
 return EK
