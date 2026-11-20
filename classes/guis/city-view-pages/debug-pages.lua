@@ -32,6 +32,13 @@ local NumericTextField = Elements.NumericTextField
 
 local function build_spawn_section(content, player_index)
     local section = CollapsibleSection.heading_1_compact(content, {"city-view.debug-spawn"}, {collapsed = false})
+    section.add {
+        type = "button",
+        style = "red_button",
+        caption = {"city-view.debug-spawn-go"},
+        tooltip = {"city-view.debug-spawn-tooltip"},
+        tags = {sosciencity_gui_event = "debug_spawn_go"}
+    }
 
     local caste_row = DebugWidgets.labelled(section, "city-view.debug-spawn-caste")
     local caste_dd = caste_row.add {type = "drop-down", items = DebugWidgets.caste_items, selected_index = 1}
@@ -59,14 +66,6 @@ local function build_spawn_section(content, player_index)
     local age_dd, age_value = DebugWidgets.build_age_picker(section, CONTEXT, "spawn_age_value")
     Gui.register_element(age_dd, CONTEXT, "spawn_age", player_index)
     Gui.register_element(age_value, CONTEXT, "spawn_age_value", player_index)
-
-    section.add {
-        type = "button",
-        style = "red_button",
-        caption = {"city-view.debug-spawn-go"},
-        tooltip = {"city-view.debug-spawn-tooltip"},
-        tags = {sosciencity_gui_event = "debug_spawn_go"}
-    }
 end
 
 local function build_pins_section(content, player_index)
@@ -78,6 +77,13 @@ end
 
 local function build_infect_section(content, player_index)
     local section = CollapsibleSection.heading_1_compact(content, {"city-view.debug-infect"}, {collapsed = false})
+    section.add {
+        type = "button",
+        style = "red_button",
+        caption = {"city-view.debug-infect-go"},
+        tooltip = {"city-view.debug-infect-tooltip"},
+        tags = {sosciencity_gui_event = "debug_infect_go"}
+    }
 
     local scope_dd, target_dd = DebugWidgets.build_scope_picker(section, CONTEXT, "infect_target")
     Gui.register_element(scope_dd, CONTEXT, "infect_scope", player_index)
@@ -87,14 +93,6 @@ local function build_infect_section(content, player_index)
     local count_field = NumericTextField.create(count_row, nil, {step = 1, min = 1, max = Inhabitants.get_population_count()})
     count_field.text = "1"
     Gui.register_element(count_field, CONTEXT, "infect_count", player_index)
-
-    section.add {
-        type = "button",
-        style = "red_button",
-        caption = {"city-view.debug-infect-go"},
-        tooltip = {"city-view.debug-infect-tooltip"},
-        tags = {sosciencity_gui_event = "debug_infect_go"}
-    }
 end
 
 local function build_homelessness_section(content)

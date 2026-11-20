@@ -1286,6 +1286,12 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
 
     -- Add inhabitants
     Label.heading_3(content, {"city-view.debug-housing-add"})
+    content.add {
+        type = "button", style = "red_button",
+        caption = {"city-view.debug-housing-add-go"},
+        tooltip = {"city-view.debug-housing-add-tooltip"},
+        tags = {sosciencity_gui_event = "housing_debug_add"}
+    }
 
     local count_row = DebugWidgets.labelled(content, "city-view.debug-spawn-count", true)
     -- defaults to filling the house, the common case when setting up a test
@@ -1316,12 +1322,6 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
     add_sanity.text = "10"
     Gui.register_element(add_sanity, unit_number, "debug_add_sanity", player_id)
 
-    content.add {
-        type = "button", style = "red_button",
-        caption = {"city-view.debug-housing-add-go"},
-        tooltip = {"city-view.debug-housing-add-tooltip"},
-        tags = {sosciencity_gui_event = "housing_debug_add"}
-    }
 
     separator(content)
 
@@ -1340,6 +1340,12 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
 
     -- Set HHS
     Label.heading_3(content, {"city-view.debug-housing-set-hhs"})
+    content.add {
+        type = "button", style = "red_button",
+        caption = {"city-view.debug-housing-set-hhs-go"},
+        tooltip = {"city-view.debug-housing-set-hhs-tooltip"},
+        tags = {sosciencity_gui_event = "housing_debug_set_hhs"}
+    }
 
     local hhs_happiness_row = DebugWidgets.labelled(content, "sosciencity.happiness", true)
     local happy = NumericTextField.create(hhs_happiness_row, nil, {min = 0, step = 0.1})
@@ -1356,17 +1362,17 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
     hhs_sanity.text = tostring(entry[EK.sanity])
     Gui.register_element(hhs_sanity, unit_number, "debug_hhs_sanity", player_id)
 
-    content.add {
-        type = "button", style = "red_button",
-        caption = {"city-view.debug-housing-set-hhs-go"},
-        tooltip = {"city-view.debug-housing-set-hhs-tooltip"},
-        tags = {sosciencity_gui_event = "housing_debug_set_hhs"}
-    }
 
     -- Infect
     separator(content)
     local infect_section = content.add {type = "flow", direction = "vertical"}
     Label.heading_3(infect_section, {"city-view.debug-housing-infect"})
+    infect_section.add {
+        type = "button", style = "red_button",
+        caption = {"city-view.debug-housing-infect-go"},
+        tooltip = {"city-view.debug-housing-infect-tooltip"},
+        tags = {sosciencity_gui_event = "housing_debug_infect"}
+    }
     local infect_scope_dd, infect_target_dd = DebugWidgets.build_scope_picker(infect_section, unit_number, "debug_infect_target")
     Gui.register_element(infect_scope_dd, unit_number, "debug_infect_scope", player_id)
     Gui.register_element(infect_target_dd, unit_number, "debug_infect_target", player_id)
@@ -1374,17 +1380,17 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
     local infect_count = NumericTextField.create(infect_count_row, nil, {step = 1, min = 1, max = entry[EK.inhabitants]})
     infect_count.text = "1"
     Gui.register_element(infect_count, unit_number, "debug_infect_count", player_id)
-    infect_section.add {
-        type = "button", style = "red_button",
-        caption = {"city-view.debug-housing-infect-go"},
-        tooltip = {"city-view.debug-housing-infect-tooltip"},
-        tags = {sosciencity_gui_event = "housing_debug_infect"}
-    }
 
     -- Cure
     separator(content)
     local cure_section = content.add {type = "flow", direction = "vertical"}
     Label.heading_3(cure_section, {"city-view.debug-housing-cure"})
+    cure_section.add {
+        type = "button", style = "red_button",
+        caption = {"city-view.debug-housing-cure-go"},
+        tooltip = {"city-view.debug-housing-cure-tooltip"},
+        tags = {sosciencity_gui_event = "housing_debug_cure"}
+    }
     local cure_scope_dd, cure_target_dd = DebugWidgets.build_scope_picker(cure_section, unit_number, "debug_cure_target")
     Gui.register_element(cure_scope_dd, unit_number, "debug_cure_scope", player_id)
     Gui.register_element(cure_target_dd, unit_number, "debug_cure_target", player_id)
@@ -1392,12 +1398,6 @@ local function add_housing_debug_tab(tabbed_pane, entry, player_id)
     local cure_count = NumericTextField.create(cure_count_row, nil, {step = 1, min = 1, max = entry[EK.inhabitants] - entry[EK.diseases][DiseaseGroup.HEALTHY]})
     cure_count.text = "1"
     Gui.register_element(cure_count, unit_number, "debug_cure_count", player_id)
-    cure_section.add {
-        type = "button", style = "red_button",
-        caption = {"city-view.debug-housing-cure-go"},
-        tooltip = {"city-view.debug-housing-cure-tooltip"},
-        tags = {sosciencity_gui_event = "housing_debug_cure"}
-    }
 
     -- Blood donation + garbage
     separator(content)
