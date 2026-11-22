@@ -102,9 +102,16 @@ local CITIZEN_RUN_RECEIVER = {
 --- floor, so a barely staffed building can crawl instead of stopping short.
 local LOWEST_LIMIT = -0.9999
 
+--- A crafting machine without any allowed effect (the prototype default) ignores local_effect
+--- completely, so the runtime couldn't drive it. Any non-empty list lifts that - the script's
+--- productivity gets through even when only speed is allowed. Speed only, so a building with module
+--- slots doesn't suddenly take productivity modules.
+local DEFAULT_ALLOWED_EFFECTS = {"speed"}
+
 --- Gives a citizen-run building the effect receiver its runtime logic needs. Fields that the
 --- prototype declares itself win, so a building can opt back into beacons by writing
---- `effect_receiver = {uses_beacon_effects = true}`.
+--- `effect_receiver = {uses_beacon_effects = true}`. A building without allowed effects gets
+--- DEFAULT_ALLOWED_EFFECTS.
 --- @param name string
 --- @param def BuildingDefinition
 local function apply_effect_receiver(name, def)
@@ -128,6 +135,10 @@ local function apply_effect_receiver(name, def)
     end
 
     entity.effect_receiver = receiver
+
+    if entity.allowed_effects == nil or next(entity.allowed_effects) == nil then
+        entity.allowed_effects = Tirislib.Tables.copy(DEFAULT_ALLOWED_EFFECTS)
+    end
 end
 
 --- Applies sosciencity-specific configuration to an already-registered building entity:

@@ -121,7 +121,7 @@ local machine_types = {
 }
 
 Tirislib.Testing.add_test_case(
-    "Citizen-run buildings refuse beacons and can be slowed past the default -80% floor",
+    "Citizen-run buildings refuse beacons, can be slowed past the default -80% floor and allow an effect",
     "integration|integration.effects",
     function()
         for name, def in pairs(Buildings.values) do
@@ -135,6 +135,13 @@ Tirislib.Testing.add_test_case(
                 Assert.is_false(receiver.uses_surface_effects, name .. " should not be affected by surfaces")
                 Assert.equals(receiver.speed_limits.low, -0.9999, name .. " should be able to crawl")
                 Assert.equals(receiver.productivity_limits.low, -0.9999, name .. " should be able to crawl")
+                -- without any allowed effect the engine ignores local_effect, the script couldn't drive it
+                -- (the runtime lists every effect, the disallowed ones as false)
+                local allows_any = false
+                for _, allowed in pairs(prototype.allowed_effects or {}) do
+                    allows_any = allows_any or allowed
+                end
+                Assert.is_true(allows_any, name .. " should allow at least one effect")
             end
         end
     end,

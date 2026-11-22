@@ -86,9 +86,6 @@ Tirislib.Entity.create {
         }
     },
     crafting_speed = 1,
-    -- the script sets the speed from the forage; without any allowed effect the engine ignores it
-    -- (no module slots, and configure_building turns beacons off, so players can't speed it up)
-    allowed_effects = {"speed"},
     crafting_categories = {"sosciencity-apiary"},
     fixed_recipe = "apiary-honeycomb",
     energy_usage = "1W",
