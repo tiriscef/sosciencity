@@ -75,3 +75,24 @@ Tirislib.Testing.add_test_case(
         Assert.equals(Entity.multiply_percentages(10, 10), 21)
     end
 )
+
+---------------------------------------------------------------------------------------------------
+-- << get_bottleneck_status >>
+
+-- the statuses are stand-ins: the function only passes them through
+Tirislib.Testing.add_parameterized_test_case(
+    "get_bottleneck_status(%s, %s, %s) names %s",
+    "entity|entity.status",
+    {
+        {0.5, nil, nil, "a", name = "a single factor"},
+        {0.8, 0.1, nil, "b", name = "the second factor is weaker"},
+        {0.1, 0.8, nil, "a", name = "the first factor is weaker"},
+        {0.6, 0.4, 0.2, "c", name = "the third factor is the weakest"},
+        {0.6, 0.2, 0.4, "b", name = "the middle factor is the weakest of three"},
+        {0, 0, nil, "a", name = "a tie goes to the earlier factor"},
+        {0.5, 0, 0, "b", name = "a tie of the later factors goes to the earlier one"}
+    },
+    function(value1, value2, value3, expected)
+        Assert.equals(Entity.get_bottleneck_status(value1, "a", value2, "b", value3, "c"), expected)
+    end
+)

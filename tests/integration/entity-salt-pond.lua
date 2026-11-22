@@ -109,3 +109,24 @@ Tirislib.Testing.add_test_case(
     setup_surface,
     clean_up
 )
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A salt pond without water names the missing water, and the status clears with water",
+    "integration|integration.salt-pond",
+    function()
+        local entry = create_salt_pond()
+        Helpers.update_entry(entry)
+        Assert.equals(entry[EK.entity].custom_status.label[1], "sosciencity-custom-status.no-water")
+
+        entry[EK.water_tiles] = Buildings.get(entry).water_tiles
+        Helpers.update_entry(entry)
+
+        Assert.is_true(entry[EK.active])
+        Assert.is_nil(entry[EK.entity].custom_status)
+    end,
+    setup_surface,
+    clean_up
+)

@@ -17,6 +17,7 @@ local get_building_details = Buildings.get
 local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local set_crafting_machine_performance = Entity.set_crafting_machine_performance
+local get_bottleneck_status = Entity.get_bottleneck_status
 local Utils = Tirislib.Utils
 local min = math.min
 
@@ -65,6 +66,12 @@ local function get_forest_performance(tree_count, building_details)
     return min(1, tree_count / building_details.tree_count)
 end
 
+--- Shown while the hunting hut finds (almost) no trees in range.
+local no_trees_status = {
+    diode = defines.entity_status_diode.red,
+    label = {"sosciencity-custom-status.no-trees"}
+}
+
 local function update_hunting_hut(entry)
     local building_details = get_building_details(entry)
     local tree_count = get_tree_count(entry, building_details)
@@ -75,7 +82,16 @@ local function update_hunting_hut(entry)
     local forest_performance = get_forest_performance(tree_count, building_details)
     local competition, _, _ = get_hunting_competition(entry)
 
-    set_crafting_machine_performance(entry, min(worker_performance, forest_performance) * competition * worker_happiness)
+    set_crafting_machine_performance(
+        entry,
+        min(worker_performance, forest_performance) * competition * worker_happiness,
+        nil,
+        get_bottleneck_status(
+            forest_performance, no_trees_status,
+            worker_performance, Entity.no_workers_status,
+            worker_happiness, Entity.unhappy_workers_status
+        )
+    )
 end
 Register.set_entity_updater(Type.hunting_hut, update_hunting_hut)
 

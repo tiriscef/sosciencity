@@ -56,8 +56,9 @@ local function get_clockwork_boost()
 end
 
 local function update_waterwell(entry)
-    if get_missing_module(entry) then
-        set_crafting_machine_performance(entry, 0)
+    local missing_module = get_missing_module(entry)
+    if missing_module then
+        set_crafting_machine_performance(entry, 0, nil, Entity.get_missing_module_status(missing_module))
         return
     end
 

@@ -164,3 +164,36 @@ Tirislib.Testing.add_test_case(
     setup_surface,
     clean_up
 )
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A fishery without water names the missing water, even without workers",
+    "integration|integration.fishery",
+    function()
+        local entry = create_fishery()
+
+        Helpers.update_entry(entry)
+
+        Assert.equals(entry[EK.entity].custom_status.label[1], "sosciencity-custom-status.no-water")
+    end,
+    setup_surface,
+    clean_up
+)
+
+Tirislib.Testing.add_test_case(
+    "A fishery with water but without workers names the missing workers",
+    "integration|integration.fishery",
+    function()
+        local entry = create_fishery()
+        Helpers.update_entry(entry)
+        entry[EK.water_tiles] = Buildings.get(entry).water_tiles
+
+        Helpers.update_entry(entry)
+
+        Assert.equals(entry[EK.entity].custom_status.label[1], "sosciencity-custom-status.no-workers")
+    end,
+    setup_surface,
+    clean_up
+)

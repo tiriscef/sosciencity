@@ -21,11 +21,18 @@ local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local get_building_details = Buildings.get
 local set_crafting_machine_performance = Entity.set_crafting_machine_performance
+local get_bottleneck_status = Entity.get_bottleneck_status
 
 local function get_all_neighbor_houses(entry)
     return Tirislib.LazyLuaq.from(Castes.all)
         :select_many(function(caste) return Neighborhood.get_by_type(entry, caste.type) end)
 end
+
+--- Shown while there are no inhabitants in range to observe.
+local no_inhabitants_status = {
+    diode = defines.entity_status_diode.red,
+    label = {"sosciencity-custom-status.no-inhabitants"}
+}
 
 local function update_social_observatory(entry)
     local building_details = get_building_details(entry)
@@ -46,7 +53,16 @@ local function update_social_observatory(entry)
     local unique_castes = houses:distinct_by(function(house) return house[EK.type] end):count()
     local productivity = max(0, unique_castes - building_details.min_castes) * building_details.caste_bonus
 
-    set_crafting_machine_performance(entry, performance, productivity)
+    set_crafting_machine_performance(
+        entry,
+        performance,
+        productivity,
+        get_bottleneck_status(
+            population_performance, no_inhabitants_status,
+            worker_performance, Entity.no_workers_status,
+            worker_happiness, Entity.unhappy_workers_status
+        )
+    )
 end
 Register.set_entity_updater(Type.social_observatory, update_social_observatory)
 

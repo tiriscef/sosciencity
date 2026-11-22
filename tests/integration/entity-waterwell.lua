@@ -248,3 +248,30 @@ Tirislib.Testing.add_test_case(
     setup,
     clean_up
 )
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A waterwell without its filter names the missing module, and the status clears with the module",
+    "integration|integration.waterwell",
+    function()
+        local entry = create_waterwell({0, 0})
+        local entity = entry[EK.entity]
+        game.forces["player"].recipes["clean-water-from-ground"].enabled = true
+        entity.set_recipe("clean-water-from-ground")
+
+        Helpers.update_entry(entry)
+        local status = entity.custom_status
+        Assert.equals(status.label[1], "sosciencity-custom-status.missing-module")
+        Assert.equals(status.label[2], prototypes.item["water-filter"].localised_name)
+
+        entity.get_inventory(defines.inventory.crafter_modules).insert({name = "water-filter", count = 1})
+        Helpers.update_entry(entry)
+
+        Assert.is_nil(entity.custom_status)
+        game.forces["player"].recipes["clean-water-from-ground"].enabled = false
+    end,
+    setup,
+    clean_up
+)

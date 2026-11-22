@@ -23,6 +23,7 @@ local get_building_details = Buildings.get
 local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local set_crafting_machine_performance = Entity.set_crafting_machine_performance
+local get_bottleneck_status = Entity.get_bottleneck_status
 local multiply_percentages = Entity.multiply_percentages
 local flora = Biology.flora
 local floor = math.floor
@@ -145,6 +146,7 @@ local function update_farm(entry, delta_ticks)
     end
 
     -- species-dependent effects: required-module gate, growth variance, persistent biomass
+    local missing_module
     if species_name then
         local flora_details = flora[species_name]
 
@@ -152,6 +154,7 @@ local function update_farm(entry, delta_ticks)
             and not Inventories.assembler_has_module(entity, flora_details.required_module) then
             record_effect(effects, PE.required_module, 0, Dim.speed, Comb.bottleneck)
             performance = 0
+            missing_module = flora_details.required_module
         end
 
         if building_details.open_environment and flora_details.growth_variance then
@@ -175,7 +178,13 @@ local function update_farm(entry, delta_ticks)
         end
     end
 
-    set_crafting_machine_performance(entry, performance, productivity)
+    set_crafting_machine_performance(
+        entry,
+        performance,
+        productivity,
+        missing_module and Entity.get_missing_module_status(missing_module)
+            or get_bottleneck_status(workforce, Entity.no_workers_status, happiness, Entity.unhappy_workers_status)
+    )
 
     TreeTapping.validate_farm(entry)
 end

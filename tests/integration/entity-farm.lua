@@ -318,3 +318,22 @@ Tirislib.Testing.add_test_case(
     setup_surface,
     clean_up
 )
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A farm without workers names the missing workers",
+    "integration|integration.farm",
+    function()
+        local entry = Helpers.create_and_register(test_surface, "test-staffed-farm", {0, 0})
+        entry[EK.entity].set_recipe("test-farming-annual-bell-pepper")
+
+        Helpers.update_entry(entry)
+
+        Assert.is_false(entry[EK.active])
+        Assert.equals(entry[EK.entity].custom_status.label[1], "sosciencity-custom-status.no-workers")
+    end,
+    setup_surface,
+    clean_up
+)

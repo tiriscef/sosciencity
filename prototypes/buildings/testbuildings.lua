@@ -66,6 +66,7 @@ create_test_container("dumpster")
 create_test_container("fertilization-station")
 create_test_container("pruning-station")
 create_test_container("tree-tapper")
+create_test_container("staffed-tree-tapper")
 create_test_container("waste-dump")
 create_test_container("immigration-port")
 create_test_container("ember-manufactory")
@@ -253,6 +254,8 @@ Sosciencity.configure_building("test-kitchen-for-all")
 create_test_assembling_machine("assembling-machine", {"crafting"})
 create_test_assembling_machine("farm", {"sosciencity-farming-annual", "sosciencity-farming-perennial"})
 Sosciencity.configure_building("test-farm")
+create_test_assembling_machine("staffed-farm", {"sosciencity-farming-annual", "sosciencity-farming-perennial"})
+Sosciencity.configure_building("test-staffed-farm")
 
 -- Void energy so entity.status == working as soon as a recipe is set, without needing
 -- a power network on the test surface.

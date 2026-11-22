@@ -795,6 +795,20 @@ Building.values = {
         accepts_plant_care = true,
         forage = 1
     },
+    -- with a workforce, for the code paths that need one (status without workers)
+    ["test-staffed-farm"] = {
+        type = Type.farm,
+        open_environment = true,
+        accepts_plant_care = true,
+        forage = 1,
+        workforce = {
+            count = 2,
+            castes = {Type.orchid},
+            disease_category = DiseaseCategory.moderate_work,
+            disease_frequency_fully_staffed = 0.1 * Unit.per_minute,
+            happiness_weight = 1
+        }
+    },
     ["test-fertilization-station"] = {
         type = Type.fertilization_station,
         range = 10,
@@ -823,6 +837,19 @@ Building.values = {
         type = Type.tree_tapper,
         range = 10,
         taps = 4
+    },
+    -- with a workforce, for the code paths that need one (status without workers)
+    ["test-staffed-tree-tapper"] = {
+        type = Type.tree_tapper,
+        range = 10,
+        taps = 4,
+        workforce = {
+            count = 2,
+            castes = {Type.orchid},
+            disease_category = DiseaseCategory.moderate_work,
+            disease_frequency_fully_staffed = 0.1 * Unit.per_minute,
+            happiness_weight = 1
+        }
     },
     ["test-waste-dump"] = {
         type = Type.waste_dump,

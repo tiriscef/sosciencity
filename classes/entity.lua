@@ -99,10 +99,57 @@ end
 local MINIMUM_PERFORMANCE = 0.049999
 Entity.MINIMUM_PERFORMANCE = MINIMUM_PERFORMANCE
 
+--- Status of a script-driven building that stands still because it has (almost) no workers.
+local no_workers_status = {
+    diode = defines.entity_status_diode.red,
+    label = {"sosciencity-custom-status.no-workers"}
+}
+Entity.no_workers_status = no_workers_status
+
+--- Status of a script-driven building whose workers are too unhappy to work.
+local unhappy_workers_status = {
+    diode = defines.entity_status_diode.red,
+    label = {"sosciencity-custom-status.unhappy-workers"}
+}
+Entity.unhappy_workers_status = unhappy_workers_status
+
+--- Returns the status that belongs to the weakest of up to three performance factors, to name the reason a
+--- building stands still. On a tie the earlier factor wins, so list the most telling one first.
+--- Pairs instead of a table, so the updaters don't create garbage every update.
+--- @param value1 number
+--- @param status1 CustomEntityStatus
+--- @param value2 number?
+--- @param status2 CustomEntityStatus?
+--- @param value3 number?
+--- @param status3 CustomEntityStatus?
+--- @return CustomEntityStatus
+local function get_bottleneck_status(value1, status1, value2, status2, value3, status3)
+    local value, status = value1, status1
+    if value2 and value2 < value then
+        value, status = value2, status2
+    end
+    if value3 and value3 < value then
+        status = status3
+    end
+    return status
+end
+Entity.get_bottleneck_status = get_bottleneck_status
+
+--- Returns the status of a building that stands still because a required module is missing.
+--- @param module_name string item name of the module
+--- @return CustomEntityStatus
+function Entity.get_missing_module_status(module_name)
+    return {
+        diode = defines.entity_status_diode.red,
+        label = {"sosciencity-custom-status.missing-module", prototypes.item[module_name].localised_name}
+    }
+end
+
 --- Sets the performance of a crafting machine entry, updating its active status and effects.
 --- Deactivates the entity if performance is below MINIMUM_PERFORMANCE.
---- With **inactive_status**, the entity shows it while deactivated instead of "Disabled by script", and the
---- status is cleared while it works. Without it, the custom status is left alone (others may own it).
+--- Owns the entity's custom status: while deactivated it shows **inactive_status** (the reason it stands still,
+--- instead of "Disabled by script"), while working none. Something that sets its own status afterwards (the
+--- maintenance breakdown) still can.
 --- @param entry Entry
 --- @param performance number 0-1+ performance factor
 --- @param productivity integer? optional productivity bonus percentage
@@ -118,9 +165,7 @@ local function set_crafting_machine_performance(entry, performance, productivity
     entity.disabled_by_script = not is_active
     Subentities.set_active(entry, is_active)
 
-    if inactive_status then
-        entity.custom_status = (not is_active) and inactive_status or nil
-    end
+    entity.custom_status = (not is_active) and inactive_status or nil
 
     if is_active then
         set_effects(entry, {speed = get_speed_from_performance(performance), productivity = productivity})

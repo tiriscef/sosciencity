@@ -15,10 +15,21 @@ local set_crafting_machine_performance = Entity.set_crafting_machine_performance
 local get_water_tiles = Entity.get_water_tiles
 local map_range = Tirislib.Utils.map_range
 
+--- Shown while the salt pond finds (almost) no water in range.
+local no_water_status = {
+    diode = defines.entity_status_diode.red,
+    label = {"sosciencity-custom-status.no-water"}
+}
+
 local function update_salt_pond(entry)
     local building_details = get_building_details(entry)
     local water_tiles = get_water_tiles(entry, building_details)
-    set_crafting_machine_performance(entry, map_range(water_tiles, 0, building_details.water_tiles, 0, 1))
+    set_crafting_machine_performance(
+        entry,
+        map_range(water_tiles, 0, building_details.water_tiles, 0, 1),
+        nil,
+        no_water_status
+    )
 end
 Register.set_entity_updater(Type.salt_pond, update_salt_pond)
 

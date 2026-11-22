@@ -164,3 +164,20 @@ Tirislib.Testing.add_test_case(
     setup,
     clean_up
 )
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A social observatory without houses in range names the missing inhabitants",
+    "integration|integration.social-observatory",
+    function()
+        local entry = create_observatory({0, 0})
+
+        Helpers.update_entry(entry)
+
+        Assert.equals(entry[EK.entity].custom_status.label[1], "sosciencity-custom-status.no-inhabitants")
+    end,
+    setup,
+    clean_up
+)

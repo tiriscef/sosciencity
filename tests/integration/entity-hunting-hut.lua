@@ -151,3 +151,20 @@ Tirislib.Testing.add_test_case(
     setup_surface,
     clean_up
 )
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A hunting hut without trees names the missing trees",
+    "integration|integration.hunting-hut",
+    function()
+        local entry = create_hunting_hut()
+
+        Helpers.update_entry(entry)
+
+        Assert.equals(entry[EK.entity].custom_status.label[1], "sosciencity-custom-status.no-trees")
+    end,
+    setup_surface,
+    clean_up
+)

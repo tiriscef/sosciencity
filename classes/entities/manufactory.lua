@@ -15,6 +15,7 @@ local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local get_building_details = Buildings.get
 local set_crafting_machine_performance = Entity.set_crafting_machine_performance
+local get_bottleneck_status = Entity.get_bottleneck_status
 
 local function update_manufactory(entry)
     local worker_performance = evaluate_workforce(entry)
@@ -23,7 +24,15 @@ local function update_manufactory(entry)
     if get_building_details(entry).profits_from_mining_productivity then
         mining_productivity_bonus = math.floor(entry[EK.entity].force.mining_drill_productivity_bonus * 100)
     end
-    set_crafting_machine_performance(entry, worker_performance * worker_happiness, mining_productivity_bonus)
+    set_crafting_machine_performance(
+        entry,
+        worker_performance * worker_happiness,
+        mining_productivity_bonus,
+        get_bottleneck_status(
+            worker_performance, Entity.no_workers_status,
+            worker_happiness, Entity.unhappy_workers_status
+        )
+    )
 end
 Register.set_entity_updater(Type.manufactory, update_manufactory)
 

@@ -4,6 +4,7 @@ local Biology = require("constants.biology")
 local Buildings = require("constants.buildings")
 
 local Helpers = require("tests.integration.helpers")
+local Entity = require("classes.entity")
 local Inventories = require("classes.inventories")
 local Register = require("classes.register")
 local TreeTapping = require("classes.entities.tree-tapping")
@@ -260,6 +261,27 @@ Tirislib.Testing.add_test_case(
         local expected = math.floor(taps * tapping.rate * (delta + 1))
         local inventory = Inventories.get_chest_inventory(tapper)
         Assert.equals(inventory.get_item_count(tapping.product), expected)
+    end,
+    setup,
+    teardown
+)
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A tree tapper without workers names the missing workers in front of its taps",
+    "integration|integration.tree-tapper",
+    function()
+        local tapper = Helpers.create_and_register(test_surface, "test-staffed-tree-tapper", {0, 0})
+
+        Helpers.update_entry(tapper)
+
+        local status = tapper[EK.entity].custom_status
+        Assert.equals(status.diode, defines.entity_status_diode.red)
+        Assert.equals(status.label[2], Entity.no_workers_status.label)
+        Assert.equals(Entity.no_workers_status.label, {"sosciencity-custom-status.no-workers"},
+            "building the status must not change the shared label")
     end,
     setup,
     teardown

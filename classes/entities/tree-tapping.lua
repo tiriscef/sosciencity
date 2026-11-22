@@ -18,6 +18,7 @@ local get_building_details = Buildings.get
 local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local effective_slots = Entity.effective_slots
+local get_bottleneck_status = Entity.get_bottleneck_status
 local get_chest_inventory = Inventories.get_chest_inventory
 local try_insert = Inventories.try_insert
 local try_get = Register.try_get
@@ -256,23 +257,24 @@ local function output_products(entry, taps, delta_ticks)
 end
 
 --- Writes a custom_status showing what the tapper is doing and how many taps it works.
-local function set_tapping_custom_status(entry, tap_count, effective_taps, max_taps, output_full)
-    local diode, header
+--- @param inactive_status CustomEntityStatus why the tapper can't work a single tap, shown when it can't
+local function set_tapping_custom_status(entry, tap_count, effective_taps, max_taps, output_full, inactive_status)
+    local diode, label
     if effective_taps == 0 then
-        diode = defines.entity_status_diode.red
-        header = "sosciencity-custom-status.tapping-inactive"
+        diode = inactive_status.diode
+        -- wrapped: Locales.append changes the table in place, and the status' label is shared
+        label = {"", inactive_status.label}
     elseif tap_count == 0 then
         diode = defines.entity_status_diode.yellow
-        header = "sosciencity-custom-status.tapping-idle"
+        label = {"sosciencity-custom-status.tapping-idle"}
     elseif output_full then
         diode = defines.entity_status_diode.yellow
-        header = "sosciencity-custom-status.tapping-output-full"
+        label = {"sosciencity-custom-status.tapping-output-full"}
     else
         diode = defines.entity_status_diode.green
-        header = "sosciencity-custom-status.tapping-tapping"
+        label = {"sosciencity-custom-status.tapping-tapping"}
     end
 
-    local label = {header}
     if effective_taps < max_taps then
         Tirislib.Locales.append(label, {"sosciencity-custom-status.tapping-taps-capped", tap_count, effective_taps, max_taps})
     else
@@ -300,13 +302,6 @@ function TreeTapping.get_tapped_products(entry)
     return products
 end
 
---- Returns the tapper's performance: workforce times worker happiness.
---- @param entry Entry
---- @return number
-function TreeTapping.get_performance(entry)
-    return evaluate_workforce(entry) * evaluate_worker_happiness(entry)
-end
-
 --- Returns how many taps the tapper can work at its current performance.
 --- @param entry Entry
 --- @return integer
@@ -315,7 +310,9 @@ function TreeTapping.get_effective_taps(entry)
 end
 
 local function update_tree_tapper(entry, delta_ticks)
-    local performance = TreeTapping.get_performance(entry)
+    local worker_performance = evaluate_workforce(entry)
+    local worker_happiness = evaluate_worker_happiness(entry)
+    local performance = worker_performance * worker_happiness
     entry[EK.performance] = performance
 
     local max_taps = get_building_details(entry).taps
@@ -332,7 +329,14 @@ local function update_tree_tapper(entry, delta_ticks)
 
     local output_full = output_products(entry, taps, delta_ticks)
 
-    set_tapping_custom_status(entry, tap_count, effective_taps, max_taps, output_full)
+    set_tapping_custom_status(
+        entry,
+        tap_count,
+        effective_taps,
+        max_taps,
+        output_full,
+        get_bottleneck_status(worker_performance, Entity.no_workers_status, worker_happiness, Entity.unhappy_workers_status)
+    )
 end
 Register.set_entity_updater(Type.tree_tapper, update_tree_tapper)
 

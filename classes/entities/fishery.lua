@@ -17,6 +17,7 @@ local get_building_details = Buildings.get
 local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local set_crafting_machine_performance = Entity.set_crafting_machine_performance
+local get_bottleneck_status = Entity.get_bottleneck_status
 local get_water_tiles = Entity.get_water_tiles
 local min = math.min
 
@@ -52,6 +53,12 @@ local function get_water_performance(water_tiles, building_details)
     return min(1, water_tiles / building_details.water_tiles)
 end
 
+--- Shown while the fishery finds (almost) no water in range.
+local no_water_status = {
+    diode = defines.entity_status_diode.red,
+    label = {"sosciencity-custom-status.no-water"}
+}
+
 local function update_fishery(entry)
     local building_details = get_building_details(entry)
     local water_tiles = get_water_tiles(entry, building_details)
@@ -59,7 +66,16 @@ local function update_fishery(entry)
     local worker_performance = evaluate_workforce(entry)
     local worker_happiness = evaluate_worker_happiness(entry)
     local competition, _, _ = get_fishing_competition(entry)
-    set_crafting_machine_performance(entry, min(worker_performance, water_performance) * competition * worker_happiness)
+    set_crafting_machine_performance(
+        entry,
+        min(worker_performance, water_performance) * competition * worker_happiness,
+        nil,
+        get_bottleneck_status(
+            water_performance, no_water_status,
+            worker_performance, Entity.no_workers_status,
+            worker_happiness, Entity.unhappy_workers_status
+        )
+    )
 end
 Register.set_entity_updater(Type.fishery, update_fishery)
 

@@ -135,3 +135,36 @@ Tirislib.Testing.add_test_case(
     setup_surface,
     clean_up
 )
+
+---------------------------------------------------------------------------------------------------
+-- << custom status >>
+
+Tirislib.Testing.add_test_case(
+    "A manufactory without workers names the missing workers",
+    "integration|integration.manufactory",
+    function()
+        local manufactory = Helpers.create_and_register(test_surface, "test-ember-manufactory", {0, 0})
+
+        Helpers.update_entry(manufactory)
+
+        Assert.equals(manufactory[EK.entity].custom_status.label[1], "sosciencity-custom-status.no-workers")
+    end,
+    setup_surface,
+    clean_up
+)
+
+Tirislib.Testing.add_test_case(
+    "A manufactory with workers has no custom status",
+    "integration|integration.manufactory",
+    function()
+        Helpers.create_inhabited_house(test_surface, {0, 0}, Type.ember, 20)
+        local manufactory = Helpers.create_and_register(test_surface, "test-ember-manufactory", {5, 0})
+
+        Helpers.update_entry(manufactory)
+
+        Assert.is_true(manufactory[EK.active])
+        Assert.is_nil(manufactory[EK.entity].custom_status)
+    end,
+    setup_surface,
+    clean_up
+)
