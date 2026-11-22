@@ -4,6 +4,7 @@ local DiseaseCategory = require("enums.disease-category")
 local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
+local Castes = require("constants.castes")
 local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
 local Time = require("constants.time")
@@ -208,6 +209,18 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
+    "DiseaseGroup.subtract keeps a disease with one case left",
+    "groups",
+    function()
+        local lh = {[HEALTHY] = 0, [1] = 3}
+
+        DiseaseGroup.subtract(lh, {[1] = 2})
+
+        Assert.equals(lh, {[HEALTHY] = 0, [1] = 1})
+    end
+)
+
+Tirislib.Testing.add_test_case(
     "DiseaseGroup.subtract errors on incompatible groups",
     "groups",
     function()
@@ -255,8 +268,15 @@ Tirislib.Testing.add_test_case(
     "AgeGroup.new with 0 count creates empty group",
     "groups",
     function()
-        local group = AgeGroup.new(0)
-        Assert.equals(Table.sum(group), 0)
+        Assert.is_table_empty(AgeGroup.new(0))
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "AgeGroup.new with a single person",
+    "groups",
+    function()
+        Assert.equals(AgeGroup.new(1), {[AgeGroup.current_day()] = 1})
     end
 )
 
@@ -445,6 +465,38 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+Tirislib.Testing.add_parameterized_test_case(
+    "AgeGroup.take_for_diseases: %s",
+    "groups",
+    {
+        -- group {[10] = 9, [20] = 1}: 10 is the oldest hatch day, 20 the youngest
+        {{[HEALTHY] = 1}, 1, {[10] = 1}, name = "a healthy person is taken proportionally"},
+        {{[OLDEST_DISEASE] = 1}, 1, {[10] = 1}, name = "a single oldest-linked case takes the oldest"},
+        {{[YOUNGEST_DISEASE] = 1}, 1, {[20] = 1}, name = "a single youngest-linked case takes the youngest"},
+        {{[OLDEST_DISEASE] = 1, [YOUNGEST_DISEASE] = 1}, 2, {[10] = 1, [20] = 1},
+            name = "one case of each link takes one from each end"},
+        {{[OLDEST_DISEASE] = 2, [YOUNGEST_DISEASE] = 1}, 2, {[10] = 2},
+            name = "linked cases beyond to_take are not taken"},
+    },
+    function(diseases, to_take, expected)
+        local group = {[10] = 9, [20] = 1}
+
+        Assert.equals(AgeGroup.take_for_diseases(group, diseases, to_take), expected)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "AgeGroup.take_for_diseases takes the rest in proportion to what the linked cases left",
+    "groups",
+    function()
+        local group = {[10] = 1, [20] = 4, [30] = 4, [40] = 3}
+
+        local taken = AgeGroup.take_for_diseases(group, {[HEALTHY] = 4, [OLDEST_DISEASE] = 1}, 5, 12)
+
+        Assert.equals(taken, {[10] = 1, [20] = 2, [30] = 2})
+    end
+)
+
 Tirislib.Testing.add_test_case(
     "AgeGroup.take_for_diseases without linked diseases is proportional",
     "groups",
@@ -521,6 +573,34 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
+    "InhabitantGroup.take_deceased takes a single dead",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(Type.clockwork, 10)
+
+        Assert.equals(InhabitantGroup.take_deceased(group, 1, 1, 1), 1)
+        Assert.equals(group[EK.inhabitants], 9)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.take_deceased uses the plain lethality for the young",
+    "groups",
+    function()
+        -- lethality 0.5 for 20 newly hatched cases: someone survives, unless all 20 coins fail (1 in 10^6)
+        local anyone_survived = false
+        for _ = 1, 5 do
+            local group = InhabitantGroup.new(Type.clockwork, 20)
+            if InhabitantGroup.take_deceased(group, 20, 1, 0.5) < 20 then
+                anyone_survived = true
+            end
+        end
+
+        Assert.is_true(anyone_survived, "the young should not die more often than the lethality says")
+    end
+)
+
+Tirislib.Testing.add_test_case(
     "InhabitantGroup.take_deceased kills no one without lethality",
     "groups",
     function()
@@ -548,6 +628,20 @@ Tirislib.Testing.add_test_case(
         Assert.equals(group[EK.ages][today], 6, "the newly hatched should survive")
         Assert.equals(group[EK.inhabitants], 6)
         Assert.equals(Table.sum(group[EK.genders]), 6)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.take_natural_deaths takes a single very old inhabitant",
+    "groups",
+    function()
+        local today = AgeGroup.current_day()
+        local group = InhabitantGroup.new(Type.clockwork, 1)
+        local onset = InhabitantGroup.get_frailty_onset(group)
+        group[EK.ages] = {[today - onset - 20 * InhabitantsConstants.frailty_doubling] = 1}
+
+        Assert.equals(InhabitantGroup.take_natural_deaths(group, Time.nauvis_day), 1)
+        Assert.equals(group[EK.inhabitants], 0)
     end
 )
 
@@ -596,6 +690,48 @@ Tirislib.Testing.add_test_case(
             Assert.is_nil(group[hatch_day])
         end
         Assert.equals(Table.sum(AgeGroup.take_random(group, 5)), 1, "should take at most everyone")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "AgeGroup.take_random lowers the counts of the hatch days it takes from",
+    "groups",
+    function()
+        local group = {[10] = 3}
+
+        Assert.equals(AgeGroup.take_random(group, 2), {[10] = 2})
+        Assert.equals(group, {[10] = 1})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "AgeGroup.take_random can take everyone, one after the other",
+    "groups",
+    function()
+        -- repeated, because a wrong running total only fails some of the random picks
+        for _ = 1, 20 do
+            local group = {[10] = 1, [20] = 1, [30] = 1}
+
+            Assert.equals(AgeGroup.take_random(group, 3), {[10] = 1, [20] = 1, [30] = 1})
+            Assert.is_table_empty(group)
+        end
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "AgeGroup.take_random gives every person the same chance",
+    "groups",
+    function()
+        local picked_single = 0
+        for _ = 1, 400 do
+            if AgeGroup.take_random({[10] = 1, [20] = 3}, 1)[10] then
+                picked_single = picked_single + 1
+            end
+        end
+
+        -- binomial(400, 0.25): mean 100, standard deviation 8.7
+        Assert.greater_than(picked_single, 50)
+        Assert.less_than(picked_single, 150)
     end
 )
 
@@ -763,6 +899,18 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
+    "GenderGroup.subtract down to exactly 0 is fine",
+    "groups",
+    function()
+        local lh = GenderGroup.new(2, 1, 0, 0)
+
+        GenderGroup.subtract(lh, GenderGroup.new(2, 1, 0, 0))
+
+        Assert.equals(lh, {0, 0, 0, 0})
+    end
+)
+
+Tirislib.Testing.add_test_case(
     "GenderGroup.subtract errors on incompatible groups",
     "groups",
     function()
@@ -819,6 +967,8 @@ Tirislib.Testing.add_test_case(
         Assert.equals(group[EK.health], 0)
         Assert.equals(group[EK.sanity], 0)
         Assert.equals(group[EK.diseases][HEALTHY], 0)
+        Assert.is_table_empty(group[EK.ages])
+        Assert.equals(Table.sum(group[EK.genders]), 0)
         Assert.equals(group[EK.type], TEST_CASTE, "type should be preserved")
     end
 )
@@ -1056,6 +1206,88 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
+    "ImmunityGroup.take of one person from one takes everything, also single immunities",
+    "groups",
+    function()
+        local group = immunity_group(1, 1)
+
+        local taken = ImmunityGroup.take(group, 1, 1)
+
+        Assert.equals(taken.recovered, {[IMMUNITY_DISEASE] = 1})
+        Assert.equals(taken.vaccinated, {[IMMUNITY_DISEASE] = 1})
+        Assert.is_table_empty(group.recovered)
+        Assert.is_table_empty(group.vaccinated)
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "ImmunityGroup.take of %s people out of %s takes nothing",
+    "groups",
+    {
+        {0, 10, name = "taking nobody takes nothing"},
+        {3, 0, name = "an empty group gives nothing"},
+    },
+    function(to_take, total_count)
+        local group = immunity_group(2, nil)
+
+        local taken = ImmunityGroup.take(group, to_take, total_count)
+
+        Assert.is_table_empty(taken.recovered)
+        Assert.equals(group.recovered, {[IMMUNITY_DISEASE] = 2})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "ImmunityGroup.take rounds a fractional share randomly",
+    "groups",
+    function()
+        -- two immune people, a quarter of the group is taken: the exact share is half a person,
+        -- so one of them goes along half of the time
+        local taken_count = 0
+        for _ = 1, 400 do
+            local group = immunity_group(2, nil)
+            local taken = ImmunityGroup.take(group, 1, 4)
+
+            if taken.recovered[IMMUNITY_DISEASE] then
+                Assert.equals(taken.recovered[IMMUNITY_DISEASE], 1)
+                Assert.equals(group.recovered[IMMUNITY_DISEASE], 1)
+                taken_count = taken_count + 1
+            else
+                Assert.is_table_empty(taken.recovered, "nothing taken should leave no entry")
+                Assert.equals(group.recovered[IMMUNITY_DISEASE], 2)
+            end
+        end
+
+        -- 400 tries with p = 0.5: being outside [140, 260] is less likely than 1 in 10^9
+        Assert.greater_than(taken_count, 140)
+        Assert.less_than(taken_count, 260)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "ImmunityGroup.subtract down to 0 removes the entry and keeps a remaining 1",
+    "groups",
+    function()
+        local lh = immunity_group(3, 3)
+
+        ImmunityGroup.subtract(lh, immunity_group(3, 2))
+
+        Assert.is_nil(lh.recovered[IMMUNITY_DISEASE])
+        Assert.equals(lh.vaccinated[IMMUNITY_DISEASE], 1)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "ImmunityGroup.subtract errors when lh lacks the disease",
+    "groups",
+    function()
+        Assert.throws(function()
+            ImmunityGroup.subtract(ImmunityGroup.new(), immunity_group(1, nil))
+        end)
+    end
+)
+
+Tirislib.Testing.add_test_case(
     "ImmunityGroup.subtract errors on incompatible groups",
     "groups",
     function()
@@ -1093,6 +1325,36 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
+    "ImmunityGroup.grant of nobody adds no entry",
+    "groups",
+    function()
+        local group = ImmunityGroup.new()
+
+        ImmunityGroup.grant(group, "recovered", IMMUNITY_DISEASE, 0, 10)
+
+        Assert.is_table_empty(group.recovered)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "ImmunityGroup.wane takes some of the immunities away, never adds any",
+    "groups",
+    function()
+        -- the time in which every immunity wanes with probability 0.5
+        local rate = Diseases.values[IMMUNITY_DISEASE].immunity_waning_rate
+        local delta_ticks = math.log(0.5) / math.log(1 - rate)
+
+        for _ = 1, 20 do
+            local group = immunity_group(5, nil)
+
+            ImmunityGroup.wane(group, delta_ticks)
+
+            Assert.less_than(group.recovered[IMMUNITY_DISEASE] or 0, 6)
+        end
+    end
+)
+
+Tirislib.Testing.add_test_case(
     "ImmunityGroup.wane removes temporary immunity but keeps lifelong immunity",
     "groups",
     function()
@@ -1119,19 +1381,106 @@ Tirislib.Testing.add_test_case(
 )
 
 ---------------------------------------------------------------------------------------------------
+-- << make_sick_randomly >>
+
+-- A disease category with only test diseases, so that balancing changes to the real categories
+-- don't matter. Registered for the tests that use it.
+local TEST_CATEGORY = "test-category"
+local TEST_DISEASE = 99001
+local TEST_DISEASE_2 = 99002
+
+local function add_test_category(diseases)
+    return function()
+        Diseases.categories[TEST_CATEGORY] = diseases
+    end
+end
+
+local function remove_test_category()
+    Diseases.categories[TEST_CATEGORY] = nil
+end
+
+Tirislib.Testing.add_test_case(
+    "DiseaseGroup.make_sick_randomly sickens the given count and returns them as new cases",
+    "groups",
+    function()
+        local group = DiseaseGroup.new(10)
+
+        local new_cases = DiseaseGroup.make_sick_randomly(group, TEST_CATEGORY, 4)
+
+        Assert.equals(new_cases, {[TEST_DISEASE] = 4})
+        Assert.equals(group, {[HEALTHY] = 6, [TEST_DISEASE] = 4})
+    end,
+    add_test_category({[TEST_DISEASE] = 1}),
+    remove_test_category
+)
+
+Tirislib.Testing.add_test_case(
+    "DiseaseGroup.make_sick_randomly returns exactly the cases it added to the group",
+    "groups",
+    function()
+        local group = DiseaseGroup.new(30)
+
+        local new_cases = DiseaseGroup.make_sick_randomly(group, TEST_CATEGORY, 30)
+
+        Assert.equals(Table.sum(new_cases), 30)
+        for disease_id, count in pairs(new_cases) do
+            Assert.equals(group[disease_id], count)
+        end
+    end,
+    add_test_category({[TEST_DISEASE] = 1, [TEST_DISEASE_2] = 1}),
+    remove_test_category
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "DiseaseGroup.make_sick_randomly with %s healthy people returns %s",
+    "groups",
+    {
+        {2, {[TEST_DISEASE] = 2}, name = "fewer healthy people than rolled cases returns only the sickened"},
+        {1, {[TEST_DISEASE] = 1}, name = "a single sickened person is a case"},
+        {0, {}, name = "no healthy people returns no cases"},
+    },
+    function(healthy, expected)
+        local group = DiseaseGroup.new(healthy)
+
+        Assert.equals(DiseaseGroup.make_sick_randomly(group, TEST_CATEGORY, 5), expected)
+    end,
+    add_test_category({[TEST_DISEASE] = 1}),
+    remove_test_category
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick_randomly returns no cases for the immune",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(TEST_CASTE, 10)
+        ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 10, 10)
+
+        local new_cases = InhabitantGroup.make_sick_randomly(group, TEST_CATEGORY, 5)
+
+        Assert.equals(new_cases, {})
+        Assert.equals(group[EK.diseases][HEALTHY], 10)
+    end,
+    add_test_category({[IMMUNITY_DISEASE] = 1}),
+    remove_test_category
+)
+
+---------------------------------------------------------------------------------------------------
 -- << InhabitantGroup immunity tests >>
 
 Tirislib.Testing.add_test_case(
     "InhabitantGroup.make_sick sickens nobody when every healthy inhabitant is immune",
     "groups",
     function()
-        local group = InhabitantGroup.new(TEST_CASTE, 10)
-        ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 10, 10)
+        -- repeated, because a wrong susceptible count would only sicken someone now and then
+        for _ = 1, 20 do
+            local group = InhabitantGroup.new(TEST_CASTE, 10)
+            ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 10, 10)
 
-        local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5)
+            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5)
 
-        Assert.equals(sickened, 0)
-        Assert.equals(group[EK.diseases][HEALTHY], 10)
+            Assert.equals(sickened, 0)
+            Assert.equals(group[EK.diseases][HEALTHY], 10)
+        end
     end
 )
 
@@ -1145,6 +1494,56 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(sickened, 3)
         Assert.equals(group[EK.diseases][IMMUNITY_DISEASE], 3)
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.make_sick with %s healthy of 3 sickens %s",
+    "groups",
+    {
+        {1, 1, name = "a single healthy inhabitant can get sick"},
+        {0, 0, name = "nobody healthy, nobody sickened"},
+    },
+    function(healthy, expected)
+        local group = InhabitantGroup.new(TEST_CASTE, 3)
+        DiseaseGroup.make_sick(group[EK.diseases], 1, 3 - healthy)
+
+        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 1), expected)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick respects a single immune inhabitant",
+    "groups",
+    function()
+        for _ = 1, 20 do
+            local group = InhabitantGroup.new(TEST_CASTE, 2)
+            ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 1, 2)
+
+            Assert.less_than(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 2), 2)
+        end
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick lets a case hit an immune inhabitant with their share of the healthy",
+    "groups",
+    function()
+        -- half of the healthy are immune: each of 2 cases hits a susceptible inhabitant half of the time
+        local some_missed, some_hit = false, false
+        for _ = 1, 50 do
+            local group = InhabitantGroup.new(TEST_CASTE, 10)
+            ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 5, 10)
+
+            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 2)
+            Assert.less_than(sickened, 3)
+            if sickened < 2 then some_missed = true end
+            if sickened > 0 then some_hit = true end
+        end
+
+        -- 50 tries: missing either outcome is less likely than 1 in 10^15
+        Assert.is_true(some_missed, "some cases should hit immune inhabitants")
+        Assert.is_true(some_hit, "some cases should hit susceptible inhabitants")
     end
 )
 
@@ -1212,6 +1611,39 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(InhabitantGroup.get_vaccinable(group, {IMMUNITY_DISEASE}), 2)
         Assert.equals(InhabitantGroup.get_vaccinable(group, {IMMUNITY_DISEASE, IMMUNITY_DISEASE_2}), 5)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.get_vaccinable is 0 when everybody is immune",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(TEST_CASTE, 10)
+        ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 10, 10)
+
+        Assert.equals(InhabitantGroup.get_vaccinable(group, {IMMUNITY_DISEASE}), 0)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.vaccinate works for the last susceptible inhabitant",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(TEST_CASTE, 10)
+        ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 9, 10)
+
+        Assert.is_true(InhabitantGroup.vaccinate(group, {IMMUNITY_DISEASE}))
+        Assert.equals(group[EK.immunities].vaccinated[IMMUNITY_DISEASE], 1)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.get_power_usage is the caste's demand per inhabitant",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(Type.clockwork, 4)
+
+        Assert.equals(InhabitantGroup.get_power_usage(group), 4 * Castes.values[Type.clockwork].power_demand)
     end
 )
 
