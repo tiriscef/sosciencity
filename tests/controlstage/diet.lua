@@ -1,0 +1,554 @@
+local Assert = Tirislib.Testing.Assert
+
+local EatingBehavior = require("enums.eating-behavior")
+local EK = require("enums.entry-key")
+local HappinessFactor = require("enums.happiness-factor")
+local HappinessSummand = require("enums.happiness-summand")
+local HealthFactor = require("enums.health-factor")
+local HealthSummand = require("enums.health-summand")
+local NutritionTag = require("enums.nutrition-tag")
+local SanitySummand = require("enums.sanity-summand")
+local Taste = require("enums.taste")
+local WarningType = require("enums.warning-type")
+
+local InhabitantsConstants = require("constants.inhabitants")
+
+local Diet = require("classes.inhabitants.diet")
+
+-- Unit tests for the pure diet logic. Foods and castes are defined here instead of taken from
+-- the constants, so balancing changes don't break them. Only the nutrition tag effects and the
+-- starvation factors come from the constants.
+
+local PROTEIN = NutritionTag.protein_rich
+local FAT = NutritionTag.fat_rich
+local CARB = NutritionTag.carb_rich
+
+local function food(taste, tags, appeal, group, extra)
+    local definition = {
+        taste_category = taste,
+        nutrition_tags = Tirislib.Tables.to_lookup(tags),
+        appeal = appeal,
+        group = group,
+        healthiness = 5,
+        poisoning_risk = 0
+    }
+    for key, value in pairs(extra or {}) do
+        definition[key] = value
+    end
+    return definition
+end
+
+local foods = {
+    fruity_carb = food(Taste.fruity, {CARB}, 6, "a"),
+    fruity_fat = food(Taste.fruity, {FAT}, 6, "b"),
+    neutral_protein_fat = food(Taste.neutral, {PROTEIN, FAT}, 7, "c"),
+    neutral_carb = food(Taste.neutral, {CARB}, 5, "d"),
+    salty_protein = food(Taste.salty, {PROTEIN}, 6, "e", {poisoning_risk = 0.6}),
+    spicy_alltags = food(Taste.spicy, {PROTEIN, FAT, CARB}, 8, "f", {healthiness = 9}),
+    umami_carb = food(Taste.umami, {CARB}, 5, "g"),
+    umami_notag = food(Taste.umami, {}, 5, "h"),
+    neutral_huwan_nutrients = food(
+        Taste.neutral, {NutritionTag.lucidin_rich, NutritionTag.purpurin_rich, NutritionTag.ovolin_rich}, 5, "i"
+    ),
+    salty_low_appeal = food(Taste.salty, {}, 2, "j"),
+    salty_mid_appeal = food(Taste.salty, {}, 5, "m"),
+    salty_high_appeal = food(Taste.salty, {}, 9, "k"),
+    neutral_high_appeal = food(Taste.neutral, {}, 9, "l"),
+    neutral_low_appeal = food(Taste.neutral, {}, 3, "n"),
+    spicy_notag = food(Taste.spicy, {}, 4, "o")
+}
+
+-- health-conscious: umami favored, spicy disliked
+local health_conscious = {
+    eating_behavior = EatingBehavior.health_conscious,
+    favored_taste = Taste.umami,
+    least_favored_taste = Taste.spicy,
+    minimum_food_count = 1,
+    happiness_per_favored_food = 0,
+    happiness_per_disliked_food = -1,
+    essential_nutrition_tags = {PROTEIN, FAT, CARB},
+    happiness_per_nutrition_tag = 1,
+    happiness_per_missing_food = -1,
+    food_distress_factor = 0.8
+}
+
+-- mixed: fruity favored, salty disliked
+local mixed = {
+    eating_behavior = EatingBehavior.mixed,
+    favored_taste = Taste.fruity,
+    least_favored_taste = Taste.salty,
+    minimum_food_count = 3,
+    happiness_per_favored_food = 1.5,
+    happiness_per_disliked_food = -2,
+    essential_nutrition_tags = {PROTEIN, FAT, CARB},
+    happiness_per_nutrition_tag = 0.5,
+    happiness_per_missing_food = -2,
+    food_distress_factor = 0.75
+}
+
+-- foodie: fruity favored, salty disliked
+local foodie = {
+    eating_behavior = EatingBehavior.foodie,
+    favored_taste = Taste.fruity,
+    least_favored_taste = Taste.salty,
+    minimum_food_count = 5,
+    happiness_per_favored_food = 1,
+    happiness_per_disliked_food = 0,
+    essential_nutrition_tags = {PROTEIN, FAT, CARB},
+    happiness_per_nutrition_tag = 0,
+    happiness_per_missing_food = -3,
+    food_distress_factor = 0.7
+}
+
+--- Returns a copy of the caste with the given fields replaced.
+local function with(caste, changes)
+    local copy = Tirislib.Tables.copy(caste)
+    for key, value in pairs(changes) do
+        copy[key] = value
+    end
+    return copy
+end
+
+--- Chooses the diet from the available foods and applies its effects to a fresh target.
+--- @return table target, DietChoice choice, WarningType|nil warning
+local function evaluate(caste, available)
+    local choice = Diet.choose(caste, available, foods)
+    local target = {
+        [EK.happiness_summands] = {},
+        [EK.happiness_factors] = {},
+        [EK.health_summands] = {},
+        [EK.health_factors] = {},
+        [EK.sanity_summands] = {}
+    }
+    local warning = Diet.apply_effects(target, choice, caste, foods)
+    return target, choice, warning
+end
+
+local tag_effects = InhabitantsConstants.nutrition_tag_effects
+local carb_bonus = tag_effects[CARB].health_bonus
+local protein_bonus = tag_effects[PROTEIN].health_bonus
+local fat_bonus = tag_effects[FAT].health_bonus
+local protein_malus = tag_effects[PROTEIN].health_malus
+local fat_malus = tag_effects[FAT].health_malus
+local full_tag_bonus = carb_bonus + protein_bonus + fat_bonus
+
+local GROUP = "inhabitants|inhabitants.diet"
+
+---------------------------------------------------------------------------------------------------
+-- << no food >>
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Diet.choose returns an empty regular diet without food for %s",
+    GROUP,
+    {
+        {health_conscious, name = "health-conscious"},
+        {mixed, name = "mixed"},
+        {foodie, name = "foodie"}
+    },
+    function(caste)
+        local choice = Diet.choose(caste, {}, foods)
+
+        Assert.equals(choice.diet, {})
+        Assert.is_false(choice.is_distress, "no food at all is starvation, not distress")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet.apply_effects applies starvation and asks for the no-food warning when the diet is empty",
+    GROUP,
+    function()
+        local target, _, warning = evaluate(mixed, {})
+
+        Assert.equals(target[EK.happiness_factors][HappinessFactor.hunger],
+            InhabitantsConstants.starvation.happiness_factor)
+        Assert.equals(target[EK.health_factors][HealthFactor.hunger],
+            InhabitantsConstants.starvation.health_factor)
+        Assert.equals(warning, WarningType.no_food)
+        Assert.equals(target[EK.food_poisoning_risk], 0, "without food there should be no poisoning risk")
+        Assert.equals(target[EK.conception_rate_factor], 1)
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << taste classification >>
+
+Tirislib.Testing.add_test_case(
+    "Diet.choose classifies the available foods by the caste's tastes",
+    GROUP,
+    function()
+        local choice = Diet.choose(mixed, {"fruity_carb", "neutral_carb", "salty_protein", "spicy_alltags"}, foods)
+
+        Assert.equals(choice.favored, {"fruity_carb"})
+        Assert.equals(choice.neutral, {"neutral_carb", "spicy_alltags"}, "tastes the caste has no opinion on are neutral")
+        Assert.equals(choice.disliked, {"salty_protein"})
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << mixed behavior >>
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed eater with one tag covered gets that bonus and the maluses of the missing essential tags",
+    GROUP,
+    function()
+        local target = evaluate(mixed, {"fruity_carb"})
+
+        Assert.equals(target[EK.health_summands][HealthSummand.nutrients], carb_bonus + protein_malus + fat_malus)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed eater gets happiness_per_favored_food per favored food",
+    GROUP,
+    function()
+        local target = evaluate(mixed, {"fruity_carb"})
+
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.taste], mixed.happiness_per_favored_food)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed eater with all tags covered gets every tag bonus",
+    GROUP,
+    function()
+        local target, choice = evaluate(mixed, {"fruity_carb", "neutral_protein_fat"})
+
+        Assert.equals(choice.diet, {"fruity_carb", "neutral_protein_fat"})
+        Assert.equals(target[EK.health_summands][HealthSummand.nutrients], full_tag_bonus)
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.nutrition_tags],
+            3 * mixed.happiness_per_nutrition_tag)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed eater eats disliked food only when it covers a missing essential tag",
+    GROUP,
+    function()
+        local target, choice = evaluate(mixed, {"fruity_carb", "neutral_carb", "salty_protein", "salty_low_appeal"})
+
+        Assert.contains(choice.diet, "salty_protein", "the disliked food is the only protein source")
+        Assert.is_false(Tirislib.Tables.contains(choice.diet, "salty_low_appeal"), "a disliked food without a tag is skipped")
+        Assert.equals(choice.disliked_count, 1)
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.disliked_food], mixed.happiness_per_disliked_food)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed fill step adds the most appealing neutral foods up to minimum_food_count",
+    GROUP,
+    function()
+        -- fruity_carb + neutral_protein_fat cover all tags, two of three slots are filled.
+        -- neutral_high_appeal (9) beats neutral_carb (5) for the last slot.
+        local target, choice = evaluate(mixed, {"fruity_carb", "neutral_protein_fat", "neutral_carb", "neutral_high_appeal"})
+
+        Assert.equals(choice.diet, {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal"})
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.food_variety],
+            "exactly minimum_food_count groups should leave the variety summand unset")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed fill step takes several neutral foods in order of appeal",
+    GROUP,
+    function()
+        -- two of four slots are filled by the tag step; the most appealing candidate comes last
+        local choice = Diet.choose(with(mixed, {minimum_food_count = 4}),
+            {"fruity_carb", "neutral_protein_fat", "neutral_carb", "neutral_low_appeal", "neutral_high_appeal"}, foods)
+
+        Assert.equals(choice.diet, {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal", "neutral_carb"})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed eater without favored food gets no taste happiness",
+    GROUP,
+    function()
+        local target = evaluate(mixed, {"neutral_carb", "neutral_protein_fat"})
+
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.taste])
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet applies a flat malus per food group below minimum_food_count",
+    GROUP,
+    function()
+        local target = evaluate(mixed, {"fruity_carb"})
+
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.food_variety], 2 * mixed.happiness_per_missing_food)
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Diet with 3 food groups and minimum_food_count %s sets the variety summand to %s",
+    GROUP,
+    {
+        {4, foodie.happiness_per_missing_food, name = "one group missing gives one malus"},
+        {3, nil, name = "exactly minimum_food_count groups set no variety summand"},
+        {2, 0.5, name = "one group above minimum_food_count gives one bonus"},
+        {1, 1.0, name = "two groups above minimum_food_count give two bonuses"},
+    },
+    function(minimum_food_count, expected)
+        local target = evaluate(with(foodie, {minimum_food_count = minimum_food_count}),
+            {"fruity_carb", "fruity_fat", "neutral_protein_fat"})
+
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.food_variety], expected)
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << health-conscious behavior >>
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater gets nutrition tag happiness but no favored-food happiness",
+    GROUP,
+    function()
+        local target = evaluate(health_conscious, {"neutral_carb"})
+
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.nutrition_tags],
+            health_conscious.happiness_per_nutrition_tag)
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.taste])
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater prefers a favored food over a neutral one for the same tag",
+    GROUP,
+    function()
+        local target, choice = evaluate(health_conscious, {"neutral_carb", "umami_carb"})
+
+        Assert.equals(choice.diet, {"umami_carb"}, "the neutral food adds no new tag")
+        Assert.is_nil(target[EK.happiness_factors][HappinessFactor.hunger])
+        Assert.equals(target[EK.health_summands][HealthSummand.nutrients], carb_bonus + protein_malus + fat_malus)
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.taste],
+            "health-conscious eaters get no happiness for favored foods")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater eats disliked food when it is the only way to cover essential tags",
+    GROUP,
+    function()
+        local target, choice = evaluate(health_conscious, {"spicy_alltags"})
+
+        Assert.equals(choice.diet, {"spicy_alltags"})
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.disliked_food],
+            health_conscious.happiness_per_disliked_food)
+        Assert.equals(target[EK.health_summands][HealthSummand.nutrients], full_tag_bonus)
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.nutrition_tags],
+            3 * health_conscious.happiness_per_nutrition_tag)
+    end
+)
+
+local carb_only = with(health_conscious, {essential_nutrition_tags = {CARB}})
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater eats neutral food for non-essential tags",
+    GROUP,
+    function()
+        local target, choice = evaluate(carb_only, {"umami_carb", "neutral_protein_fat"})
+
+        Assert.equals(choice.diet, {"umami_carb", "neutral_protein_fat"})
+        Assert.equals(target[EK.health_summands][HealthSummand.nutrients], full_tag_bonus,
+            "every covered tag should give its health bonus, essential or not")
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.nutrition_tags],
+            3 * carb_only.happiness_per_nutrition_tag)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater doesn't eat disliked food for non-essential tags",
+    GROUP,
+    function()
+        local target, choice = evaluate(carb_only, {"umami_carb", "spicy_alltags"})
+
+        Assert.equals(choice.diet, {"umami_carb"})
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.disliked_food])
+        Assert.equals(target[EK.health_summands][HealthSummand.nutrients], carb_bonus,
+            "missing non-essential tags should not cost health")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet applies the sanity, health and conception effects of huwan-specific nutrients",
+    GROUP,
+    function()
+        local target = evaluate(health_conscious, {"umami_carb", "neutral_huwan_nutrients"})
+
+        local expected_health = carb_bonus + protein_malus + fat_malus
+        local expected_sanity = 0
+        local expected_conception_factor = 1
+        for _, tag in pairs({NutritionTag.lucidin_rich, NutritionTag.purpurin_rich, NutritionTag.ovolin_rich}) do
+            expected_health = expected_health + tag_effects[tag].health_bonus
+            expected_sanity = expected_sanity + tag_effects[tag].sanity_bonus
+            expected_conception_factor = expected_conception_factor * tag_effects[tag].conception_rate_factor
+        end
+
+        Assert.equals(target[EK.health_summands][HealthSummand.nutrients], expected_health)
+        Assert.equals(target[EK.sanity_summands][SanitySummand.nutrients], expected_sanity)
+        Assert.equals(target[EK.conception_rate_factor], expected_conception_factor)
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.nutrition_tags],
+            4 * health_conscious.happiness_per_nutrition_tag,
+            "carb and the three huwan nutrients should each give nutrition tag happiness")
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << foodie behavior >>
+
+Tirislib.Testing.add_test_case(
+    "Diet foodie never eats disliked food, even when it would cover a missing tag",
+    GROUP,
+    function()
+        local target, choice = evaluate(foodie, {"spicy_alltags", "salty_protein"})
+
+        Assert.equals(choice.diet, {"spicy_alltags"})
+        Assert.equals(choice.disliked_count, 0)
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.disliked_food])
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet foodie eats all favored and neutral foods",
+    GROUP,
+    function()
+        local target, choice = evaluate(foodie, {"fruity_carb", "neutral_carb", "fruity_fat"})
+
+        Assert.equals(choice.diet, {"fruity_carb", "fruity_fat", "neutral_carb"}, "favored foods come first")
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.taste], 2 * foodie.happiness_per_favored_food)
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << sanity: taste >>
+
+Tirislib.Testing.add_test_case(
+    "Diet gives +4 sanity when at least one favored food is in the diet",
+    GROUP,
+    function()
+        local target = evaluate(mixed, {"fruity_carb", "neutral_protein_fat", "neutral_carb"})
+
+        Assert.equals(target[EK.sanity_summands][SanitySummand.favorite_taste], 4)
+        Assert.is_nil(target[EK.sanity_summands][SanitySummand.disliked_taste])
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet gives -4 sanity when the disliked taste is dominant",
+    GROUP,
+    function()
+        local target = evaluate(health_conscious, {"spicy_alltags"})
+
+        Assert.equals(target[EK.sanity_summands][SanitySummand.disliked_taste], -4)
+        Assert.is_nil(target[EK.sanity_summands][SanitySummand.favorite_taste])
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet sets the appeal summands from the average of the three most appealing foods",
+    GROUP,
+    function()
+        -- appeals 9, 7, 6, 5: the top three average to 22 / 3
+        local target = evaluate(foodie, {"fruity_carb", "neutral_carb", "neutral_protein_fat", "neutral_high_appeal"})
+
+        Assert.is_number_close(target[EK.happiness_summands][HappinessSummand.food_appeal], 22 / 3, 1e-9)
+        Assert.is_number_close(target[EK.sanity_summands][SanitySummand.taste], 22 / 3 * 0.5, 1e-9)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet sets the food health summand to the average healthiness of the diet",
+    GROUP,
+    function()
+        -- healthiness 5 and 9
+        local target = evaluate(foodie, {"fruity_carb", "spicy_alltags"})
+
+        Assert.equals(target[EK.health_summands][HealthSummand.food], 7)
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << food distress fallback >>
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater with only tagless food falls back to its favored foods in distress",
+    GROUP,
+    function()
+        local target, choice, warning = evaluate(health_conscious, {"umami_notag", "neutral_high_appeal"})
+
+        Assert.equals(choice.diet, {"umami_notag"}, "the favored tier comes before the neutral one")
+        Assert.is_true(choice.is_distress)
+        Assert.equals(warning, WarningType.food_distress)
+        local happiness = target[EK.happiness_summands]
+        Assert.equals(target[EK.happiness_factors][HappinessFactor.food_distress], health_conscious.food_distress_factor)
+        Assert.is_nil(happiness[HappinessSummand.nutrition_tags], "nutrition tag happiness is suppressed in distress")
+        Assert.is_nil(happiness[HappinessSummand.taste], "taste happiness is suppressed in distress")
+        Assert.is_nil(target[EK.happiness_factors][HappinessFactor.hunger], "the fallback diet prevents hunger")
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Diet health-conscious eater in distress with %s eats %s",
+    GROUP,
+    {
+        {{"spicy_notag", "neutral_high_appeal", "umami_notag"}, {"umami_notag"}, name = "the favored tier comes first"},
+        {{"spicy_notag", "neutral_high_appeal"}, {"neutral_high_appeal"}, name = "without favored food the neutral tier is next"},
+        {{"spicy_notag"}, {"spicy_notag"}, name = "a single disliked food is the last resort"},
+    },
+    function(available, expected)
+        local choice = Diet.choose(health_conscious, available, foods)
+
+        Assert.equals(choice.diet, expected)
+        Assert.is_true(choice.is_distress)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet foodie with only disliked food falls back to all of it in distress",
+    GROUP,
+    function()
+        local target, choice = evaluate(foodie, {"salty_protein", "salty_low_appeal"})
+
+        Assert.equals(choice.diet, {"salty_protein", "salty_low_appeal"})
+        Assert.equals(choice.disliked_count, 0, "disliked food in distress doesn't count as disliked food")
+        Assert.equals(target[EK.happiness_factors][HappinessFactor.food_distress], foodie.food_distress_factor)
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.disliked_food])
+        Assert.is_nil(target[EK.happiness_factors][HappinessFactor.hunger])
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed eater falls back to the most appealing disliked foods up to minimum_food_count",
+    GROUP,
+    function()
+        local choice = Diet.choose(with(mixed, {minimum_food_count = 2}),
+            {"salty_low_appeal", "salty_mid_appeal", "salty_high_appeal"}, foods)
+
+        Assert.equals(choice.diet, {"salty_high_appeal", "salty_mid_appeal"})
+        Assert.is_true(choice.is_distress)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet.choose rejects an unknown eating behavior",
+    GROUP,
+    function()
+        Assert.throws(function()
+            Diet.choose(with(mixed, {eating_behavior = -1}), {"fruity_carb"}, foods)
+        end)
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << food poisoning risk >>
+
+Tirislib.Testing.add_test_case(
+    "Diet stores the average poisoning risk of the diet",
+    GROUP,
+    function()
+        local target, choice = evaluate(health_conscious, {"umami_carb", "salty_protein"})
+
+        Assert.equals(choice.diet, {"umami_carb", "salty_protein"})
+        Assert.equals(target[EK.food_poisoning_risk], 0.6 / 2)
+    end
+)
