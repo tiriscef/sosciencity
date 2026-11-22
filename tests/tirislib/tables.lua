@@ -290,6 +290,101 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+Tirislib.Testing.add_parameterized_test_case(
+    "take_proportionally(%s, %s) takes %s and leaves %s",
+    "lib.tables",
+    {
+        {{30, 10, 60}, 50, {15, 5, 30}, {15, 5, 30}, name = "exact shares"},
+        {{40, 30, 20, 10}, 50, {20, 15, 10, 5}, {20, 15, 10, 5}, name = "exact shares for four keys"},
+        {{10, 10, 10}, 7, {3, 2, 2}, {7, 8, 8}, name = "remainders go to the first keys"},
+        {{7, 3}, 7, {5, 2}, {2, 1}, name = "rounding up doesn't overshoot through float errors"},
+        {{1, 98, 1}, 50, {1, 49}, {0, 49, 1}, name = "small counts round up to a whole person"},
+        {{3, 0, 2}, 10, {3, nil, 2}, {0, 0, 0}, name = "more than the total takes everything"},
+        {{3, 2}, 0, {}, {3, 2}, name = "taking nothing changes nothing"},
+        {{}, 5, {}, {}, name = "empty counts"},
+    },
+    function(counts, to_take, expected_taken, expected_left)
+        local taken = Tables.take_proportionally(counts, to_take)
+
+        Assert.equals(taken, expected_taken)
+        Assert.equals(counts, expected_left)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "take_proportionally adds to the given taken table and uses the given total",
+    "lib.tables",
+    function()
+        local counts = {a = 6, b = 4}
+        local taken = Tables.take_proportionally(counts, 5, 10, {a = 1, c = 2})
+
+        Assert.equals(taken, {a = 4, b = 2, c = 2})
+        Assert.equals(counts, {a = 3, b = 2})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "take_proportionally with remove_empty removes the keys it empties, but keeps the ones that were 0",
+    "lib.tables",
+    function()
+        local counts = {a = 2, b = 0, c = 8}
+        local taken = Tables.take_proportionally(counts, 6, nil, nil, true)
+
+        Assert.equals(taken, {a = 2, c = 4})
+        Assert.equals(counts, {b = 0, c = 4})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "take_proportionally with remove_empty changes nothing when taking nothing",
+    "lib.tables",
+    function()
+        local counts = {a = 0, b = 3}
+        Tables.take_proportionally(counts, 0, nil, nil, true)
+
+        Assert.equals(counts, {a = 0, b = 3})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "take_proportionally stops when the given total is too high and everything is taken",
+    "lib.tables",
+    function()
+        local counts = {a = 1}
+        local taken = Tables.take_proportionally(counts, 5, 10)
+
+        Assert.equals(taken, {a = 1})
+        Assert.equals(counts, {a = 0})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "take_proportionally still takes everything asked for when the given total is too high",
+    "lib.tables",
+    function()
+        local counts = {a = 2, b = 2}
+        local taken = Tables.take_proportionally(counts, 3, 100)
+
+        Assert.equals(Tables.sum(taken), 3)
+        Assert.equals(Tables.sum(counts), 1)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "take_proportionally doesn't take negative counts when the given total is too low",
+    "lib.tables",
+    function()
+        local counts = {a = 5, b = 5}
+        local taken = Tables.take_proportionally(counts, 3, 2)
+
+        Assert.equals(Tables.sum(taken), 2, "to_take is capped at the given total")
+        Assert.equals(Tables.sum(counts), 8)
+        for _, count in pairs(counts) do
+            Assert.greater_than(count, -1)
+        end
+    end
+)
+
 Tirislib.Testing.add_test_case(
     "product returns the product of all values",
     "lib.tables",

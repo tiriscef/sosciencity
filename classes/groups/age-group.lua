@@ -7,8 +7,8 @@ local Time = require("constants.time")
 local DiseaseGroup = require("classes.groups.disease-group")
 
 local Tables = Tirislib.Tables
+local take_proportionally = Tables.take_proportionally
 local floor = math.floor
-local ceil = math.ceil
 local round = Tirislib.Utils.round
 local min = math.min
 local random = math.random
@@ -113,35 +113,7 @@ end
 --- @param total_count integer?
 --- @return AgeGroup
 function AgeGroup.take(group, to_take, total_count)
-    total_count = total_count or Tables.sum(group)
-    to_take = min(to_take, total_count)
-
-    local ret = {}
-
-    while to_take > 0 do
-        local made_progress = false
-        for hatch_day, current_count in pairs(group) do
-            local percentage_to_take = to_take / total_count
-            local current_take = min(current_count, to_take, ceil(percentage_to_take * current_count))
-
-            if current_take > 0 then
-                made_progress = true
-            end
-
-            total_count = total_count - current_take
-            to_take = to_take - current_take
-
-            ret[hatch_day] = (ret[hatch_day] or 0) + current_take
-            group[hatch_day] = (current_count ~= current_take) and current_count - current_take or nil
-
-            if to_take == 0 then
-                return ret
-            end
-        end
-        if not made_progress then break end
-    end
-
-    return ret
+    return take_proportionally(group, to_take, total_count, {}, true)
 end
 
 --- Takes the given count of people at random from the given AgeGroup and returns the AgeGroup of the taken people.

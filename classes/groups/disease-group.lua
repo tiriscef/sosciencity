@@ -1,7 +1,7 @@
 local Diseases = require("constants.diseases")
 
 local Tables = Tirislib.Tables
-local ceil = math.ceil
+local take_proportionally = Tables.take_proportionally
 local min = math.min
 local dice_rolls = Tirislib.Utils.dice_rolls
 --- Object class for holding the diseases of a group of inhabitants.
@@ -42,38 +42,10 @@ end
 --- @param to_take integer
 --- @param total_count integer?
 function DiseaseGroup.take(group, to_take, total_count)
-    total_count = total_count or Tables.sum(group)
-    to_take = min(to_take, total_count)
-
-    local ret = new_disease_group(0)
-
-    while to_take > 0 do
-        local made_progress = false
-        for disease, current_count in pairs(group) do
-            local percentage_to_take = to_take / total_count
-            local current_take = min(current_count, to_take, ceil(percentage_to_take * current_count))
-
-            if current_take > 0 then
-                made_progress = true
-            end
-
-            total_count = total_count - current_take
-            to_take = to_take - current_take
-
-            ret[disease] = (ret[disease] or 0) + current_take
-            group[disease] = current_count - current_take
-            if disease ~= HEALTHY and group[disease] == 0 then
-                group[disease] = nil
-            end
-
-            if to_take == 0 then
-                return ret
-            end
-        end
-        if not made_progress then break end
-    end
-
-    return ret
+    local taken = take_proportionally(group, to_take, total_count, new_disease_group(0), true)
+    -- the healthy count always stays, even at 0
+    group[HEALTHY] = group[HEALTHY] or 0
+    return taken
 end
 
 --- Subtracts the disease counts in rh from lh. Errors if lh has fewer of any disease than rh.

@@ -1,3 +1,5 @@
+local ceil = math.ceil
+local min = math.min
 local random = math.random
 local select = select
 
@@ -256,6 +258,59 @@ function Tirislib.Tables.normalize(tbl)
             tbl[index] = value / table_sum
         end
     end
+end
+
+--- Takes the given number from a table of counts, from every key in proportion to its count,
+--- and adds the taken counts to `taken`. Shares are rounded up, so the keys that come first in
+--- iteration order get the remainders (deterministic, not random).
+--- Keys that nothing is taken from don't show up in `taken`.
+--- @param counts table<any, integer> non-negative integer counts, modified in place
+--- @param to_take integer capped at the total
+--- @param total_count integer? the sum of the counts, calculated when not given
+--- @param taken table<any, integer>? table the taken counts are added to, a new one when not given
+--- @param remove_empty boolean? removes the keys it takes the last one from (keys that were 0 before stay)
+--- @return table<any, integer> taken
+function Tirislib.Tables.take_proportionally(counts, to_take, total_count, taken, remove_empty)
+    total_count = total_count or sum(counts)
+    to_take = min(to_take, total_count)
+    taken = taken or {}
+
+    -- With a correct total_count one pass is enough: every key gives at least its share of the
+    -- people not looked at yet, so the rest always fits into the keys after it. More passes only
+    -- happen when the caller gives a total_count that is too high.
+    while to_take > 0 do
+        local not_looked_at = total_count
+        local made_progress = false
+
+        for key, count in pairs(counts) do
+            -- multiplied first, so that whole numbers don't pick up rounding errors before ceil
+            local share = (not_looked_at > 0) and ceil(to_take * count / not_looked_at) or count
+            local current_take = min(count, to_take, share)
+            not_looked_at = not_looked_at - count
+
+            if current_take > 0 then
+                made_progress = true
+                taken[key] = (taken[key] or 0) + current_take
+                counts[key] = count - current_take
+                total_count = total_count - current_take
+                to_take = to_take - current_take
+
+                if remove_empty and current_take == count then
+                    counts[key] = nil
+                end
+            end
+
+            if to_take == 0 then
+                return taken
+            end
+        end
+
+        if not made_progress then
+            break
+        end
+    end
+
+    return taken
 end
 
 --- Calculates the product of all elements in the given table.

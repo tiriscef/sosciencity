@@ -2,8 +2,7 @@ local Castes = require("constants.castes")
 
 local castes = Castes.values
 local Tables = Tirislib.Tables
-local ceil = math.ceil
-local min = math.min
+local take_proportionally = Tables.take_proportionally
 local dice_rolls = Tirislib.Utils.dice_rolls
 --- Object class for holding the Genders of an InhabitantGroup
 --- @class GenderGroup
@@ -47,36 +46,7 @@ end
 --- @param total_count integer?
 --- @return GenderGroup
 function GenderGroup.take(group, to_take, total_count)
-    total_count = total_count or Tables.sum(group)
-    to_take = min(to_take, total_count)
-
-    local ret = GenderGroup.new()
-
-    while to_take > 0 do
-        local made_progress = false
-        for gender = 1, #group do
-            local current_count = group[gender]
-            local percentage_to_take = to_take / total_count
-            local current_take = min(current_count, to_take, ceil(percentage_to_take * current_count))
-
-            if current_take > 0 then
-                made_progress = true
-            end
-
-            ret[gender] = ret[gender] + current_take
-            group[gender] = group[gender] - current_take
-
-            total_count = total_count - current_take
-            to_take = to_take - current_take
-
-            if to_take == 0 then
-                return ret
-            end
-        end
-        if not made_progress then break end
-    end
-
-    return ret
+    return take_proportionally(group, to_take, total_count, GenderGroup.new())
 end
 
 --- Subtracts the gender counts in rh from lh. Errors if lh has fewer of any gender than rh.

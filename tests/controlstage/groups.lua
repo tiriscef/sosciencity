@@ -141,6 +141,32 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
+    "DiseaseGroup.take takes from every disease in proportion to its count",
+    "groups",
+    function()
+        local group = {[HEALTHY] = 60, [1] = 30, [2] = 10}
+
+        local taken = DiseaseGroup.take(group, 50)
+
+        Assert.equals(taken, {[HEALTHY] = 30, [1] = 15, [2] = 5})
+        Assert.equals(group, {[HEALTHY] = 30, [1] = 15, [2] = 5})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "DiseaseGroup.take removes emptied diseases but keeps the healthy count at 0",
+    "groups",
+    function()
+        local group = {[HEALTHY] = 2, [1] = 2}
+
+        local taken = DiseaseGroup.take(group, 4)
+
+        Assert.equals(taken, {[HEALTHY] = 2, [1] = 2})
+        Assert.equals(group, {[HEALTHY] = 0})
+    end
+)
+
+Tirislib.Testing.add_test_case(
     "DiseaseGroup.take with to_take exceeding total takes everything",
     "groups",
     function()
@@ -275,6 +301,18 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(Table.sum(taken) + Table.sum(group), 10)
         Assert.equals(Table.sum(taken), 4)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "AgeGroup.take takes from every hatch day in proportion to its count",
+    "groups",
+    function()
+        local group = {[20] = 60, [30] = 30, [40] = 10}
+        local taken = AgeGroup.take(group, 50)
+
+        Assert.equals(taken, {[20] = 30, [30] = 15, [40] = 5})
+        Assert.equals(group, {[20] = 30, [30] = 15, [40] = 5})
     end
 )
 
@@ -679,6 +717,23 @@ Tirislib.Testing.add_test_case(
         local remaining_total = Table.sum(group)
         Assert.equals(taken_total + remaining_total, 20)
         Assert.equals(taken_total, 8)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "GenderGroup.take takes from every gender in proportion to its count and keeps all four slots",
+    "groups",
+    function()
+        local group = GenderGroup.new(40, 30, 20, 10)
+
+        local taken = GenderGroup.take(group, 50)
+
+        Assert.equals(taken, {20, 15, 10, 5})
+        Assert.equals(group, {20, 15, 10, 5})
+
+        local emptied = GenderGroup.new(1, 0, 0, 0)
+        Assert.equals(GenderGroup.take(emptied, 1), {1, 0, 0, 0})
+        Assert.equals(emptied, {0, 0, 0, 0}, "an emptied gender stays at 0")
     end
 )
 
