@@ -19,7 +19,7 @@ local Gui = require("classes.gui")
 local BuildingOverview = require("classes.guis.building-overview")
 local DetailsView = require("classes.guis.details-view")
 local Elements = require("classes.guis.elements")
-local DiseaseGroup = require("classes.groups.disease-group")
+local DiseaseGroup = require("domain.groups.disease-group")
 local Neighborhood = require("classes.neighborhood")
 local Register = require("classes.register")
 

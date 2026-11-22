@@ -9,11 +9,11 @@ local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
 local Time = require("constants.time")
 
-local AgeGroup = require("classes.groups.age-group")
-local DiseaseGroup = require("classes.groups.disease-group")
-local GenderGroup = require("classes.groups.gender-group")
-local ImmunityGroup = require("classes.groups.immunity-group")
-local InhabitantGroup = require("classes.groups.inhabitant-group")
+local AgeGroup = require("domain.groups.age-group")
+local DiseaseGroup = require("domain.groups.disease-group")
+local GenderGroup = require("domain.groups.gender-group")
+local ImmunityGroup = require("domain.groups.immunity-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 
 -- Unit tests for the inhabitant group classes. They need no game, so they also run in the
 -- testlab's standalone Lua (only AgeGroup.current_day reads game.tick).

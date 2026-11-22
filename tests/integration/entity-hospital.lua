@@ -7,8 +7,8 @@ local InhabitantsConstants = require("constants.inhabitants")
 
 local Helpers = require("tests.integration.helpers")
 local Hospital = require("classes.entities.hospital")
-local DiseaseGroup = require("classes.groups.disease-group")
-local ImmunityGroup = require("classes.groups.immunity-group")
+local DiseaseGroup = require("domain.groups.disease-group")
+local ImmunityGroup = require("domain.groups.immunity-group")
 local Register = require("classes.register")
 local Assert = Tirislib.Testing.Assert
 

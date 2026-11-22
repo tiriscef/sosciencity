@@ -9,8 +9,8 @@ local Entity = require("classes.entity")
 local Inhabitants = require("classes.inhabitants")
 local Locale = require("classes.locale")
 local Register = require("classes.register")
-local DiseaseGroup = require("classes.groups.disease-group")
-local InhabitantGroup = require("classes.groups.inhabitant-group")
+local DiseaseGroup = require("domain.groups.disease-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Workforce = require("classes.inhabitants.workforce")
 
 local get_building_details = Buildings.get

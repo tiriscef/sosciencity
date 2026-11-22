@@ -2,7 +2,7 @@ local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
 local Helpers = require("tests.integration.helpers")
-local GenderGroup = require("classes.groups.gender-group")
+local GenderGroup = require("domain.groups.gender-group")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
 

@@ -9,7 +9,7 @@ local Castes = require("constants.castes")
 local Housing = require("constants.housing")
 
 local Market = require("classes.entities.market")
-local InhabitantGroup = require("classes.groups.inhabitant-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local HousingCore = require("classes.inhabitants.housing-core")
 local Communication = require("classes.communication")

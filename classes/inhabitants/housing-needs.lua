@@ -12,7 +12,7 @@ local Food = require("constants.food")
 local InhabitantsConstants = require("constants.inhabitants")
 
 local Inhabitants = require("classes.inhabitants")
-local Diet = require("classes.inhabitants.diet")
+local Diet = require("domain.diet")
 local Statistics = require("classes.statistics")
 local Subentities = require("classes.subentities")
 local Consumption = require("classes.consumption")

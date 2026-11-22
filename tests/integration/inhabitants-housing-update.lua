@@ -10,8 +10,8 @@ local Housing = require("constants.housing")
 local Time = require("constants.time")
 
 local Helpers = require("tests.integration.helpers")
-local AgeGroup = require("classes.groups.age-group")
-local InhabitantGroup = require("classes.groups.inhabitant-group")
+local AgeGroup = require("domain.groups.age-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local Register = require("classes.register")
 local Assert = Tirislib.Testing.Assert

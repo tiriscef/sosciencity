@@ -3,8 +3,8 @@ local Type = require("enums.type")
 
 local Helpers = require("tests.integration.helpers")
 local DevMode = require("classes.dev-mode")
-local AgeGroup = require("classes.groups.age-group")
-local DiseaseGroup = require("classes.groups.disease-group")
+local AgeGroup = require("domain.groups.age-group")
+local DiseaseGroup = require("domain.groups.disease-group")
 local DebugPins = require("classes.inhabitants.debug-pins")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert

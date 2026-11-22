@@ -5,7 +5,7 @@ local Type = require("enums.type")
 local TechEffects = require("constants.tech-effects")
 
 local Helpers = require("tests.integration.helpers")
-local DiseaseGroup = require("classes.groups.disease-group")
+local DiseaseGroup = require("domain.groups.disease-group")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
 

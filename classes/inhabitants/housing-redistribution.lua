@@ -4,7 +4,7 @@ local MoveCause = require("enums.move-cause")
 local Castes = require("constants.castes")
 local Housing = require("constants.housing")
 
-local DiseaseGroup = require("classes.groups.disease-group")
+local DiseaseGroup = require("domain.groups.disease-group")
 local Inhabitants = require("classes.inhabitants")
 local HousingCore = require("classes.inhabitants.housing-core")
 local Technologies = require("classes.technologies")

@@ -16,7 +16,7 @@
 
 local EK = require("enums.entry-key")
 local DevMode = require("classes.dev-mode")
-local DiseaseGroup = require("classes.groups.disease-group")
+local DiseaseGroup = require("domain.groups.disease-group")
 
 local HEALTHY = DiseaseGroup.HEALTHY
 local cure = DiseaseGroup.cure

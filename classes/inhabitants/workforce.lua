@@ -6,7 +6,7 @@ local Buildings = require("constants.buildings")
 local Castes = require("constants.castes")
 
 local Communication = require("classes.communication")
-local DiseaseGroup = require("classes.groups.disease-group")
+local DiseaseGroup = require("domain.groups.disease-group")
 local Neighborhood = require("classes.neighborhood")
 local Register = require("classes.register")
 local Subentities = require("classes.subentities")

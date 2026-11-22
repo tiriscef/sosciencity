@@ -19,8 +19,8 @@ local Inventories = require("classes.inventories")
 local Neighborhood = require("classes.neighborhood")
 local Register = require("classes.register")
 local Subentities = require("classes.subentities")
-local DiseaseGroup = require("classes.groups.disease-group")
-local InhabitantGroup = require("classes.groups.inhabitant-group")
+local DiseaseGroup = require("domain.groups.disease-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Workforce = require("classes.inhabitants.workforce")
 
 local get_building_details = Buildings.get

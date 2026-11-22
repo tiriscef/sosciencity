@@ -13,7 +13,7 @@ local WarningType = require("enums.warning-type")
 
 local InhabitantsConstants = require("constants.inhabitants")
 
-local Diet = require("classes.inhabitants.diet")
+local Diet = require("domain.diet")
 
 -- Unit tests for the pure diet logic. Foods and castes are defined here instead of taken from
 -- the constants, so balancing changes don't break them. Only the nutrition tag effects and the

@@ -2,7 +2,7 @@ local EK = require("enums.entry-key")
 local PK = require("enums.performance-key")
 local DeconstructionCause = require("enums.deconstruction-cause")
 
-local InhabitantGroup = require("classes.groups.inhabitant-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Entity = require("classes.entity")
 local Inhabitants = require("classes.inhabitants")
 local Register = require("classes.register")

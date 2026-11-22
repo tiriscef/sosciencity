@@ -5,10 +5,10 @@ local Type = require("enums.type")
 local InhabitantsConstants = require("constants.inhabitants")
 
 local Helpers = require("tests.integration.helpers")
-local AgeGroup = require("classes.groups.age-group")
-local DiseaseGroup = require("classes.groups.disease-group")
-local ImmunityGroup = require("classes.groups.immunity-group")
-local InhabitantGroup = require("classes.groups.inhabitant-group")
+local AgeGroup = require("domain.groups.age-group")
+local DiseaseGroup = require("domain.groups.disease-group")
+local ImmunityGroup = require("domain.groups.immunity-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
 

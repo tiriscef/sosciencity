@@ -4,7 +4,7 @@ local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
 local Time = require("constants.time")
 
-local DiseaseGroup = require("classes.groups.disease-group")
+local DiseaseGroup = require("domain.groups.disease-group")
 
 local Tables = Tirislib.Tables
 local take_proportionally = Tables.take_proportionally

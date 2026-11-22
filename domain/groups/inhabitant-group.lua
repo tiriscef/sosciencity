@@ -4,10 +4,10 @@ local Castes = require("constants.castes")
 local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
 
-local AgeGroup = require("classes.groups.age-group")
-local DiseaseGroup = require("classes.groups.disease-group")
-local GenderGroup = require("classes.groups.gender-group")
-local ImmunityGroup = require("classes.groups.immunity-group")
+local AgeGroup = require("domain.groups.age-group")
+local DiseaseGroup = require("domain.groups.disease-group")
+local GenderGroup = require("domain.groups.gender-group")
+local ImmunityGroup = require("domain.groups.immunity-group")
 
 local castes = Castes.values
 local Tables = Tirislib.Tables
