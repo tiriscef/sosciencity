@@ -72,7 +72,8 @@ local function finish_class(entry, class, mode)
                 egg_count
             )
         if birth_defect_count > 0 then
-            DiseaseGroup.make_sick_randomly(diseases, DiseaseCategory.birth_defect, birth_defect_count)
+            local new_cases = DiseaseGroup.make_sick_randomly(diseases, DiseaseCategory.birth_defect, birth_defect_count)
+            Communication.report_new_cases(new_cases, DiseaseCategory.birth_defect)
         end
     end
 

@@ -487,7 +487,8 @@ function DebugWidgets.apply_infection_to_entry(diseases, cap, scope_idx, target_
     if scope_idx == 1 then
         return DiseaseGroup.make_sick(diseases, DebugWidgets.disease_ids[target_idx], take)
     elseif scope_idx == 2 then
-        DiseaseGroup.make_sick_randomly(diseases, DebugWidgets.category_ids[target_idx], take, take, true)
+        -- debug infections aren't reported
+        DiseaseGroup.make_sick_randomly(diseases, DebugWidgets.category_ids[target_idx], take, take)
         return take
     else
         local disease_id = DebugWidgets.disease_ids[random(#DebugWidgets.disease_ids)]

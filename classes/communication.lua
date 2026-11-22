@@ -5,6 +5,7 @@ local InformationType = require("enums.information-type")
 local WarningType = require("enums.warning-type")
 
 local Castes = require("constants.castes")
+local Diseases = require("constants.diseases")
 local Speakers = require("constants.speakers")
 local Time = require("constants.time")
 
@@ -406,6 +407,16 @@ function Communication.report_diseased(disease_id, count, cause)
     current_disease_cause_report[cause] = (current_disease_cause_report[cause] or 0) + count
 
     reported_event_counts.healthcare = reported_event_counts.healthcare + 1
+end
+
+--- Reports the new cases of a disease category, as returned by the make_sick_randomly functions.
+--- @param new_cases table<DiseaseID, integer>
+--- @param disease_category DiseaseCategory
+function Communication.report_new_cases(new_cases, disease_category)
+    local cause = Diseases.disease_causes[disease_category]
+    for disease_id, count in pairs(new_cases) do
+        Communication.report_diseased(disease_id, count, cause)
+    end
 end
 
 function Communication.report_recovery(disease_id, count)

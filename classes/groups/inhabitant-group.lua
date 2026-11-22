@@ -325,9 +325,9 @@ local make_group_sick = InhabitantGroup.make_sick
 --- @param disease_category DiseaseCategory
 --- @param count integer
 --- @param actual_count integer?
---- @param suppress_logging boolean?
-function InhabitantGroup.make_sick_randomly(group, disease_category, count, actual_count, suppress_logging)
-    sicken_randomly(make_group_sick, group, disease_category, count, actual_count, suppress_logging)
+--- @return table<DiseaseID, integer> new_cases people actually sickened per disease
+function InhabitantGroup.make_sick_randomly(group, disease_category, count, actual_count)
+    return sicken_randomly(make_group_sick, group, disease_category, count, actual_count)
 end
 
 --- Returns the number of healthy people that are not immune to the given disease.

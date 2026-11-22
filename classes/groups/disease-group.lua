@@ -1,7 +1,5 @@
 local Diseases = require("constants.diseases")
 
-local Communication = require("classes.communication")
-
 local Tables = Tirislib.Tables
 local ceil = math.ceil
 local min = math.min
@@ -114,24 +112,24 @@ end
 local make_sick = DiseaseGroup.make_sick
 
 --- Rolls random diseases of the given category and applies them with the given sicken function.
+--- Returns the new cases, so that the caller can report them.
 --- @param sicken function (target, disease_id, count) -> number of people actually sickened
 --- @param target DiseaseGroup|InhabitantGroup
 --- @param disease_category DiseaseCategory
 --- @param count integer
 --- @param actual_count integer?
---- @param suppress_logging boolean?
-local function sicken_randomly(sicken, target, disease_category, count, actual_count, suppress_logging)
+--- @return table<DiseaseID, integer> new_cases people actually sickened per disease, only diseases with cases
+local function sicken_randomly(sicken, target, disease_category, count, actual_count)
     actual_count = min(count, actual_count or 20)
 
-    local rolled_diseases = dice_rolls(Diseases.categories[disease_category], count, actual_count, true)
+    local new_cases = dice_rolls(Diseases.categories[disease_category], count, actual_count, true)
 
-    for disease_id, rolled_count in pairs(rolled_diseases) do
+    for disease_id, rolled_count in pairs(new_cases) do
         local sickened = sicken(target, disease_id, rolled_count)
-
-        if not suppress_logging and sickened > 0 then
-            Communication.report_diseased(disease_id, sickened, Diseases.disease_causes[disease_category])
-        end
+        new_cases[disease_id] = (sickened > 0) and sickened or nil
     end
+
+    return new_cases
 end
 DiseaseGroup.sicken_randomly = sicken_randomly
 
@@ -141,9 +139,9 @@ DiseaseGroup.sicken_randomly = sicken_randomly
 --- @param disease_category DiseaseCategory
 --- @param count integer
 --- @param actual_count integer?
---- @param suppress_logging boolean?
-function DiseaseGroup.make_sick_randomly(group, disease_category, count, actual_count, suppress_logging)
-    sicken_randomly(make_sick, group, disease_category, count, actual_count, suppress_logging)
+--- @return table<DiseaseID, integer> new_cases people actually sickened per disease
+function DiseaseGroup.make_sick_randomly(group, disease_category, count, actual_count)
+    return sicken_randomly(make_sick, group, disease_category, count, actual_count)
 end
 
 --- Tries to cure the given number of people of the given disease. Returns the number of people that were actually cured.

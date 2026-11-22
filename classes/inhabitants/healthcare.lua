@@ -33,6 +33,7 @@ local update_progress = Utils.update_progress
 local HEALTHY = DiseaseGroup.HEALTHY
 local make_sick = InhabitantGroup.make_sick
 local make_sick_randomly = InhabitantGroup.make_sick_randomly
+local report_new_cases = Communication.report_new_cases
 local grant_immunity = ImmunityGroup.grant
 local wane_immunities = ImmunityGroup.wane
 local cure = DiseaseGroup.cure
@@ -287,7 +288,7 @@ local function create_disease_cases(entry, delta_ticks)
         if progress >= 1 then
             local new_diseases = floor(progress)
 
-            make_sick_randomly(entry, disease_category, new_diseases)
+            report_new_cases(make_sick_randomly(entry, disease_category, new_diseases), disease_category)
 
             progress = progress - new_diseases
         end

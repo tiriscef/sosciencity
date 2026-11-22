@@ -1,5 +1,6 @@
 -- Control-stage-only tests
 require("tests.controlstage.entity")
+require("tests.controlstage.groups")
 require("tests.controlstage.inhabitants")
 require("tests.controlstage.diet")
 require("tests.controlstage.statistics")
