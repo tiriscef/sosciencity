@@ -160,6 +160,76 @@ Tirislib.Testing.add_test_case(
         Assert.equals(#results.failed_asserts, 1)
     end
 )
+
+Tirislib.Testing.add_test_case(
+    "Assert.is_number_close passes at exactly epsilon",
+    "lib.testing",
+    function()
+        local results = Tirislib.Testing.run_isolated(function()
+            Assert.is_number_close(0.5, 0.0, 0.5)
+        end)
+
+        Assert.equals(#results.failed_asserts, 0)
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Assert.%s(%s, %s) logs %s failed asserts",
+    "lib.testing",
+    {
+        {"is_positive", 0.5, nil, 0},
+        {"is_positive", 0, nil, 1},
+        {"is_positive", -0.5, nil, 1},
+        {"is_positive", "1", nil, 1, name = "is_positive fails on a string"},
+        {"is_negative", -0.5, nil, 0},
+        {"is_negative", 0, nil, 1},
+        {"is_negative", 0.5, nil, 1},
+        {"is_negative", "-1", nil, 1, name = "is_negative fails on a string"},
+        {"greater_than", 3, 2, 0},
+        {"greater_than", 2, 2, 1},
+        {"greater_than", 1, 2, 1},
+        {"less_than", 1, 2, 0},
+        {"less_than", 2, 2, 1},
+        {"less_than", 3, 2, 1},
+    },
+    function(assert_name, value, threshold, expected_failures)
+        local results = Tirislib.Testing.run_isolated(function()
+            Assert[assert_name](value, threshold)
+        end)
+
+        Assert.equals(#results.failed_asserts, expected_failures)
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Assert.%s fails on NaN",
+    "lib.testing",
+    {
+        {"is_positive"},
+        {"is_negative"},
+        {"greater_than"},
+        {"less_than"},
+    },
+    function(assert_name)
+        local results = Tirislib.Testing.run_isolated(function()
+            Assert[assert_name](0 / 0, 0)
+        end)
+
+        Assert.equals(#results.failed_asserts, 1)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Assert.is_number_close fails on NaN",
+    "lib.testing",
+    function()
+        local results = Tirislib.Testing.run_isolated(function()
+            Assert.is_number_close(0 / 0, 0.0, 0.01)
+        end)
+
+        Assert.equals(#results.failed_asserts, 1)
+    end
+)
 ---------------------------------------------------------------------------------------------------
 -- << parameterized test cases >>
 

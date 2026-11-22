@@ -650,7 +650,7 @@ function Assert.is_positive(value, message)
     local results = get_results()
     log_assert_execution(results)
 
-    if type(value) ~= "number" or value <= 0 then
+    if type(value) ~= "number" or not (value > 0) then
         log_failed_assert(results, format_failure(message, "a positive number", get_string_representation(value)))
     end
 end
@@ -662,7 +662,7 @@ function Assert.is_negative(value, message)
     local results = get_results()
     log_assert_execution(results)
 
-    if type(value) ~= "number" or value >= 0 then
+    if type(value) ~= "number" or not (value < 0) then
         log_failed_assert(results, format_failure(message, "a negative number", get_string_representation(value)))
     end
 end
@@ -675,7 +675,7 @@ function Assert.greater_than(value, threshold, message)
     local results = get_results()
     log_assert_execution(results)
 
-    if value <= threshold then
+    if not (value > threshold) then
         log_failed_assert(results,
             format_failure(message, "> " .. get_string_representation(threshold), get_string_representation(value)))
     end
@@ -689,22 +689,24 @@ function Assert.less_than(value, threshold, message)
     local results = get_results()
     log_assert_execution(results)
 
-    if value >= threshold then
+    if not (value < threshold) then
         log_failed_assert(results,
             format_failure(message, "< " .. get_string_representation(threshold), get_string_representation(value)))
     end
 end
 
---- Asserts that two numbers are within an epsilon of each other.
+--- Asserts that two numbers differ by at most epsilon.
 --- @param actual number The actual value
 --- @param expected number The expected value
 --- @param epsilon number The maximum allowed difference (must be >= 0)
+--- NaN is never close to anything, so a NaN actual value fails.
 --- @param message string? Optional failure message
 function Assert.is_number_close(actual, expected, epsilon, message)
     local results = get_results()
     log_assert_execution(results)
 
-    if math.abs(actual - expected) > epsilon then
+    -- written as 'not <=' because every comparison with NaN is false
+    if not (math.abs(actual - expected) <= epsilon) then
         log_failed_assert(results,
             format_failure(message,
                 string.format("%.6g (within %.6g)", expected, epsilon),
