@@ -1,7 +1,14 @@
+local sprites = require("__sosciencity-graphics__.graphics.entity.apiary.sprite-data")
+
+-- one loop of the rig in displayed frames: visual state durations count animation frames, like vanilla's
+-- electromagnetic plant (duration = frame_count); the engine stores them in 8 bits
+local carousel_loop_frames = #sprites.carousel.frame_sequence
+assert(carousel_loop_frames <= 255, "the apiary rig's loop is too long for a visual state duration")
+
 Tirislib.Item.create {
     type = "item",
     name = "apiary",
-    use_placeholder_icon = true,
+    icon = "__sosciencity-graphics__/graphics/icon/apiary.png",
     icon_size = 64,
     subgroup = "sosciencity-flora-buildings",
     order = "hda",
@@ -35,10 +42,6 @@ Tirislib.RecipeGenerator.create {
     auto_recycle = false
 }
 
--- TODO: sprite. The placeholder picture is stretched to the size of the building.
-local placeholder_picture = Tirislib.Entity.get_placeholder_picture()
-placeholder_picture.scale = 3 * 32 / placeholder_picture.width
-
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "apiary",
@@ -51,7 +54,36 @@ Tirislib.Entity.create {
     open_sound = {filename = "__base__/sound/wooden-chest-open.ogg", volume = 0.6},
     close_sound = {filename = "__base__/sound/wooden-chest-close.ogg", volume = 0.6},
     graphics_set = {
-        animation = placeholder_picture
+        animation = Tirislib.Entity.create_animation_from_sprite_data(sprites.static),
+        -- The rig runs at its own pace while working (slowed down by little forage, its 114 unique frames looked
+        -- jumpy) and stands parked while idle. An always drawn animation keeps running when the machine is idle,
+        -- so the two are separate visualisations, switched by the visual state.
+        -- An animation in a state plays over the state's duration (1 played the whole loop at once), so
+        -- "working" lasts one loop. It only switches at its end: a stopping apiary finishes the loop and parks
+        -- at frame 1, where the loop starts.
+        states = {
+            {name = "idle", duration = 1, next_active = "working", next_inactive = "idle"},
+            {name = "working", duration = carousel_loop_frames, next_active = "working", next_inactive = "idle"}
+        },
+        working_visualisations = {
+            {
+                always_draw = true,
+                draw_in_states = {"idle"},
+                animation = Tirislib.Entity.create_frame_from_sprite_data(sprites.carousel, 1)
+            },
+            {
+                always_draw = true,
+                draw_in_states = {"working"},
+                constant_speed = true,
+                animation = Tirislib.Entity.create_animation_from_sprite_data(sprites.carousel)
+            },
+            -- the bees only fly while the apiary works, at their own pace (not slowed down by little forage)
+            {
+                fadeout = true,
+                constant_speed = true,
+                animation = Tirislib.Entity.create_animation_from_sprite_data(sprites.bees)
+            }
+        }
     },
     crafting_speed = 1,
     -- the script sets the speed from the forage; without any allowed effect the engine ignores it

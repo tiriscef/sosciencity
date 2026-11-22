@@ -458,6 +458,47 @@ function Tirislib.Entity.create_working_visualisation_from_sprite_data(part, pro
     return visualisation
 end
 
+--- Creates a single-frame animation showing one frame of a sprite-data part, e.g. a parked state of an
+--- animated part for a working visualisation drawn only while the machine is idle.\
+--- **frame** counts the frames of the sheets (1-based, before any frame_sequence), row by row and file by file.
+--- Not for parts of rotatable entities.
+--- @param part table
+--- @param frame integer frame of the sheets, 1 to the part's frame_count
+--- @param maps string[]|nil names of the maps to use (diffuse, shadowmap, lightmap, glow), nil for all
+--- @return AnimationPrototype
+function Tirislib.Entity.create_frame_from_sprite_data(part, frame, maps)
+    assert(not part.north, "create_frame_from_sprite_data doesn't take parts of rotatable entities")
+    assert(frame >= 1 and frame <= (part.frame_count or 1), "frame " .. frame .. " is out of the part's frames")
+    local filter = map_filter(maps)
+    local layers = {}
+
+    for _, map in pairs(SPRITE_DATA_MAPS) do
+        local sheet = part.maps[map[1]]
+        if sheet and (not filter or filter[map[1]]) then
+            local line_length = sheet.line_length or 1
+            local per_file = line_length * (sheet.lines_per_file or 1)
+            local index_in_file = (frame - 1) % per_file
+            local layer = {
+                filename = sheet.filenames[math.floor((frame - 1) / per_file) + 1],
+                x = (index_in_file % line_length) * sheet.width,
+                y = math.floor(index_in_file / line_length) * sheet.height,
+                frame_count = 1,
+                priority = "high",
+                width = sheet.width,
+                height = sheet.height,
+                shift = sheet.shift,
+                scale = 0.5
+            }
+            for key, value in pairs(map[2]) do
+                layer[key] = value
+            end
+            layers[#layers + 1] = layer
+        end
+    end
+
+    return {layers = layers}
+end
+
 -- vanilla's chemical plant smoke: an outer and an inner plume. offset_y is the plume's own offset at scale 0.5
 -- (vanilla writes it with util.by_pixel, i.e. 32 px per tile), so the plume rises from the given position.
 local SMOKE_PLUMES = {

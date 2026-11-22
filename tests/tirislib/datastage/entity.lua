@@ -400,6 +400,85 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+-- << create_frame_from_sprite_data >>
+
+local function two_file_part()
+    local diffuse = sprite_data_sheet("diffuse")
+    diffuse.filenames = {"__test__/diffuse-1.png", "__test__/diffuse-2.png"}
+    return {frame_count = 12, animation_speed = 0.5, frame_sequence = {1, 2, 3}, maps = {diffuse = diffuse}}
+end
+
+-- sheet: 30 x 20 px frames, 4 per row, 2 rows per file
+Tirislib.Testing.add_parameterized_test_case(
+    "Entity.create_frame_from_sprite_data takes frame %s from %s at x %s, y %s",
+    "lib.entity",
+    {
+        {1, "__test__/diffuse-1.png", 0, 0, name = "first frame"},
+        {3, "__test__/diffuse-1.png", 60, 0, name = "inside the first row"},
+        {4, "__test__/diffuse-1.png", 90, 0, name = "end of the first row"},
+        {5, "__test__/diffuse-1.png", 0, 20, name = "start of the second row"},
+        {8, "__test__/diffuse-1.png", 90, 20, name = "last frame of the first file"},
+        {9, "__test__/diffuse-2.png", 0, 0, name = "first frame of the second file"},
+        {12, "__test__/diffuse-2.png", 90, 0, name = "last frame"}
+    },
+    function(frame, filename, x, y)
+        local layer = Tirislib.Entity.create_frame_from_sprite_data(two_file_part(), frame).layers[1]
+
+        Assert.equals(layer.filename, filename)
+        Assert.equals(layer.x, x)
+        Assert.equals(layer.y, y)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.create_frame_from_sprite_data makes one still layer per chosen map with the map's flags",
+    "lib.entity",
+    function()
+        local shadow = sprite_data_sheet("shadowmap")
+        shadow.width = 50
+        local part = {
+            frame_count = 8,
+            animation_speed = 0.5,
+            frame_sequence = {1, 2},
+            maps = {diffuse = sprite_data_sheet("diffuse"), shadowmap = shadow, glow = sprite_data_sheet("glow")}
+        }
+        local layers = Tirislib.Entity.create_frame_from_sprite_data(part, 2, {"diffuse", "shadowmap"}).layers
+
+        Assert.equals(#layers, 2)
+        Assert.is_nil(layers[1].draw_as_shadow)
+        Assert.is_true(layers[2].draw_as_shadow)
+        Assert.equals(layers[2].x, 50, "the position uses each map's own frame size")
+        for _, layer in pairs(layers) do
+            Assert.equals(layer.frame_count, 1)
+            Assert.is_nil(layer.frame_sequence)
+            Assert.is_nil(layer.animation_speed)
+            Assert.is_nil(layer.filenames)
+            Assert.equals(layer.scale, 0.5)
+        end
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Entity.create_frame_from_sprite_data rejects frame %s",
+    "lib.entity",
+    {{0, name = "frame 0"}, {13, name = "past the last frame"}},
+    function(frame)
+        Assert.throws(function()
+            Tirislib.Entity.create_frame_from_sprite_data(two_file_part(), frame)
+        end)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.create_frame_from_sprite_data rejects parts of rotatable entities",
+    "lib.entity",
+    function()
+        Assert.throws(function()
+            Tirislib.Entity.create_frame_from_sprite_data(directional_sprite_data(), 1)
+        end)
+    end
+)
+
 Tirislib.Testing.add_test_case(
     "Entity.create_working_visualisation_from_sprite_data fills animation or the per-direction animations",
     "lib.entity",

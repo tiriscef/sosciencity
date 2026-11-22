@@ -91,8 +91,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "beekeeping",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/beekeeping.png",
+    icon_size = 128,
     prerequisites = {"open-environment-farming", "orchid-caste", "logistic-science-pack"},
     unit = {
         count = 97,
