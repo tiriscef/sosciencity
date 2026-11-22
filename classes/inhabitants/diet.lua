@@ -312,12 +312,12 @@ function Diet.apply_effects(target, choice, caste, foods)
     end
     local top_appeal = top_appeal_sum / top_count
 
-    -- dominant taste
-    local dominant_taste, dominant_count = nil, 0
+    -- the disliked taste dominates when more foods have it than any other taste; a tie doesn't count
+    local disliked_taste_count = taste_counts[least_favored_taste] or 0
+    local disliked_taste_dominates = disliked_taste_count > 0
     for taste, count in pairs(taste_counts) do
-        if count > dominant_count then
-            dominant_taste = taste
-            dominant_count = count
+        if taste ~= least_favored_taste and count >= disliked_taste_count then
+            disliked_taste_dominates = false
         end
     end
 
@@ -387,7 +387,7 @@ function Diet.apply_effects(target, choice, caste, foods)
     if favored_food_count > 0 then
         sanity[SanitySummand.favorite_taste] = 4
     end
-    if dominant_taste == least_favored_taste then
+    if disliked_taste_dominates then
         sanity[SanitySummand.disliked_taste] = -4
     end
 

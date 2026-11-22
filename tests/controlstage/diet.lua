@@ -55,7 +55,8 @@ local foods = {
     salty_high_appeal = food(Taste.salty, {}, 9, "k"),
     neutral_high_appeal = food(Taste.neutral, {}, 9, "l"),
     neutral_low_appeal = food(Taste.neutral, {}, 3, "n"),
-    spicy_notag = food(Taste.spicy, {}, 4, "o")
+    spicy_notag = food(Taste.spicy, {}, 4, "o"),
+    salty_fat = food(Taste.salty, {FAT}, 4, "p")
 }
 
 -- health-conscious: umami favored, spicy disliked
@@ -430,6 +431,24 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(target[EK.sanity_summands][SanitySummand.favorite_taste], 4)
         Assert.is_nil(target[EK.sanity_summands][SanitySummand.disliked_taste])
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Diet disliked taste sanity malus: %s",
+    GROUP,
+    {
+        -- mixed: fruity_carb is favored, the two salty foods are needed for protein and fat
+        {mixed, {"fruity_carb", "salty_protein", "salty_fat"}, -4, name = "disliked taste in more foods than any other applies"},
+        -- health-conscious: umami_carb covers carb, the disliked spicy_alltags protein and fat
+        {health_conscious, {"umami_carb", "spicy_alltags"}, nil, name = "a tie with another taste doesn't apply"},
+        {mixed, {"fruity_carb", "neutral_protein_fat", "neutral_carb"}, nil, name = "no disliked food doesn't apply"},
+    },
+    function(caste, available, expected)
+        local target, choice = evaluate(caste, available)
+
+        Assert.equals(choice.diet, available, "the test setup expects every available food in the diet")
+        Assert.equals(target[EK.sanity_summands][SanitySummand.disliked_taste], expected)
     end
 )
 
