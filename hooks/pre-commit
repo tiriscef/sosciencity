@@ -31,4 +31,12 @@ if [ "$BEFORE" != "$AFTER" ]; then
     exit 1
 fi
 
+# architecture: the pure core (enums/, constants/, domain/) only depends inward
+STAGED_CORE=$(git diff --cached --name-only --diff-filter=ACM | grep -E '^(enums|constants|domain)/.*\.lua$')
+if [ -n "$STAGED_CORE" ]; then
+    if ! python3 hooks/check_architecture.py $STAGED_CORE; then
+        exit 1
+    fi
+fi
+
 exit 0
