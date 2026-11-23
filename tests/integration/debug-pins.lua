@@ -1,5 +1,6 @@
 local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 
 local Helpers = require("tests.integration.helpers")
@@ -213,7 +214,7 @@ Tirislib.Testing.add_test_case(
         DebugPins.set(entry, "population", true)
         DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4, DiseasedCause.debug)
 
-        DiseaseGroup.cure(entry[EK.diseases], LETHAL_DISEASE, 4)
+        DiseaseGroup.cure(entry[EK.diseases], LETHAL_DISEASE, 4, RecoveryCause.debug)
         Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, 4, false)
 
         Assert.equals(entry[EK.inhabitants], 10)
@@ -257,7 +258,7 @@ Tirislib.Testing.add_test_case(
         Assert.less_than(entry[EK.happiness], 1000, "the value pin doesn't hold")
         Assert.greater_than(count_sick(entry), 0, "the healthy pin doesn't cure")
 
-        DiseaseGroup.cure(entry[EK.diseases], LETHAL_DISEASE, 1)
+        DiseaseGroup.cure(entry[EK.diseases], LETHAL_DISEASE, 1, RecoveryCause.debug)
         local before = entry[EK.inhabitants]
         Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, 1, false)
         Assert.equals(entry[EK.inhabitants], before - 1, "the population pin doesn't save anyone")

@@ -10,6 +10,7 @@ local min = math.min
 local dice_rolls = Tirislib.Utils.dice_rolls
 local emit = DomainEvents.emit
 local DISEASED = DomainEvent.diseased
+local RECOVERED = DomainEvent.recovered
 local disease_causes = Diseases.disease_causes
 
 --- Object class for holding the diseases of a group of inhabitants.
@@ -134,17 +135,24 @@ function DiseaseGroup.make_sick_randomly(group, disease_category, count, actual_
     return sicken_randomly(make_sick, group, disease_category, count, actual_count, cause)
 end
 
---- Tries to cure the given number of people of the given disease. Returns the number of people that were actually cured.
+--- Tries to cure the given number of people of the given disease. Returns the number of people that were actually cured
+--- and emits them as a `recovered` domain event with the given cause.
 --- @param group DiseaseGroup
 --- @param disease_id DiseaseID
 --- @param count integer
-function DiseaseGroup.cure(group, disease_id, count)
+--- @param cause RecoveryCause
+--- @return integer
+function DiseaseGroup.cure(group, disease_id, count, cause)
     local healthy_count = group[HEALTHY]
     local sick_count = group[disease_id]
     local actually_cured = min(count, sick_count)
 
     group[HEALTHY] = healthy_count + actually_cured
     group[disease_id] = (actually_cured < sick_count) and sick_count - actually_cured or nil
+
+    if actually_cured > 0 then
+        emit(RECOVERED, disease_id, actually_cured, cause)
+    end
 
     return actually_cured
 end

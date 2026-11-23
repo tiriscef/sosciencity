@@ -1,6 +1,7 @@
 local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
 local MoveCause = require("enums.move-cause")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 
 local InhabitantsConstants = require("constants.inhabitants")
@@ -130,7 +131,7 @@ Tirislib.Testing.add_test_case(
         Inhabitants.update_unclaimed_disease_ticks(entry, THRESHOLD + 1)
 
         -- cure all disease
-        DiseaseGroup.cure(entry[EK.diseases], TREATABLE_DISEASE, 3)
+        DiseaseGroup.cure(entry[EK.diseases], TREATABLE_DISEASE, 3, RecoveryCause.debug)
         Inhabitants.update_unclaimed_disease_ticks(entry, 1)
 
         local unit_number = entry[EK.unit_number]

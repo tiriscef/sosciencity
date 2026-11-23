@@ -3,6 +3,7 @@ local Dim = require("enums.performance-dimension")
 local EK = require("enums.entry-key")
 local PE = require("enums.performance-effect")
 local PK = require("enums.performance-key")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 
 local Castes = require("constants.castes")
@@ -12,7 +13,6 @@ local InhabitantsConstants = require("constants.inhabitants")
 local Types = require("constants.types")
 local Vaccines = require("constants.vaccines")
 
-local Communication = require("classes.communication")
 local Entity = require("classes.entity")
 local Inhabitants = require("classes.inhabitants")
 local Inventories = require("classes.inventories")
@@ -307,7 +307,7 @@ local function treat_disease_slot(housing, slot, inventories, available_work, st
         return false
     end
 
-    cure(disease_group, disease_id, 1)
+    cure(disease_group, disease_id, 1, RecoveryCause.treatment)
 
     local reports = coin_flips_overcrit(disease.reports_per_treatment, 1, 5)
     if reports > 0 then
@@ -316,7 +316,6 @@ local function treat_disease_slot(housing, slot, inventories, available_work, st
 
     apply_cure_side_effects(housing, disease_id, 1, true)
     statistics[disease_id] = (statistics[disease_id] or 0) + 1
-    Communication.report_treatment(disease_id, 1)
 
     return true
 end

@@ -1,5 +1,6 @@
 local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 local SubentityType = require("enums.subentity-type")
 
@@ -45,7 +46,7 @@ Tirislib.Testing.add_test_case(
         local diseases = entry[EK.diseases]
 
         DiseaseGroup.make_sick(diseases, 1, 5, DiseasedCause.debug)
-        DiseaseGroup.cure(diseases, 1, 3)
+        DiseaseGroup.cure(diseases, 1, 3, RecoveryCause.debug)
 
         Assert.equals(diseases[DiseaseGroup.HEALTHY], 18, "healthy count should be 18 after curing 3 of 5")
         Assert.equals(diseases[1], 2, "disease 1 count should be 2 after curing 3 of 5")
@@ -131,7 +132,7 @@ Tirislib.Testing.add_test_case(
         Assert.equals(diseases[2], 2, "disease 2 count should be 2")
 
         -- cure all of disease 1
-        DiseaseGroup.cure(diseases, 1, 3)
+        DiseaseGroup.cure(diseases, 1, 3, RecoveryCause.debug)
 
         Assert.is_nil(diseases[1], "disease 1 should be nil after full cure")
         Assert.equals(diseases[2], 2, "disease 2 should still be 2")

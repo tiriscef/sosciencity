@@ -1,9 +1,11 @@
 local Assert = Tirislib.Testing.Assert
 local AgeLink = require("enums.age-link")
+local DeathCause = require("enums.death-cause")
 local DiseaseCategory = require("enums.disease-category")
 local DiseasedCause = require("enums.diseased-cause")
 local DomainEvent = require("enums.domain-event")
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 
 local Castes = require("constants.castes")
@@ -69,7 +71,7 @@ Tirislib.Testing.add_test_case(
         local group = DiseaseGroup.new(10)
         DiseaseGroup.make_sick(group, 1, 5, DiseasedCause.debug)
 
-        local cured = DiseaseGroup.cure(group, 1, 3)
+        local cured = DiseaseGroup.cure(group, 1, 3, RecoveryCause.debug)
 
         Assert.equals(cured, 3)
         Assert.equals(group[HEALTHY], 8)
@@ -83,7 +85,7 @@ Tirislib.Testing.add_test_case(
     function()
         local group = DiseaseGroup.new(10)
         DiseaseGroup.make_sick(group, 1, 3, DiseasedCause.debug)
-        DiseaseGroup.cure(group, 1, 3)
+        DiseaseGroup.cure(group, 1, 3, RecoveryCause.debug)
 
         Assert.equals(group[HEALTHY], 10)
         Assert.is_nil(group[1])
@@ -1470,22 +1472,28 @@ Tirislib.Testing.add_test_case(
 )
 
 ---------------------------------------------------------------------------------------------------
--- << diseased events >>
+-- << domain events >>
 
--- Subscribed at file scope like every listener. Records only while a test sets `recorded_events`.
-local recorded_events
-DomainEvents.subscribe(DomainEvent.diseased, function(disease_id, count, cause)
-    if recorded_events then
-        recorded_events[#recorded_events + 1] = {disease_id, count, cause}
-    end
-end)
+-- Subscribed at file scope like every listener. Records only while a test sets `recorded`.
+local recorded
+local function record(event)
+    DomainEvents.subscribe(event, function(...)
+        if recorded then
+            local events = recorded[event]
+            events[#events + 1] = {...}
+        end
+    end)
+end
+record(DomainEvent.diseased)
+record(DomainEvent.recovered)
+record(DomainEvent.died)
 
 local function start_recording()
-    recorded_events = {}
+    recorded = {[DomainEvent.diseased] = {}, [DomainEvent.recovered] = {}, [DomainEvent.died] = {}}
 end
 
 local function stop_recording()
-    recorded_events = nil
+    recorded = nil
 end
 
 Tirislib.Testing.add_test_case(
@@ -1499,7 +1507,7 @@ Tirislib.Testing.add_test_case(
         DiseaseGroup.make_sick(group, 3, 1, DiseasedCause.debug)
 
         Assert.equals(
-            recorded_events,
+            recorded[DomainEvent.diseased],
             {{1, 3, DiseasedCause.debug}, {2, 1, DiseasedCause.debug}},
             "only the last healthy person falls sick in the second call, nobody is left for the third"
         )
@@ -1517,7 +1525,7 @@ Tirislib.Testing.add_test_case(
 
         InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5, DiseasedCause.debug)
 
-        Assert.equals(recorded_events, {})
+        Assert.equals(recorded[DomainEvent.diseased], {})
     end,
     start_recording,
     stop_recording
@@ -1530,7 +1538,7 @@ Tirislib.Testing.add_test_case(
         DiseaseGroup.make_sick_randomly(DiseaseGroup.new(10), TEST_CATEGORY, 4)
         InhabitantGroup.make_sick_randomly(InhabitantGroup.new(TEST_CASTE, 10), TEST_CATEGORY, 2)
 
-        Assert.equals(recorded_events, {
+        Assert.equals(recorded[DomainEvent.diseased], {
             {TEST_DISEASE, 4, Diseases.disease_causes[TEST_CATEGORY]},
             {TEST_DISEASE, 2, Diseases.disease_causes[TEST_CATEGORY]}
         })
@@ -1552,7 +1560,7 @@ Tirislib.Testing.add_test_case(
         DiseaseGroup.make_sick_randomly(DiseaseGroup.new(10), TEST_CATEGORY, 4, nil, DiseasedCause.infection)
         InhabitantGroup.make_sick_randomly(InhabitantGroup.new(TEST_CASTE, 10), TEST_CATEGORY, 2, nil, DiseasedCause.infection)
 
-        Assert.equals(recorded_events, {
+        Assert.equals(recorded[DomainEvent.diseased], {
             {TEST_DISEASE, 4, DiseasedCause.infection},
             {TEST_DISEASE, 2, DiseasedCause.infection}
         })
@@ -1565,6 +1573,62 @@ Tirislib.Testing.add_test_case(
         remove_test_category()
         stop_recording()
     end
+)
+
+Tirislib.Testing.add_test_case(
+    "DiseaseGroup.cure emits the people that actually recovered with the cause",
+    "groups",
+    function()
+        local group = DiseaseGroup.new(0)
+        group[1] = 4
+        group[2] = 1
+
+        DiseaseGroup.cure(group, 1, 3, RecoveryCause.debug)
+        DiseaseGroup.cure(group, 2, 5, RecoveryCause.debug)
+        DiseaseGroup.cure(group, 1, 0, RecoveryCause.debug)
+
+        Assert.equals(
+            recorded[DomainEvent.recovered],
+            {{1, 3, RecoveryCause.debug}, {2, 1, RecoveryCause.debug}},
+            "only the one sick person recovers in the second call, nobody in the third"
+        )
+    end,
+    start_recording,
+    stop_recording
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.take_deceased emits the dead as illness deaths of the disease",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(Type.clockwork, 10)
+
+        InhabitantGroup.take_deceased(group, 1, 1, 1)
+        InhabitantGroup.take_deceased(group, 3, 2, 1)
+        InhabitantGroup.take_deceased(group, 3, 3, 0)
+
+        Assert.equals(recorded[DomainEvent.died], {{1, DeathCause.illness, 1}, {3, DeathCause.illness, 2}}, "a lethality of 0 kills nobody")
+    end,
+    start_recording,
+    stop_recording
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.take_natural_deaths emits the dead as natural deaths",
+    "groups",
+    function()
+        local today = AgeGroup.current_day()
+        local group = InhabitantGroup.new(Type.clockwork, 7)
+        local onset = InhabitantGroup.get_frailty_onset(group)
+        group[EK.ages] = {[today - onset - 20 * InhabitantsConstants.frailty_doubling] = 1, [today] = 6}
+
+        InhabitantGroup.take_natural_deaths(group, Time.nauvis_day)
+        InhabitantGroup.take_natural_deaths(group, Time.nauvis_day)
+
+        Assert.equals(recorded[DomainEvent.died], {{1, DeathCause.natural}}, "the newly hatched survive")
+    end,
+    start_recording,
+    stop_recording
 )
 
 ---------------------------------------------------------------------------------------------------

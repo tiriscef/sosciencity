@@ -1,5 +1,6 @@
 local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 
 local Buildings = require("constants.buildings")
@@ -194,7 +195,7 @@ Tirislib.Testing.add_test_case(
         Assert.equals(#hospital[EK.slots], 1, "slot should exist after first update")
 
         -- cure the disease externally (simulate natural recovery or another cure)
-        DiseaseGroup.cure(house[EK.diseases], DISEASE_NO_ITEMS, 1)
+        DiseaseGroup.cure(house[EK.diseases], DISEASE_NO_ITEMS, 1, RecoveryCause.debug)
 
         Helpers.update_entry(hospital)
 

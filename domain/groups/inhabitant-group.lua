@@ -1,15 +1,20 @@
+local DeathCause = require("enums.death-cause")
+local DomainEvent = require("enums.domain-event")
 local EK = require("enums.entry-key")
 
 local Castes = require("constants.castes")
 local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
 
+local DomainEvents = require("domain.domain-events")
 local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
 local GenderGroup = require("domain.groups.gender-group")
 local ImmunityGroup = require("domain.groups.immunity-group")
 
 local castes = Castes.values
+local emit = DomainEvents.emit
+local DIED = DomainEvent.died
 local Tables = Tirislib.Tables
 local max = math.max
 local min = math.min
@@ -216,7 +221,7 @@ end
 --- Rolls which of the given count of inhabitants with the given disease don't survive it and takes them out of
 --- the group. They have to be bookkept as healthy already, like after InhabitantGroup.cure. The lethality rises
 --- with their frailty. Their ages depend on the disease's age link: the oldest or youngest for linked diseases,
---- random ones otherwise. Returns the number of dead.
+--- random ones otherwise. Returns the number of dead and emits them as a `died` domain event.
 --- @param group InhabitantGroup
 --- @param count integer
 --- @param disease_id DiseaseID
@@ -248,6 +253,7 @@ function InhabitantGroup.take_deceased(group, count, disease_id, lethality)
 
     if dead_count > 0 then
         InhabitantGroup.take_specific(group, dead_count, {[HEALTHY] = dead_count}, nil, dead_ages)
+        emit(DIED, dead_count, DeathCause.illness, disease_id)
     end
 
     return dead_count
@@ -269,7 +275,8 @@ function InhabitantGroup.get_frailty_sum(group)
 end
 
 --- Rolls which inhabitants of the group die a natural death during the given ticks and takes them out of the
---- group. The chance follows their frailty, so it is negligible for young inhabitants. Returns the number of dead.
+--- group. The chance follows their frailty, so it is negligible for young inhabitants. Returns the number of dead
+--- and emits them as a `died` domain event.
 --- @param group InhabitantGroup
 --- @param delta_ticks integer
 --- @return integer
@@ -291,6 +298,7 @@ function InhabitantGroup.take_natural_deaths(group, delta_ticks)
 
     if dead_count > 0 then
         InhabitantGroup.take_specific(group, dead_count, nil, nil, dead_ages)
+        emit(DIED, dead_count, DeathCause.natural)
     end
 
     return dead_count

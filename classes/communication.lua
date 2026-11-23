@@ -1,8 +1,8 @@
-local DeathCause = require("enums.death-cause")
 local DiseasedCause = require("enums.diseased-cause")
 local DomainEvent = require("enums.domain-event")
 local EK = require("enums.entry-key")
 local InformationType = require("enums.information-type")
+local RecoveryCause = require("enums.recovery-cause")
 local WarningType = require("enums.warning-type")
 
 local Castes = require("constants.castes")
@@ -417,32 +417,37 @@ end
 
 DomainEvents.subscribe(DomainEvent.diseased, report_diseased)
 
-function Communication.report_recovery(disease_id, count)
+--- Counts recovered people for the healthcare report: natural recoveries under true, treatments under false.
+--- Listens to the `recovered` domain event.
+local function report_recovered(disease_id, count, cause)
+    if cause == RecoveryCause.debug then
+        return
+    end
+
     local current_report = get_subtbl(reports, "disease-recovery")
-    current_report = get_subtbl(current_report, true)
+    current_report = get_subtbl(current_report, cause == RecoveryCause.natural)
 
     current_report[disease_id] = (current_report[disease_id] or 0) + count
 
     reported_event_counts.healthcare = reported_event_counts.healthcare + 1
 end
 
-function Communication.report_treatment(disease_id, count)
-    local current_report = get_subtbl(reports, "disease-recovery")
-    current_report = get_subtbl(current_report, false)
+DomainEvents.subscribe(DomainEvent.recovered, report_recovered)
 
-    current_report[disease_id] = (current_report[disease_id] or 0) + count
+--- Counts dead inhabitants for the census report, and deaths from a disease for the healthcare report.
+--- Listens to the `died` domain event.
+local function report_died(count, cause, disease_id)
+    Communication.report_death(count, cause)
 
-    reported_event_counts.healthcare = reported_event_counts.healthcare + 1
+    if disease_id then
+        local current_report = get_subtbl(reports, "disease-death")
+        current_report[disease_id] = (current_report[disease_id] or 0) + count
+
+        reported_event_counts.healthcare = reported_event_counts.healthcare + 1
+    end
 end
 
-function Communication.report_disease_death(count, disease_id)
-    Communication.report_death(count, DeathCause.illness)
-
-    local current_report = get_subtbl(reports, "disease-death")
-    current_report[disease_id] = (current_report[disease_id] or 0) + count
-
-    reported_event_counts.healthcare = reported_event_counts.healthcare + 1
-end
+DomainEvents.subscribe(DomainEvent.died, report_died)
 
 local function publish_reports(...)
     for _, name in pairs {...} do

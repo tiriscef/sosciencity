@@ -15,6 +15,7 @@
 ]]
 
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 local DevMode = require("classes.dev-mode")
 local DiseaseGroup = require("domain.groups.disease-group")
 
@@ -148,7 +149,7 @@ function DebugPins.apply(entry)
         local diseases = entry[EK.diseases]
         for disease_id, count in pairs(diseases) do
             if disease_id ~= HEALTHY then
-                cure(diseases, disease_id, count)
+                cure(diseases, disease_id, count, RecoveryCause.debug)
             end
         end
     end

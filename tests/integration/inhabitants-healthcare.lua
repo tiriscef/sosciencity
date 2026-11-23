@@ -1,6 +1,7 @@
 local DiseaseCategory = require("enums.disease-category")
 local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 
 local InhabitantsConstants = require("constants.inhabitants")
@@ -319,7 +320,7 @@ Tirislib.Testing.add_test_case(
         entry[EK.ages] = {[today - 100] = 2, [today - 50] = 3, [today] = 5}
         DiseaseGroup.make_sick(entry[EK.diseases], OLDEST_DISEASE, 2, DiseasedCause.debug)
 
-        DiseaseGroup.cure(entry[EK.diseases], OLDEST_DISEASE, 2)
+        DiseaseGroup.cure(entry[EK.diseases], OLDEST_DISEASE, 2, RecoveryCause.debug)
         Inhabitants.apply_cure_side_effects(entry, OLDEST_DISEASE, 2, false)
 
         Assert.equals(entry[EK.inhabitants], 8, "both should have died")
@@ -340,7 +341,7 @@ Tirislib.Testing.add_test_case(
         entry[EK.ages] = {[today - 100] = 2, [today - 50] = 3, [today] = 5}
         DiseaseGroup.make_sick(entry[EK.diseases], YOUNGEST_DISEASE, 3, DiseasedCause.debug)
 
-        DiseaseGroup.cure(entry[EK.diseases], YOUNGEST_DISEASE, 3)
+        DiseaseGroup.cure(entry[EK.diseases], YOUNGEST_DISEASE, 3, RecoveryCause.debug)
         Inhabitants.apply_cure_side_effects(entry, YOUNGEST_DISEASE, 3, false)
 
         Assert.equals(entry[EK.inhabitants], 7, "all three should have died")

@@ -1,7 +1,7 @@
-local DeathCause = require("enums.death-cause")
 local DiseaseCategory = require("enums.disease-category")
 local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 local Type = require("enums.type")
 
 local Buildings = require("constants.buildings")
@@ -16,7 +16,6 @@ local ImmunityGroup = require("domain.groups.immunity-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 local DebugPins = require("classes.inhabitants.debug-pins")
 local Technologies = require("classes.technologies")
-local Communication = require("classes.communication")
 local Neighborhood = require("classes.neighborhood")
 local Register = require("classes.register")
 
@@ -105,9 +104,6 @@ local function cure_side_effects(entry, disease_id, count, cured, new_diseases)
     local dead_count = 0
     if lethal_probability and not get_debug_pin(entry, "population") then
         dead_count = take_deceased(entry, count, disease_id, lethal_probability)
-        if dead_count > 0 then
-            Communication.report_disease_death(dead_count, disease_id)
-        end
     end
 
     -- the following effects cannot occur when the persons died
@@ -357,11 +353,10 @@ local function update_disease_cases(entry, disease_group, delta_ticks)
             local natural_recovery = disease_values[disease_id].natural_recovery
             if natural_recovery then
                 local recovered = coin_flips(occurence_probability(natural_recovery, delta_ticks), count, 5)
-                recovered = cure(disease_group, disease_id, recovered)
+                recovered = cure(disease_group, disease_id, recovered, RecoveryCause.natural)
 
                 if recovered > 0 then
                     cure_side_effects(entry, disease_id, recovered, false, new_diseases)
-                    Communication.report_recovery(disease_id, recovered)
                 end
             end
         end
@@ -377,10 +372,7 @@ end
 --- @param entry Entry
 --- @param delta_ticks integer
 local function update_natural_deaths(entry, delta_ticks)
-    local dead_count = take_natural_deaths(entry, delta_ticks)
-    if dead_count > 0 then
-        Communication.report_death(dead_count, DeathCause.natural)
-    end
+    take_natural_deaths(entry, delta_ticks)
 end
 
 ---------------------------------------------------------------------------------------------------

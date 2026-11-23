@@ -5,6 +5,7 @@
 local EK = require("enums.entry-key")
 local DiseaseCategory = require("enums.disease-category")
 local DiseasedCause = require("enums.diseased-cause")
+local RecoveryCause = require("enums.recovery-cause")
 local Castes = require("constants.castes")
 local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
@@ -535,7 +536,7 @@ function DebugWidgets.apply_cure_to_entry(entry, cap, scope_idx, target_idx)
     local disease_id = pick_disease_to_cure(diseases, scope_idx, target_idx)
     if not disease_id then return 0 end
 
-    local cured = DiseaseGroup.cure(diseases, disease_id, cap)
+    local cured = DiseaseGroup.cure(diseases, disease_id, cap, RecoveryCause.debug)
     if cured > 0 then
         Inhabitants.apply_cure_side_effects(entry, disease_id, cured, true)
     end
