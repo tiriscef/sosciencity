@@ -540,8 +540,9 @@ CityView.add_page {
 
         Elements.Label.heading_3(container, {"city-view.overview"})
         local new_diseases_sum = Tirislib.Tables.sum(storage.current_reports["disease-cause"])
-        local treated_diseases_sum = Tirislib.Tables.sum(storage.current_reports["disease-recovery"][true])
-        local recovered_diseases_sum = Tirislib.Tables.sum(storage.current_reports["disease-recovery"][false])
+        -- the recovery report holds natural recoveries under true and treatments under false
+        local treated_diseases_sum = Tirislib.Tables.sum(storage.current_reports["disease-recovery"][false])
+        local recovered_diseases_sum = Tirislib.Tables.sum(storage.current_reports["disease-recovery"][true])
         local disease_death_sum = Tirislib.Tables.sum(storage.current_reports["disease-death"])
         Elements.CalculationTable.create {
             container = container,
