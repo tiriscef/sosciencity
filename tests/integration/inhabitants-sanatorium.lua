@@ -1,3 +1,4 @@
+local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
 local MoveCause = require("enums.move-cause")
 local Type = require("enums.type")
@@ -41,7 +42,7 @@ local function create_house(position, count)
 end
 
 local function make_sick(entry, disease_id, count)
-    DiseaseGroup.make_sick(entry[EK.diseases], disease_id, count)
+    DiseaseGroup.make_sick(entry[EK.diseases], disease_id, count, DiseasedCause.debug)
     entry[EK.inhabitants] = entry[EK.inhabitants]
 end
 

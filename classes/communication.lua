@@ -1,14 +1,15 @@
 local DeathCause = require("enums.death-cause")
 local DiseasedCause = require("enums.diseased-cause")
+local DomainEvent = require("enums.domain-event")
 local EK = require("enums.entry-key")
 local InformationType = require("enums.information-type")
 local WarningType = require("enums.warning-type")
 
 local Castes = require("constants.castes")
-local Diseases = require("constants.diseases")
 local Speakers = require("constants.speakers")
 local Time = require("constants.time")
 
+local DomainEvents = require("domain.domain-events")
 local Scheduler = require("classes.scheduler")
 local late_require = require("classes.late-require")
 
@@ -399,7 +400,12 @@ function Communication.report_death(count, cause)
     reported_event_counts.census = reported_event_counts.census + 1
 end
 
-function Communication.report_diseased(disease_id, count, cause)
+--- Counts people that fell sick for the healthcare report. Listens to the `diseased` domain event.
+local function report_diseased(disease_id, count, cause)
+    if cause == DiseasedCause.debug then
+        return
+    end
+
     local current_disease_report = get_subtbl(reports, "diseases")
     current_disease_report[disease_id] = (current_disease_report[disease_id] or 0) + count
 
@@ -409,15 +415,7 @@ function Communication.report_diseased(disease_id, count, cause)
     reported_event_counts.healthcare = reported_event_counts.healthcare + 1
 end
 
---- Reports the new cases of a disease category, as returned by the make_sick_randomly functions.
---- @param new_cases table<DiseaseID, integer>
---- @param disease_category DiseaseCategory
-function Communication.report_new_cases(new_cases, disease_category)
-    local cause = Diseases.disease_causes[disease_category]
-    for disease_id, count in pairs(new_cases) do
-        Communication.report_diseased(disease_id, count, cause)
-    end
-end
+DomainEvents.subscribe(DomainEvent.diseased, report_diseased)
 
 function Communication.report_recovery(disease_id, count)
     local current_report = get_subtbl(reports, "disease-recovery")

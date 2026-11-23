@@ -1,6 +1,8 @@
 local Assert = Tirislib.Testing.Assert
 local AgeLink = require("enums.age-link")
 local DiseaseCategory = require("enums.disease-category")
+local DiseasedCause = require("enums.diseased-cause")
+local DomainEvent = require("enums.domain-event")
 local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
@@ -9,6 +11,7 @@ local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
 local Time = require("constants.time")
 
+local DomainEvents = require("domain.domain-events")
 local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
 local GenderGroup = require("domain.groups.gender-group")
@@ -38,7 +41,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local group = DiseaseGroup.new(10)
-        local sickened = DiseaseGroup.make_sick(group, 1, 3)
+        local sickened = DiseaseGroup.make_sick(group, 1, 3, DiseasedCause.debug)
 
         Assert.equals(sickened, 3)
         Assert.equals(group[HEALTHY], 7)
@@ -51,7 +54,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local group = DiseaseGroup.new(2)
-        local sickened = DiseaseGroup.make_sick(group, 1, 5)
+        local sickened = DiseaseGroup.make_sick(group, 1, 5, DiseasedCause.debug)
 
         Assert.equals(sickened, 2)
         Assert.equals(group[HEALTHY], 0)
@@ -64,7 +67,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local group = DiseaseGroup.new(10)
-        DiseaseGroup.make_sick(group, 1, 5)
+        DiseaseGroup.make_sick(group, 1, 5, DiseasedCause.debug)
 
         local cured = DiseaseGroup.cure(group, 1, 3)
 
@@ -79,7 +82,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local group = DiseaseGroup.new(10)
-        DiseaseGroup.make_sick(group, 1, 3)
+        DiseaseGroup.make_sick(group, 1, 3, DiseasedCause.debug)
         DiseaseGroup.cure(group, 1, 3)
 
         Assert.equals(group[HEALTHY], 10)
@@ -92,11 +95,11 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local lh = DiseaseGroup.new(5)
-        DiseaseGroup.make_sick(lh, 1, 2)
+        DiseaseGroup.make_sick(lh, 1, 2, DiseasedCause.debug)
 
         local rh = DiseaseGroup.new(3)
-        DiseaseGroup.make_sick(rh, 1, 1)
-        DiseaseGroup.make_sick(rh, 2, 1)
+        DiseaseGroup.make_sick(rh, 1, 1, DiseasedCause.debug)
+        DiseaseGroup.make_sick(rh, 2, 1, DiseasedCause.debug)
 
         DiseaseGroup.merge(lh, rh)
 
@@ -128,7 +131,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local group = DiseaseGroup.new(10)
-        DiseaseGroup.make_sick(group, 1, 2)
+        DiseaseGroup.make_sick(group, 1, 2, DiseasedCause.debug)
         -- total: 8 healthy + 2 sick = 10
 
         local taken = DiseaseGroup.take(group, 5, 10)
@@ -184,7 +187,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local lh = DiseaseGroup.new(10)
-        DiseaseGroup.make_sick(lh, 1, 5)
+        DiseaseGroup.make_sick(lh, 1, 5, DiseasedCause.debug)
 
         local rh = {[HEALTHY] = 3, [1] = 2}
         DiseaseGroup.subtract(lh, rh)
@@ -199,7 +202,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local lh = DiseaseGroup.new(5)
-        DiseaseGroup.make_sick(lh, 1, 3)
+        DiseaseGroup.make_sick(lh, 1, 3, DiseasedCause.debug)
 
         local rh = {[1] = 3}
         DiseaseGroup.subtract(lh, rh)
@@ -515,7 +518,7 @@ Tirislib.Testing.add_test_case(
     function()
         local group = InhabitantGroup.new(Type.clockwork, 10)
         group[EK.ages] = {[10] = 3, [20] = 4, [30] = 3}
-        DiseaseGroup.make_sick(group[EK.diseases], YOUNGEST_DISEASE, 3)
+        DiseaseGroup.make_sick(group[EK.diseases], YOUNGEST_DISEASE, 3, DiseasedCause.debug)
 
         local taken = InhabitantGroup.take_specific(group, 3, {[YOUNGEST_DISEASE] = 3})
 
@@ -1392,11 +1395,13 @@ local TEST_DISEASE_2 = 99002
 local function add_test_category(diseases)
     return function()
         Diseases.categories[TEST_CATEGORY] = diseases
+        Diseases.disease_causes[TEST_CATEGORY] = DiseasedCause.debug
     end
 end
 
 local function remove_test_category()
     Diseases.categories[TEST_CATEGORY] = nil
+    Diseases.disease_causes[TEST_CATEGORY] = nil
 end
 
 Tirislib.Testing.add_test_case(
@@ -1465,6 +1470,104 @@ Tirislib.Testing.add_test_case(
 )
 
 ---------------------------------------------------------------------------------------------------
+-- << diseased events >>
+
+-- Subscribed at file scope like every listener. Records only while a test sets `recorded_events`.
+local recorded_events
+DomainEvents.subscribe(DomainEvent.diseased, function(disease_id, count, cause)
+    if recorded_events then
+        recorded_events[#recorded_events + 1] = {disease_id, count, cause}
+    end
+end)
+
+local function start_recording()
+    recorded_events = {}
+end
+
+local function stop_recording()
+    recorded_events = nil
+end
+
+Tirislib.Testing.add_test_case(
+    "DiseaseGroup.make_sick emits the people that actually fell sick with the cause",
+    "groups",
+    function()
+        local group = DiseaseGroup.new(4)
+
+        DiseaseGroup.make_sick(group, 1, 3, DiseasedCause.debug)
+        DiseaseGroup.make_sick(group, 2, 5, DiseasedCause.debug)
+        DiseaseGroup.make_sick(group, 3, 1, DiseasedCause.debug)
+
+        Assert.equals(
+            recorded_events,
+            {{1, 3, DiseasedCause.debug}, {2, 1, DiseasedCause.debug}},
+            "only the last healthy person falls sick in the second call, nobody is left for the third"
+        )
+    end,
+    start_recording,
+    stop_recording
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick emits nothing when every healthy inhabitant is immune",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(TEST_CASTE, 10)
+        ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 10, 10)
+
+        InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5, DiseasedCause.debug)
+
+        Assert.equals(recorded_events, {})
+    end,
+    start_recording,
+    stop_recording
+)
+
+Tirislib.Testing.add_test_case(
+    "make_sick_randomly emits the new cases with the cause of the disease category",
+    "groups",
+    function()
+        DiseaseGroup.make_sick_randomly(DiseaseGroup.new(10), TEST_CATEGORY, 4)
+        InhabitantGroup.make_sick_randomly(InhabitantGroup.new(TEST_CASTE, 10), TEST_CATEGORY, 2)
+
+        Assert.equals(recorded_events, {
+            {TEST_DISEASE, 4, Diseases.disease_causes[TEST_CATEGORY]},
+            {TEST_DISEASE, 2, Diseases.disease_causes[TEST_CATEGORY]}
+        })
+    end,
+    function()
+        add_test_category({[TEST_DISEASE] = 1})()
+        start_recording()
+    end,
+    function()
+        remove_test_category()
+        stop_recording()
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "make_sick_randomly emits the new cases with the given cause instead of the category's",
+    "groups",
+    function()
+        DiseaseGroup.make_sick_randomly(DiseaseGroup.new(10), TEST_CATEGORY, 4, nil, DiseasedCause.infection)
+        InhabitantGroup.make_sick_randomly(InhabitantGroup.new(TEST_CASTE, 10), TEST_CATEGORY, 2, nil, DiseasedCause.infection)
+
+        Assert.equals(recorded_events, {
+            {TEST_DISEASE, 4, DiseasedCause.infection},
+            {TEST_DISEASE, 2, DiseasedCause.infection}
+        })
+    end,
+    function()
+        add_test_category({[TEST_DISEASE] = 1})()
+        start_recording()
+    end,
+    function()
+        remove_test_category()
+        stop_recording()
+    end
+)
+
+---------------------------------------------------------------------------------------------------
 -- << InhabitantGroup immunity tests >>
 
 Tirislib.Testing.add_test_case(
@@ -1476,7 +1579,7 @@ Tirislib.Testing.add_test_case(
             local group = InhabitantGroup.new(TEST_CASTE, 10)
             ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 10, 10)
 
-            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5)
+            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5, DiseasedCause.debug)
 
             Assert.equals(sickened, 0)
             Assert.equals(group[EK.diseases][HEALTHY], 10)
@@ -1490,7 +1593,7 @@ Tirislib.Testing.add_test_case(
     function()
         local group = InhabitantGroup.new(TEST_CASTE, 10)
 
-        local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 3)
+        local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 3, DiseasedCause.debug)
 
         Assert.equals(sickened, 3)
         Assert.equals(group[EK.diseases][IMMUNITY_DISEASE], 3)
@@ -1506,9 +1609,9 @@ Tirislib.Testing.add_parameterized_test_case(
     },
     function(healthy, expected)
         local group = InhabitantGroup.new(TEST_CASTE, 3)
-        DiseaseGroup.make_sick(group[EK.diseases], 1, 3 - healthy)
+        DiseaseGroup.make_sick(group[EK.diseases], 1, 3 - healthy, DiseasedCause.debug)
 
-        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 1), expected)
+        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 1, DiseasedCause.debug), expected)
     end
 )
 
@@ -1520,7 +1623,7 @@ Tirislib.Testing.add_test_case(
             local group = InhabitantGroup.new(TEST_CASTE, 2)
             ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 1, 2)
 
-            Assert.less_than(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 2), 2)
+            Assert.less_than(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 2, DiseasedCause.debug), 2)
         end
     end
 )
@@ -1535,7 +1638,7 @@ Tirislib.Testing.add_test_case(
             local group = InhabitantGroup.new(TEST_CASTE, 10)
             ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 5, 10)
 
-            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 2)
+            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 2, DiseasedCause.debug)
             Assert.less_than(sickened, 3)
             if sickened < 2 then some_missed = true end
             if sickened > 0 then some_hit = true end
@@ -1555,7 +1658,7 @@ Tirislib.Testing.add_test_case(
             local group = InhabitantGroup.new(TEST_CASTE, 10)
             ImmunityGroup.grant(group[EK.immunities], "vaccinated", IMMUNITY_DISEASE, 8, 10)
 
-            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 10)
+            local sickened = InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 10, DiseasedCause.debug)
 
             Assert.less_than(sickened, 3, "only 2 inhabitants are susceptible")
         end
@@ -1605,7 +1708,7 @@ Tirislib.Testing.add_test_case(
     "groups",
     function()
         local group = InhabitantGroup.new(TEST_CASTE, 10)
-        DiseaseGroup.make_sick(group[EK.diseases], 1, 2)
+        DiseaseGroup.make_sick(group[EK.diseases], 1, 2, DiseasedCause.debug)
         ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE, 6, 10)
         ImmunityGroup.grant(group[EK.immunities], "recovered", IMMUNITY_DISEASE_2, 3, 10)
 

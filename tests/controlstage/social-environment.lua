@@ -1,4 +1,5 @@
 local Assert = Tirislib.Testing.Assert
+local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
@@ -336,7 +337,7 @@ Tirislib.Testing.add_test_case(
         local house = new_house(Type.clockwork, 10, 10, 10, 10)
         Assert.is_nil(SocialEnvironment.spread_infections(house, {1}))
 
-        DiseaseGroup.make_sick(house[EK.diseases], find_disease(false), 20)
+        DiseaseGroup.make_sick(house[EK.diseases], find_disease(false), 20, DiseasedCause.debug)
         Assert.is_nil(SocialEnvironment.spread_infections(house, {1}))
     end
 )
@@ -349,8 +350,8 @@ Tirislib.Testing.add_test_case(
         local disease_id = find_disease(true)
         local contagiousness = Diseases.values[disease_id].contagiousness
         local house = new_house(Type.clockwork, 105, 0, 0, 0)
-        DiseaseGroup.make_sick(house[EK.diseases], disease_id, 5)
-        DiseaseGroup.make_sick(house[EK.diseases], find_disease(false), 100)
+        DiseaseGroup.make_sick(house[EK.diseases], disease_id, 5, DiseasedCause.debug)
+        DiseaseGroup.make_sick(house[EK.diseases], find_disease(false), 100, DiseasedCause.debug)
 
         local trials = 4000
         local infected = 0
@@ -381,7 +382,7 @@ Tirislib.Testing.add_test_case(
     function()
         local disease_id = find_disease(true)
         local house = new_house(Type.clockwork, 10000, 0, 0, 0)
-        DiseaseGroup.make_sick(house[EK.diseases], disease_id, 10000)
+        DiseaseGroup.make_sick(house[EK.diseases], disease_id, 10000, DiseasedCause.debug)
 
         local hits = {}
         for _ = 1, 2000 do

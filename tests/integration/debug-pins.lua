@@ -1,3 +1,4 @@
+local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
@@ -168,7 +169,7 @@ Tirislib.Testing.add_test_case(
     "integration|integration.debug-pins",
     function()
         local entry = create_house(10)
-        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4)
+        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4, DiseasedCause.debug)
         DebugPins.set(entry, "healthy", true)
 
         Helpers.update_entry(entry)
@@ -210,7 +211,7 @@ Tirislib.Testing.add_test_case(
     function()
         local entry = create_house(10)
         DebugPins.set(entry, "population", true)
-        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4)
+        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4, DiseasedCause.debug)
 
         DiseaseGroup.cure(entry[EK.diseases], LETHAL_DISEASE, 4)
         Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, 4, false)
@@ -247,7 +248,7 @@ Tirislib.Testing.add_test_case(
     function()
         local entry = create_house(10)
         entry[EK.happiness] = 1000
-        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4)
+        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4, DiseasedCause.debug)
         DebugPins.pin_all(entry, {happiness = 1000})
         turn_dev_mode_off()
 

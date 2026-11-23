@@ -298,12 +298,13 @@ end
 
 --- Tries to make the given number of people sick with the given disease, respecting their immunities.
 --- Every case hits an immune person with the probability of the immune share of the healthy people.
---- Returns the number of people that were actually sickened.
+--- Returns the number of people that were actually sickened and emits them as a `diseased` domain event with the given cause.
 --- @param group InhabitantGroup
 --- @param disease_id DiseaseID
 --- @param count integer
+--- @param cause DiseasedCause
 --- @return integer
-function InhabitantGroup.make_sick(group, disease_id, count)
+function InhabitantGroup.make_sick(group, disease_id, count, cause)
     local diseases = group[EK.diseases]
     local healthy = diseases[HEALTHY]
     if healthy == 0 then
@@ -316,7 +317,7 @@ function InhabitantGroup.make_sick(group, disease_id, count)
         count = min(susceptible, coin_flips(susceptible / healthy, count, 5))
     end
 
-    return make_sick(diseases, disease_id, count)
+    return make_sick(diseases, disease_id, count, cause)
 end
 local make_group_sick = InhabitantGroup.make_sick
 
@@ -325,9 +326,10 @@ local make_group_sick = InhabitantGroup.make_sick
 --- @param disease_category DiseaseCategory
 --- @param count integer
 --- @param actual_count integer?
+--- @param cause DiseasedCause? defaults to the cause of the disease category
 --- @return table<DiseaseID, integer> new_cases people actually sickened per disease
-function InhabitantGroup.make_sick_randomly(group, disease_category, count, actual_count)
-    return sicken_randomly(make_group_sick, group, disease_category, count, actual_count)
+function InhabitantGroup.make_sick_randomly(group, disease_category, count, actual_count, cause)
+    return sicken_randomly(make_group_sick, group, disease_category, count, actual_count, cause)
 end
 
 --- Returns the number of healthy people that are not immune to the given disease.

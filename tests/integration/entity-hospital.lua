@@ -1,3 +1,4 @@
+local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
@@ -42,7 +43,7 @@ local function make_sick_house(position, disease_id, count)
     local entry = Helpers.create_inhabited_house(test_surface, position, Type.clockwork, count or 1)
     entry[EK.has_food] = true
     entry[EK.has_water] = true
-    DiseaseGroup.make_sick(entry[EK.diseases], disease_id, count or 1)
+    DiseaseGroup.make_sick(entry[EK.diseases], disease_id, count or 1, DiseasedCause.debug)
     return entry
 end
 
@@ -877,7 +878,7 @@ Tirislib.Testing.add_test_case(
         local hospital = make_hospital({0, 0})
         for i = 1, 5 do
             local house = make_healthy_house({5 * i, 0}, 2)
-            DiseaseGroup.make_sick(house[EK.diseases], DISEASE_NO_ITEMS, 1)
+            DiseaseGroup.make_sick(house[EK.diseases], DISEASE_NO_ITEMS, 1, DiseasedCause.debug)
         end
         local inv = hospital[EK.entity].get_inventory(defines.inventory.chest)
         inv.insert({name = TEST_VACCINE, count = 5})

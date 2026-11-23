@@ -1,4 +1,5 @@
 local DiseaseCategory = require("enums.disease-category")
+local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
@@ -230,7 +231,7 @@ Tirislib.Testing.add_test_case(
     "integration|integration.healthcare",
     function()
         local entry = create_healthy_house({0, 0}, 10)
-        DiseaseGroup.make_sick(entry[EK.diseases], IMMUNITY_DISEASE, 5)
+        DiseaseGroup.make_sick(entry[EK.diseases], IMMUNITY_DISEASE, 5, DiseasedCause.debug)
 
         Inhabitants.update_diseases(entry, 1200)
 
@@ -316,7 +317,7 @@ Tirislib.Testing.add_test_case(
         local entry = create_healthy_house({0, 0}, 10)
         local today = AgeGroup.current_day()
         entry[EK.ages] = {[today - 100] = 2, [today - 50] = 3, [today] = 5}
-        DiseaseGroup.make_sick(entry[EK.diseases], OLDEST_DISEASE, 2)
+        DiseaseGroup.make_sick(entry[EK.diseases], OLDEST_DISEASE, 2, DiseasedCause.debug)
 
         DiseaseGroup.cure(entry[EK.diseases], OLDEST_DISEASE, 2)
         Inhabitants.apply_cure_side_effects(entry, OLDEST_DISEASE, 2, false)
@@ -337,7 +338,7 @@ Tirislib.Testing.add_test_case(
         local entry = create_healthy_house({0, 0}, 10)
         local today = AgeGroup.current_day()
         entry[EK.ages] = {[today - 100] = 2, [today - 50] = 3, [today] = 5}
-        DiseaseGroup.make_sick(entry[EK.diseases], YOUNGEST_DISEASE, 3)
+        DiseaseGroup.make_sick(entry[EK.diseases], YOUNGEST_DISEASE, 3, DiseasedCause.debug)
 
         DiseaseGroup.cure(entry[EK.diseases], YOUNGEST_DISEASE, 3)
         Inhabitants.apply_cure_side_effects(entry, YOUNGEST_DISEASE, 3, false)

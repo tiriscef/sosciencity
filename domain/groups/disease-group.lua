@@ -1,9 +1,17 @@
+local DomainEvent = require("enums.domain-event")
+
 local Diseases = require("constants.diseases")
+
+local DomainEvents = require("domain.domain-events")
 
 local Tables = Tirislib.Tables
 local take_proportionally = Tables.take_proportionally
 local min = math.min
 local dice_rolls = Tirislib.Utils.dice_rolls
+local emit = DomainEvents.emit
+local DISEASED = DomainEvent.diseased
+local disease_causes = Diseases.disease_causes
+
 --- Object class for holding the diseases of a group of inhabitants.
 --- @class DiseaseGroup
 local DiseaseGroup = {}
@@ -67,37 +75,46 @@ function DiseaseGroup.subtract(lh, rh)
     end
 end
 
---- Tries to makes the given number of people sick with the given disease. Returns the number of people that were actually sickened.
+--- Tries to makes the given number of people sick with the given disease. Returns the number of people that were actually sickened
+--- and emits them as a `diseased` domain event with the given cause.
 --- Ignores immunities - use InhabitantGroup.make_sick for inhabitants that can be immune.
 --- @param group DiseaseGroup
 --- @param disease_id DiseaseID
 --- @param count integer
-function DiseaseGroup.make_sick(group, disease_id, count)
+--- @param cause DiseasedCause
+--- @return integer
+function DiseaseGroup.make_sick(group, disease_id, count, cause)
     local healthy_count = group[HEALTHY]
     local actually_sickened = min(count, healthy_count)
 
     group[HEALTHY] = healthy_count - actually_sickened
     group[disease_id] = (group[disease_id] or 0) + actually_sickened
 
+    if actually_sickened > 0 then
+        emit(DISEASED, disease_id, actually_sickened, cause)
+    end
+
     return actually_sickened
 end
 local make_sick = DiseaseGroup.make_sick
 
 --- Rolls random diseases of the given category and applies them with the given sicken function.
---- Returns the new cases, so that the caller can report them.
---- @param sicken function (target, disease_id, count) -> number of people actually sickened
+--- Returns the new cases.
+--- @param sicken function (target, disease_id, count, cause) -> number of people actually sickened
 --- @param target DiseaseGroup|InhabitantGroup
 --- @param disease_category DiseaseCategory
 --- @param count integer
 --- @param actual_count integer?
+--- @param cause DiseasedCause? defaults to the cause of the disease category
 --- @return table<DiseaseID, integer> new_cases people actually sickened per disease, only diseases with cases
-local function sicken_randomly(sicken, target, disease_category, count, actual_count)
+local function sicken_randomly(sicken, target, disease_category, count, actual_count, cause)
     actual_count = min(count, actual_count or 20)
+    cause = cause or disease_causes[disease_category]
 
     local new_cases = dice_rolls(Diseases.categories[disease_category], count, actual_count, true)
 
     for disease_id, rolled_count in pairs(new_cases) do
-        local sickened = sicken(target, disease_id, rolled_count)
+        local sickened = sicken(target, disease_id, rolled_count, cause)
         new_cases[disease_id] = (sickened > 0) and sickened or nil
     end
 
@@ -111,9 +128,10 @@ DiseaseGroup.sicken_randomly = sicken_randomly
 --- @param disease_category DiseaseCategory
 --- @param count integer
 --- @param actual_count integer?
+--- @param cause DiseasedCause? defaults to the cause of the disease category
 --- @return table<DiseaseID, integer> new_cases people actually sickened per disease
-function DiseaseGroup.make_sick_randomly(group, disease_category, count, actual_count)
-    return sicken_randomly(make_sick, group, disease_category, count, actual_count)
+function DiseaseGroup.make_sick_randomly(group, disease_category, count, actual_count, cause)
+    return sicken_randomly(make_sick, group, disease_category, count, actual_count, cause)
 end
 
 --- Tries to cure the given number of people of the given disease. Returns the number of people that were actually cured.

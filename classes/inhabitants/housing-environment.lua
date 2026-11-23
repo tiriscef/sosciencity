@@ -194,9 +194,7 @@ local function evaluate_social_environment(entry, sanity_summands, delta_ticks)
         for _, infection in pairs(infections) do
             local target = try_get(infection[1])
             if target and not get_debug_pin(target, "healthy") then
-                local disease_id = infection[2]
-                local infected = make_sick(target, disease_id, infection[3])
-                Communication.report_diseased(disease_id, infected, DiseasedCause.infection)
+                make_sick(target, infection[2], infection[3], DiseasedCause.infection)
             end
         end
     end

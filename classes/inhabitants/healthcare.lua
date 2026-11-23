@@ -33,7 +33,6 @@ local update_progress = Utils.update_progress
 local HEALTHY = DiseaseGroup.HEALTHY
 local make_sick = InhabitantGroup.make_sick
 local make_sick_randomly = InhabitantGroup.make_sick_randomly
-local report_new_cases = Communication.report_new_cases
 local grant_immunity = ImmunityGroup.grant
 local wane_immunities = ImmunityGroup.wane
 local cure = DiseaseGroup.cure
@@ -69,12 +68,30 @@ local special_sideeffect_fns = {
     end
 }
 
+local function add_new_cases(new_diseases, cause, disease_id, count)
+    local cases = new_diseases[cause]
+    if not cases then
+        cases = {}
+        new_diseases[cause] = cases
+    end
+    cases[disease_id] = (cases[disease_id] or 0) + count
+end
+
+--- Makes the inhabitants sick with the cases collected by cure_side_effects.
+local function apply_new_cases(entry, new_diseases)
+    for cause, cases in pairs(new_diseases) do
+        for disease_id, count in pairs(cases) do
+            make_sick(entry, disease_id, count, cause)
+        end
+    end
+end
+
 --- Determines the side effects of a cured disease.
 --- @param entry Entry
 --- @param disease_id DiseaseID
 --- @param count integer
 --- @param cured boolean
---- @param new_diseases table Holds the escalation or complication diseases that are to be added.
+--- @param new_diseases table<DiseasedCause, table<DiseaseID, integer>> Collects the escalation and complication diseases that are to be added.
 local function cure_side_effects(entry, disease_id, count, cured, new_diseases)
     local disease = disease_values[disease_id]
 
@@ -106,8 +123,7 @@ local function cure_side_effects(entry, disease_id, count, cured, new_diseases)
     if not cured and escalation_disease then
         escalation_count = coin_flips(disease.escalation_probability, count, 5)
         if escalation_count > 0 then
-            new_diseases[escalation_disease] = (new_diseases[escalation_disease] or 0) + escalation_count
-            Communication.report_diseased(escalation_disease, escalation_count, DiseasedCause.escalation)
+            add_new_cases(new_diseases, DiseasedCause.escalation, escalation_disease, escalation_count)
         end
     end
 
@@ -115,8 +131,7 @@ local function cure_side_effects(entry, disease_id, count, cured, new_diseases)
     if complication_disease then
         local complication_count = coin_flips(disease.complication_probability, count - escalation_count, 5)
         if complication_count > 0 then
-            new_diseases[complication_disease] = (new_diseases[complication_disease] or 0) + complication_count
-            Communication.report_diseased(complication_disease, complication_count, DiseasedCause.complication)
+            add_new_cases(new_diseases, DiseasedCause.complication, complication_disease, complication_count)
         end
     end
 
@@ -288,7 +303,7 @@ local function create_disease_cases(entry, delta_ticks)
         if progress >= 1 then
             local new_diseases = floor(progress)
 
-            report_new_cases(make_sick_randomly(entry, disease_category, new_diseases), disease_category)
+            make_sick_randomly(entry, disease_category, new_diseases)
 
             progress = progress - new_diseases
         end
@@ -310,9 +325,7 @@ end
 function Inhabitants.apply_cure_side_effects(entry, disease_id, count, cured)
     local new_diseases = {}
     cure_side_effects(entry, disease_id, count, cured, new_diseases)
-    for nd_id, nd_count in pairs(new_diseases) do
-        make_sick(entry, nd_id, nd_count)
-    end
+    apply_new_cases(entry, new_diseases)
 end
 
 local function update_disease_cases(entry, disease_group, delta_ticks)
@@ -354,9 +367,7 @@ local function update_disease_cases(entry, disease_group, delta_ticks)
         end
     end
 
-    for disease_id, count in pairs(new_diseases) do
-        make_sick(entry, disease_id, count)
-    end
+    apply_new_cases(entry, new_diseases)
 end
 
 ---------------------------------------------------------------------------------------------------

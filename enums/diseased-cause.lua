@@ -2,6 +2,8 @@
 --- @enum DiseasedCause
 local DiseasedCause = {}
 
+--- Debug tools and test setups. Not reported.
+DiseasedCause.debug = 0
 DiseasedCause.health = 1
 DiseasedCause.sanity = 2
 DiseasedCause.accident = 3

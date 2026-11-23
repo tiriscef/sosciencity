@@ -4,6 +4,7 @@
 
 local EK = require("enums.entry-key")
 local DiseaseCategory = require("enums.disease-category")
+local DiseasedCause = require("enums.diseased-cause")
 local Castes = require("constants.castes")
 local Diseases = require("constants.diseases")
 local InhabitantsConstants = require("constants.inhabitants")
@@ -485,14 +486,13 @@ function DebugWidgets.apply_infection_to_entry(diseases, cap, scope_idx, target_
     local take = min(cap, diseases[HEALTHY])
     if take <= 0 then return 0 end
     if scope_idx == 1 then
-        return DiseaseGroup.make_sick(diseases, DebugWidgets.disease_ids[target_idx], take)
+        return DiseaseGroup.make_sick(diseases, DebugWidgets.disease_ids[target_idx], take, DiseasedCause.debug)
     elseif scope_idx == 2 then
-        -- debug infections aren't reported
-        DiseaseGroup.make_sick_randomly(diseases, DebugWidgets.category_ids[target_idx], take, take)
+        DiseaseGroup.make_sick_randomly(diseases, DebugWidgets.category_ids[target_idx], take, take, DiseasedCause.debug)
         return take
     else
         local disease_id = DebugWidgets.disease_ids[random(#DebugWidgets.disease_ids)]
-        return DiseaseGroup.make_sick(diseases, disease_id, take)
+        return DiseaseGroup.make_sick(diseases, disease_id, take, DiseasedCause.debug)
     end
 end
 
