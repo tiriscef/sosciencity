@@ -10,8 +10,8 @@ local Speakers = require("constants.speakers")
 local Time = require("constants.time")
 
 local DomainEvents = require("domain.domain-events")
+local Register = require("classes.register")
 local Scheduler = require("classes.scheduler")
-local late_require = require("classes.late-require")
 
 --- Static class for all the functions that tell the player something through various means.
 --- Flying texts, speaker messages, reports, warnings, informations, notifications.
@@ -101,10 +101,9 @@ local function generate_speakers_list()
     end
 end
 
-local try_get -- set during load, Register loads after this file
+local try_get = Register.try_get
 
 local function set_locals()
-    try_get = late_require("classes.register").try_get
     --logs = storage.logs
     reports = storage.reports
     current_reports = storage.current_reports
@@ -704,6 +703,7 @@ function Communication.remove_notifications(entry)
     notifications[unit_number] = nil
     temporary_texts[unit_number] = nil
 end
+Register.add_any_destruction_handler(Communication.remove_notifications)
 
 --- Subscribes or unsubscribes the given player for notifications of the given entry.
 --- @param entry Entry

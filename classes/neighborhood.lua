@@ -381,4 +381,7 @@ function Neighborhood.get_neighbor_count(entry, _type)
     return count
 end
 
+Register.add_any_creation_handler(Neighborhood.establish_new_neighbor)
+Register.add_any_destruction_handler(Neighborhood.unsubscribe_all)
+
 return Neighborhood

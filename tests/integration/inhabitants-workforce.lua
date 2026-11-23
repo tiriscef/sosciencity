@@ -7,6 +7,7 @@ local Helpers = require("tests.integration.helpers")
 local Workforce = require("classes.inhabitants.workforce")
 local Register = require("classes.register")
 local Assert = Tirislib.Testing.Assert
+local DeconstructionCause = require("enums.deconstruction-cause")
 
 local test_surface
 
@@ -244,6 +245,49 @@ Tirislib.Testing.add_test_case(
     function()
         test_surface = Helpers.create_test_surface()
         storage.technologies["upbringing"] = 1
+    end,
+    function()
+        Helpers.clean_up()
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "registering a workforce building takes the target worker count from the blueprint tags",
+    "integration|integration.inhabitants",
+    function()
+        local plain = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
+        Assert.equals(plain[EK.worker_count], 0, "worker_count should start at 0")
+        Assert.equals(plain[EK.target_worker_count], 20, "target should default to the workforce count")
+
+        local entity = Helpers.create_unregistered(test_surface, "test-hospital", {10, 0})
+        local tagged = Register.add(entity, nil, {tags = {sosciencity = {target_worker_count = 7}}})
+        Assert.equals(tagged[EK.target_worker_count], 7, "target should come from the tags")
+    end,
+    function()
+        test_surface = Helpers.create_test_surface()
+    end,
+    function()
+        Helpers.clean_up()
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "removing a workforce building fires its workers",
+    "integration|integration.inhabitants",
+    function()
+        local house = Helpers.create_inhabited_house(test_surface, {0, 0}, Type.plasma, 20)
+        local hospital = Helpers.create_and_register(test_surface, "test-hospital", {5, 0})
+        Workforce.update(hospital, Buildings.get(hospital).workforce)
+        Assert.greater_than(house[EK.employed], 0, "should have hired workers before removal")
+
+        Register.remove_entry(hospital, DeconstructionCause.mined)
+
+        Assert.equals(house[EK.employed], 0, "house employed count should be 0")
+        Assert.equals(Tirislib.Tables.count(house[EK.employments]), 0, "house should have no employments left")
+    end,
+    function()
+        test_surface = Helpers.create_test_surface()
+        storage.technologies["plasma-caste"] = 1
     end,
     function()
         Helpers.clean_up()

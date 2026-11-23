@@ -701,3 +701,45 @@ Tirislib.Testing.add_test_case(
     function() test_surface = Helpers.create_test_surface() end,
     function() Helpers.clean_up() end
 )
+
+---------------------------------------------------------------------------------------------------
+-- << names >>
+
+local saved_auto_naming
+
+Tirislib.Testing.add_test_case(
+    "Register.add auto-names buildings with a naming scheme only while auto-naming is enabled",
+    "integration|integration.register",
+    function()
+        storage.auto_naming_enabled = true
+        local named = Helpers.create_and_register(test_surface, "test-night-club", {0, 0})
+        Assert.not_nil(named[EK.custom_name], "should get a name while auto-naming is enabled")
+
+        storage.auto_naming_enabled = false
+        local unnamed = Helpers.create_and_register(test_surface, "test-night-club", {10, 0})
+        Assert.is_nil(unnamed[EK.custom_name], "should stay unnamed while auto-naming is disabled")
+    end,
+    function()
+        test_surface = Helpers.create_test_surface()
+        saved_auto_naming = storage.auto_naming_enabled
+    end,
+    function()
+        storage.auto_naming_enabled = saved_auto_naming
+        Helpers.clean_up()
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Register.clone keeps the custom name",
+    "integration|integration.register",
+    function()
+        local source = Helpers.create_and_register(test_surface, "test-market", {0, 0})
+        source[EK.custom_name] = "Corner Shop"
+
+        local destination = Register.clone(source, Helpers.create_unregistered(test_surface, "test-market", {10, 0}))
+
+        Assert.equals(destination[EK.custom_name], "Corner Shop", "clone should keep the custom name")
+    end,
+    function() test_surface = Helpers.create_test_surface() end,
+    function() Helpers.clean_up() end
+)

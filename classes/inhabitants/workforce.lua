@@ -118,6 +118,27 @@ function Workforce.count_employable_in_reach(entity, acceptable_castes)
     return count
 end
 
+--- Sets up the workforce fields of a newly registered building, taking the target worker count
+--- from the blueprint tags if there are any.
+--- @param entry Entry
+--- @param event table?
+local function init_workforce(entry, event)
+    local workforce = get_building_details(entry).workforce
+    if not workforce then
+        return
+    end
+
+    entry[EK.worker_count] = 0
+    entry[EK.workers] = {}
+    entry[EK.target_worker_count] = workforce.count
+
+    local tags = Tirislib.Tables.get_subtbl_recursive_passive(event, "tags", "sosciencity")
+    if tags and tags.target_worker_count then
+        entry[EK.target_worker_count] = tags.target_worker_count
+    end
+end
+Register.add_any_creation_handler(init_workforce)
+
 --- Fires all the workers working in this building.
 --- Must be called if a building with workforce gets deconstructed.
 --- @param manufactory Entry with workforce
@@ -137,6 +158,13 @@ function Workforce.unemploy_all_workers(manufactory)
     manufactory[EK.worker_count] = 0
     manufactory[EK.workers] = {}
 end
+
+local function remove_workforce(entry)
+    if get_building_details(entry).workforce then
+        Workforce.unemploy_all_workers(entry)
+    end
+end
+Register.add_any_destruction_handler(remove_workforce)
 
 --- Fires the given number of workers from the given manufactory. Returns the count of actually fired workers.
 --- @param manufactory Entry with workforce

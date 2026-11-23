@@ -680,6 +680,7 @@ Building.values = {
     ["test-night-club"] = {
         type = Type.nightclub,
         range = 42,
+        auto_name = "nightclub",
         eei = true
     },
     ["test-water-distributer"] = {

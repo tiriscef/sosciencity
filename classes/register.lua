@@ -7,11 +7,9 @@ local TypeGroup = require("constants.type-groups")
 local Types = require("constants.types")
 local UpdateGroup = require("constants.update-groups")
 
-local AutoNames = require("classes.auto-names")
 local late_require = require("classes.late-require")
 local Effects = require("classes.effects")
 local Subentities = require("classes.subentities")
-local Communication = require("classes.communication")
 
 local floor = math.floor
 
@@ -52,11 +50,6 @@ local entry_counts
 local ever_had_type
 local last_index_per_group
 
-local type_definitions = Types.definitions
-
-local fire_all_workers
-local add_fear
-
 local add_subentities
 local remove_subentities
 local update_recipe_visualisation
@@ -64,10 +57,6 @@ local update_recipe_visualisation
 local get_entity_type = Types.get_entity_type
 
 local get_building_details = Buildings.get
-
-local establish_new_neighbor
-local unsubscribe_neighborhood
-local remove_notifications
 
 local update_workforce
 
@@ -88,19 +77,11 @@ local function set_locals()
     ever_had_type = storage.ever_had_type
     last_index_per_group = storage.last_index_per_group
 
-    -- These systems are loaded after the register, so we local them during on_load
-    fire_all_workers = late_require("classes.inhabitants.workforce").unemploy_all_workers
-    add_fear = late_require("classes.inhabitants").add_fear
-
     add_subentities = Subentities.add_all_for
     remove_subentities = Subentities.remove_all_for
     update_recipe_visualisation = Subentities.update_recipe_visualisation
 
-    local Neighborhood = late_require("classes.neighborhood")
-    establish_new_neighbor = Neighborhood.establish_new_neighbor
-    unsubscribe_neighborhood = Neighborhood.unsubscribe_all
-    remove_notifications = Communication.remove_notifications
-
+    -- Workforce loads after the register
     update_workforce = late_require("classes.inhabitants.workforce").update
 end
 
@@ -135,39 +116,10 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- << custom building systems >>
-
---- Generic creation handler for CustomBuilding-systems that aren't specific to one type.
---- @param entry Entry
---- @param event table?
-local function init_custom_building(entry, event)
-    local building_details = get_building_details(entry)
-
-    if building_details.workforce then
-        entry[EK.worker_count] = 0
-        entry[EK.workers] = {}
-        entry[EK.target_worker_count] = building_details.workforce.count
-    end
-
-    local tags = Tirislib.Tables.get_subtbl_recursive_passive(event, "tags", "sosciencity")
-    if tags and tags.target_worker_count then
-        entry[EK.target_worker_count] = tags.target_worker_count
-    end
-
-    if building_details.auto_name and storage.auto_naming_enabled then
-        local entity = entry[EK.entity]
-        local player_index = event and (event.player_index or (entity.last_user and entity.last_user.index))
-        if not player_index or settings.get_player_settings(player_index)["sosciencity-auto-naming-personal"].value then
-            AutoNames.generate(building_details.auto_name, entry)
-        end
-    end
-end
-
---- Generic clone handler for CustomBuilding-systems that aren't specific to one type.
---- @param source Entry
---- @param destination Entry
-local function clone_custom_building(source, destination)
-    destination[EK.custom_name] = source[EK.custom_name]
-end
+-- Creation and destruction logic of these systems lives in their modules, which hook in with
+-- Register.add_any_creation_handler / add_any_destruction_handler. Updates, settings pasting and
+-- blueprinting stay explicit calls here: the update is the hot loop, and blueprinting merges the
+-- returned tags with the type-specific ones.
 
 local function update_custom_building(entry)
     local building_details = get_building_details(entry)
@@ -180,14 +132,6 @@ local function update_custom_building(entry)
     local recipe_visualisation = building_details.recipe_visualisation
     if recipe_visualisation then
         update_recipe_visualisation(entry, recipe_visualisation)
-    end
-end
-
-local function destroy_custom_building(entry)
-    local building_details = get_building_details(entry)
-
-    if building_details.workforce then
-        fire_all_workers(entry)
     end
 end
 
@@ -218,6 +162,37 @@ local function set_handler(lookup, _type, fn, name)
         error("Duplicate " .. name .. " handler registration for type " .. tostring(_type))
     end
     lookup[_type] = fn
+end
+
+local function add_any_handler(list, fn)
+    Tirislib.Utils.desync_protection()
+    list[#list + 1] = fn
+end
+
+local function call_all(list, ...)
+    for i = 1, #list do
+        list[i](...)
+    end
+end
+
+local any_creation_handlers = {}
+
+--- Adds a function that gets called when an entity of any type gets created, with (entry, event).
+--- These run after the subentities are added and before the type-specific creation handler,
+--- in the order they were added (= the load order of the modules that add them).
+--- @param fn function
+function Register.add_any_creation_handler(fn)
+    add_any_handler(any_creation_handlers, fn)
+end
+
+local any_destruction_handlers = {}
+
+--- Adds a function that gets called when an entry of any type gets removed, with (entry, cause, event).
+--- These run after the type-specific destruction handler and before the subentities are removed,
+--- in the order they were added (= the load order of the modules that add them).
+--- @param fn function
+function Register.add_any_destruction_handler(fn)
+    add_any_handler(any_destruction_handlers, fn)
 end
 
 local on_creation_lookup = {}
@@ -457,9 +432,8 @@ function Register.add(entity, _type, event)
 
     add_entry_to_register(entry)
 
-    init_custom_building(entry, event)
     add_subentities(entry)
-    establish_new_neighbor(entry)
+    call_all(any_creation_handlers, entry, event)
     on_creation(_type, entry, event)
 
     return entry
@@ -477,7 +451,7 @@ function Register.clone(source, destination)
     destination_entry[EK.tick_of_creation] = source[EK.tick_of_creation]
     destination_entry[EK.externally_owned] =
         destination_entry[EK.externally_owned] or source[EK.externally_owned]
-    clone_custom_building(source, destination_entry)
+    destination_entry[EK.custom_name] = source[EK.custom_name]
 
     on_copy(_type, source, destination_entry)
 
@@ -565,17 +539,11 @@ function Register.remove_entry(entry, cause, event, keep_valid)
         entry[EK.subentity_state_pending] = Subentities.serialize(entry)
     end
 
-    if cause == DeconstructionCause.destroyed and type_definitions[_type].is_civil then
-        add_fear()
-    end
-
-    destroy_custom_building(entry)
     on_destruction(_type, entry, cause, event)
+    call_all(any_destruction_handlers, entry, cause, event)
     remove_subentities(entry)
     -- local effects live on the entity itself, so they outlast the entry unless we take them back
     Effects.clear(entry)
-    unsubscribe_neighborhood(entry)
-    remove_notifications(entry)
 
     remove_entry_from_register(entry)
 

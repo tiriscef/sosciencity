@@ -1,9 +1,11 @@
 local DeathCause = require("enums.death-cause")
+local DeconstructionCause = require("enums.deconstruction-cause")
 local EK = require("enums.entry-key")
 local MoveCause = require("enums.move-cause")
 local Type = require("enums.type")
 
 local Castes = require("constants.castes")
+local Types = require("constants.types")
 local Time = require("constants.time")
 
 local AgeGroup = require("domain.groups.age-group")
@@ -232,6 +234,15 @@ function Inhabitants.add_fear()
     storage.last_fear_event = game.tick
     storage.fear = FEAR_CAP - (FEAR_CAP - storage.fear) * 0.9
 end
+
+local type_definitions = Types.definitions
+
+local function add_fear_if_civil_destroyed(entry, cause)
+    if cause == DeconstructionCause.destroyed and type_definitions[entry[EK.type]].is_civil then
+        Inhabitants.add_fear()
+    end
+end
+Register.add_any_destruction_handler(add_fear_if_civil_destroyed)
 
 --- Adds fear after an inhabited house was destroyed.
 --- Closes 15% of the remaining gap to the cap (larger shock than a generic building).

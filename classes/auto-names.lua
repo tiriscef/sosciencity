@@ -1,5 +1,9 @@
 local EK = require("enums.entry-key")
 
+local Buildings = require("constants.buildings")
+
+local Register = require("classes.register")
+
 local AutoNames = {}
 
 local generators = {}
@@ -154,5 +158,26 @@ local kitchen_for_all_names = {
 generators["kitchen-for-all"] = function(_entry)
     return kitchen_for_all_names[math.random(#kitchen_for_all_names)]
 end
+
+---------------------------------------------------------------------------------------------------
+-- << naming new buildings >>
+
+--- Names a newly built building if its type has a naming scheme and both the map setting and
+--- the builder's personal setting allow it.
+--- @param entry Entry
+--- @param event table?
+local function name_new_building(entry, event)
+    local scheme = Buildings.get(entry).auto_name
+    if not scheme or not storage.auto_naming_enabled then
+        return
+    end
+
+    local entity = entry[EK.entity]
+    local player_index = event and (event.player_index or (entity.last_user and entity.last_user.index))
+    if not player_index or settings.get_player_settings(player_index)["sosciencity-auto-naming-personal"].value then
+        AutoNames.generate(scheme, entry)
+    end
+end
+Register.add_any_creation_handler(name_new_building)
 
 return AutoNames
