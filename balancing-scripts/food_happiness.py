@@ -1,7 +1,7 @@
 """Estimates the food happiness every caste gets from its diet.
 
-Re-implements the diet logic of classes/inhabitants/housing-needs.lua (diet building and the
-happiness part of add_diet_effects). Keep it in sync when that logic changes.
+Re-implements the diet logic of domain/diet.lua (Diet.choose and the
+happiness part of Diet.apply_effects). Keep it in sync when that logic changes.
 
 Inputs:
 - foods from constants/food.lua, castes from constants/castes.lua
@@ -31,7 +31,7 @@ SNAPSHOT = MOD / "0snapshot" / "sosciencity-progression-compact"
 
 # number of foods in a "basic setup" - a player who plans a little, but doesn't optimize
 BASIC_FOOD_COUNT = {"clockwork": 3, "orchid": 5, "ember": 3, "gunfire": 4, "plasma": 4, "foundry": 6, "gleam": 7}
-# happiness per food group above minimum_food_count, hardcoded in housing-needs.lua
+# happiness per food group above minimum_food_count, hardcoded in domain/diet.lua
 DEFAULT_VARIETY_BONUS = 0.5
 SAMPLES = 4000
 
