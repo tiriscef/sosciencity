@@ -35,12 +35,27 @@ local Farm = {}
 ---------------------------------------------------------------------------------------------------
 -- << farms >>
 
+local log = math.log
+local biomass_breakpoint = Biology.biomass_breakpoint
+local biomass_bonus_at_breakpoint = Biology.biomass_bonus_at_breakpoint
+local biomass_bonus_per_doubling_before = Biology.biomass_bonus_per_doubling_before
+local biomass_bonus_per_doubling_after = Biology.biomass_bonus_per_doubling_after
+-- scale of the curve below the breakpoint, chosen so it reaches the breakpoint bonus exactly at the breakpoint
+local biomass_scale = biomass_breakpoint / (2 ^ (biomass_bonus_at_breakpoint / biomass_bonus_per_doubling_before) - 1)
+
+--- Returns the productivity bonus in percent of a perennial farm with the given biomass.
+--- Logarithmic with two slopes: a fast one up to the breakpoint, a slow one after it. No upper bound.
+--- @param biomass number
+--- @return integer
 local function biomass_to_productivity(biomass)
-    biomass = biomass - 1000
-    if biomass > 0 then
-        return floor(biomass ^ 0.2)
-    else
+    if biomass <= 0 then
         return 0
+    elseif biomass <= biomass_breakpoint then
+        return floor(biomass_bonus_per_doubling_before * log(1 + biomass / biomass_scale, 2))
+    else
+        return floor(
+            biomass_bonus_at_breakpoint + biomass_bonus_per_doubling_after * log(biomass / biomass_breakpoint, 2)
+        )
     end
 end
 Farm.biomass_to_productivity = biomass_to_productivity

@@ -3,6 +3,7 @@ local PE = require("enums.performance-effect")
 local PK = require("enums.performance-key")
 
 local Helpers = require("tests.integration.helpers")
+local Biology = require("constants.biology")
 local Farm = require("classes.entities.farm")
 local Entity = require("classes.entity")
 local Register = require("classes.register")
@@ -32,30 +33,43 @@ end
 -- << Farm.biomass_to_productivity >>
 
 Tirislib.Testing.add_test_case(
-    "biomass_to_productivity returns 0 below threshold",
+    "biomass_to_productivity returns 0 without biomass",
     "integration|integration.farm",
     function()
         Assert.equals(Farm.biomass_to_productivity(0), 0)
-        Assert.equals(Farm.biomass_to_productivity(500), 0)
-        Assert.equals(Farm.biomass_to_productivity(999), 0)
     end
 )
 
 Tirislib.Testing.add_test_case(
-    "biomass_to_productivity returns 0 at threshold",
+    "biomass_to_productivity reaches the breakpoint bonus at the breakpoint",
     "integration|integration.farm",
     function()
-        Assert.equals(Farm.biomass_to_productivity(1000), 0)
+        Assert.equals(Farm.biomass_to_productivity(Biology.biomass_breakpoint + 1), Biology.biomass_bonus_at_breakpoint)
     end
 )
 
 Tirislib.Testing.add_test_case(
-    "biomass_to_productivity returns positive integer above threshold",
+    "biomass_to_productivity grows by the slow slope per doubling after the breakpoint",
     "integration|integration.farm",
     function()
-        local result = Farm.biomass_to_productivity(10000)
-        Assert.is_integer(result)
-        Assert.is_positive(result)
+        Assert.equals(
+            Farm.biomass_to_productivity(2 * Biology.biomass_breakpoint + 1),
+            Biology.biomass_bonus_at_breakpoint + Biology.biomass_bonus_per_doubling_after
+        )
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "biomass_to_productivity never decreases",
+    "integration|integration.farm",
+    function()
+        local previous = 0
+        for biomass = 0, 4 * Biology.biomass_breakpoint, 500 do
+            local result = Farm.biomass_to_productivity(biomass)
+            Assert.is_integer(result)
+            Assert.is_false(result < previous, "bonus decreased at biomass " .. biomass)
+            previous = result
+        end
     end
 )
 
@@ -286,12 +300,12 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
-    "Persistent crop below biomass threshold records no biomass effect",
+    "Persistent crop without biomass records no biomass effect",
     "integration|integration.farm",
     function()
         local farm = create_farm({0, 0}, "test-farming-perennial-olive")
         Register.update_entry(farm, game.tick + 1)
-        farm[EK.biomass] = 500
+        farm[EK.biomass] = 0
 
         Register.update_entry(farm, game.tick + 100)
 

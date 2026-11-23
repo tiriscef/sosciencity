@@ -753,6 +753,15 @@ Biology.flora = {
 --- Biomass grows by 1 per second at full farm performance, so these are about 5 min, 20 min and 1 h of growing.
 Biology.biomass_per_tap = {300, 1250, 4000}
 
+--- Biomass at which the productivity bonus of perennial farms reaches Biology.biomass_bonus_at_breakpoint.
+--- Below it the bonus grows by Biology.biomass_bonus_per_doubling_before for each doubling of biomass, above it by
+--- Biology.biomass_bonus_per_doubling_after, so old farms keep growing a little without pulling far ahead.
+--- 18000 is 5 h of growing at full farm performance.
+Biology.biomass_breakpoint = 18000
+Biology.biomass_bonus_at_breakpoint = 40
+Biology.biomass_bonus_per_doubling_before = 10
+Biology.biomass_bonus_per_doubling_after = 2
+
 --- Returns the localised name of the given species: its flora-species locale, or else the name of its item.
 --- @param species string
 --- @param item_localised_name locale
