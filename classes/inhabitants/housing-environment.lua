@@ -1,6 +1,5 @@
 local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
-local Gender = require("enums.gender")
 local HappinessFactor = require("enums.happiness-factor")
 local HappinessSummand = require("enums.happiness-summand")
 local HealthSummand = require("enums.health-summand")
@@ -9,13 +8,10 @@ local Type = require("enums.type")
 local WarningType = require("enums.warning-type")
 
 local Castes = require("constants.castes")
-local Diseases = require("constants.diseases")
-local Housing = require("constants.housing")
-local InhabitantsConstants = require("constants.inhabitants")
 local TypeGroup = require("constants.type-groups")
 
-local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
+local SocialEnvironment = require("domain.social-environment")
 local Inhabitants = require("classes.inhabitants")
 local HousingCore = require("classes.inhabitants.housing-core")
 local DebugPins = require("classes.inhabitants.debug-pins")
@@ -25,22 +21,19 @@ local Communication = require("classes.communication")
 local Neighborhood = require("classes.neighborhood")
 local Register = require("classes.register")
 
-local castes = Castes.values
-local disease_values = Diseases.values
 local get_garbage_value = Consumption.get_garbage_value
 local has_power = Subentities.has_power
 local try_get = Register.try_get
 local Tables = Tirislib.Tables
-local Utils = Tirislib.Utils
-local coin_flips = Utils.coin_flips
-local occurrence_probability = Utils.occurrence_probability
 local make_sick = InhabitantGroup.make_sick
 local get_debug_pin = DebugPins.get
-local HEALTHY = DiseaseGroup.HEALTHY
-local floor = math.floor
+local get_social_value = SocialEnvironment.get_social_value
+local get_social_sanity = SocialEnvironment.get_sanity
+local start_new_cycle = SocialEnvironment.start_new_cycle
+local advance_meetings = SocialEnvironment.advance_meetings
+local conceive = SocialEnvironment.conceive
+local spread_infections = SocialEnvironment.spread_infections
 local max = math.max
-local min = math.min
-local random = math.random
 
 ---------------------------------------------------------------------------------------------------
 -- << lifecycle >>
@@ -156,15 +149,6 @@ function Inhabitants.social_environment_change()
     storage.last_social_change = game.tick
 end
 
-local ga_reproduction_cycle = InhabitantsConstants.ga_reproduction_cycle
-local meeting_coefficient = InhabitantsConstants.meeting_coefficient
-local meeting_exponent = InhabitantsConstants.meeting_exponent
-local conception_rate = InhabitantsConstants.conception_rate
-
-local function get_ga_reproduction_cycle(tick)
-    return floor(tick / ga_reproduction_cycle)
-end
-
 local function build_social_environment(entry)
     local itself = entry[EK.unit_number]
     local in_reach = {[itself] = itself}
@@ -184,112 +168,37 @@ local function build_social_environment(entry)
 end
 Inhabitants.build_social_environment = build_social_environment
 
---- Returns the social value of the given social environment: its inhabitants weighted by their caste's social coefficient.
-local function get_social_value(environment)
-    local value = 0
-
-    for _, unit_number in pairs(environment) do
-        local house = try_get(unit_number)
-
-        if house then
-            local caste = castes[house[EK.type]]
-            value = value + house[EK.inhabitants] * caste.social_coefficient
-        end
-    end
-
-    return value
-end
-
-local function get_partner_rate(environment)
-    local fale_count = 0
-    local pachin_count = 0
-    local ga_count = 0
-
-    for _, unit_number in pairs(environment) do
-        local house = try_get(unit_number)
-
-        if house then
-            local genders = house[EK.genders]
-            fale_count = fale_count + genders[Gender.fale]
-            pachin_count = pachin_count + genders[Gender.pachin]
-            ga_count = ga_count + genders[Gender.ga]
-        end
-    end
-
-    -- handle the edge case of no ga people
-    if ga_count == 0 then
-        ga_count = 1
-    end
-
-    return min(fale_count / ga_count, pachin_count / ga_count, 1)
-end
-
-local function social_meeting(entry, meeting_count)
-    local ga_count = entry[EK.genders][Gender.ga]
-    local past_conceptions = entry[EK.ga_conceptions]
-    local environment = entry[EK.social_environment]
-
-    -- reproduction: every ga with a partner that hasn't conceived this cycle can conceive in every meeting
-    if ga_count > past_conceptions then
-        -- rounded randomly, so that the gas of small houses get a partner as often as they should
-        local exact_partners = get_partner_rate(environment) * ga_count
-        local partnered = floor(exact_partners)
-        if random() < exact_partners - partnered then
-            partnered = partnered + 1
-        end
-
-        local eligible = partnered - past_conceptions
-        if eligible > 0 then
-            local chance = min(1, conception_rate * entry[EK.conception_rate_factor])
-            local conceptions = coin_flips(occurrence_probability(chance, meeting_count), eligible, 5)
-
-            if conceptions > 0 then
-                Consumption.output_eggs(entry, conceptions)
-                entry[EK.ga_conceptions] = past_conceptions + conceptions
-            end
-        end
-    end
-
-    -- infections
-    for disease_id, count in pairs(entry[EK.diseases]) do
-        if disease_id ~= HEALTHY then
-            local contagiousness = disease_values[disease_id].contagiousness
-            if contagiousness then
-                local infections = coin_flips(contagiousness, count, 5)
-
-                if infections > 0 then
-                    local random_house = try_get(environment[random(#environment)])
-                    if random_house and not get_debug_pin(random_house, "healthy") then
-                        local infected = make_sick(random_house, disease_id, infections)
-                        Communication.report_diseased(disease_id, infected, DiseasedCause.infection)
-                    end
-                end
-            end
-        end
-    end
-end
-
 local function evaluate_social_environment(entry, sanity_summands, delta_ticks)
-    if get_ga_reproduction_cycle(entry[EK.last_update]) ~= get_ga_reproduction_cycle(game.tick) then
-        -- a new ga cycle started, the gas are fertile again
-        entry[EK.ga_conceptions] = 0
-    end
+    start_new_cycle(entry, game.tick)
 
     if entry[EK.last_update] < storage.last_social_change then
         build_social_environment(entry)
     end
 
     local environment = entry[EK.social_environment]
-    local social_value = get_social_value(environment)
-    sanity_summands[SanitySummand.social_environment] = social_value ^ 0.3
+    local social_value = get_social_value(environment, try_get)
+    sanity_summands[SanitySummand.social_environment] = get_social_sanity(social_value)
 
-    local meeting_rate = meeting_coefficient * social_value ^ meeting_exponent
-    local social_progress = entry[EK.social_progress] + meeting_rate * delta_ticks
-    if social_progress >= 1 then
-        local event_count = floor(social_progress)
-        social_meeting(entry, event_count)
-        social_progress = social_progress - event_count
+    local meeting_count = advance_meetings(entry, social_value, delta_ticks)
+    if meeting_count == 0 then
+        return
     end
-    entry[EK.social_progress] = social_progress
+
+    local conceptions = conceive(entry, meeting_count, environment, try_get)
+    if conceptions > 0 then
+        Consumption.output_eggs(entry, conceptions)
+    end
+
+    local infections = spread_infections(entry, environment)
+    if infections then
+        for _, infection in pairs(infections) do
+            local target = try_get(infection[1])
+            if target and not get_debug_pin(target, "healthy") then
+                local disease_id = infection[2]
+                local infected = make_sick(target, disease_id, infection[3])
+                Communication.report_diseased(disease_id, infected, DiseasedCause.infection)
+            end
+        end
+    end
 end
 Inhabitants.evaluate_social_environment = evaluate_social_environment

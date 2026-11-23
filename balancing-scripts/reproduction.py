@@ -1,6 +1,6 @@
 """Estimates how fast huwans conceive eggs.
 
-Re-implements social_meeting and evaluate_social_environment of classes/inhabitants/housing-environment.lua
+Re-implements the meeting and conception rules of domain/social-environment.lua
 and the reproduction postprocessing of constants/inhabitants.lua. Keep it in sync when that logic changes.
 
 Inputs:

@@ -23,7 +23,7 @@ Model:
 - Not modelled: malnutrition/dehydration (only without food/water), birth defects (per birth),
   zoonosis unless --animal-farms is given.
 
-Contagion model (--contagion), re-implements social_meeting in classes/inhabitants/housing-environment.lua
+Contagion model (--contagion), re-implements SocialEnvironment.spread_infections in domain/social-environment.lua
 and InhabitantGroup.make_sick in domain/groups/inhabitant-group.lua:
 - A house has K * V^EXPONENT social meetings per minute (V = inhabitants * caste social coefficient of its
   social environment; K and EXPONENT from the meeting constants in constants/inhabitants.lua). Per meeting, every sick huwan infects with the disease's contagiousness, and the
