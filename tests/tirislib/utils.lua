@@ -1,3 +1,4 @@
+-- [pure] Needs no game: requires only enums, constants, domain and tirislib (hooks/check_architecture.py).
 require("tirislib.init")
 
 local Assert = Tirislib.Testing.Assert

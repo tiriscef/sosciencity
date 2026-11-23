@@ -1,3 +1,4 @@
+-- [pure] Needs no game: requires only enums, constants, domain and tirislib (hooks/check_architecture.py).
 local Assert = Tirislib.Testing.Assert
 local AgeLink = require("enums.age-link")
 local DeathCause = require("enums.death-cause")

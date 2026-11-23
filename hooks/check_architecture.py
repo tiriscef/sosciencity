@@ -7,6 +7,9 @@ Like an architecture test (NetArchTest in C#), run by the pre-commit hook:
   (enums < constants < domain). Never classes/, prototypes/ or anything else.
 - Factorio API: no file in the core may use the runtime/data stage globals listed in
   FACTORIO_GLOBALS, except the known exceptions in ALLOWED_GLOBALS.
+- Test files under tests/ whose first line is a comment with the tag [pure] follow the same
+  rules and may require the core and tirislib. They are the tests that run without the game
+  (e.g. in a standalone Lua), and this keeps them that way.
 
 Usage: check_architecture.py [files...]   (no files: checks the whole core)
 Exit code 1 if a rule is broken.
@@ -24,6 +27,9 @@ LAYERS = {
     "constants": {"enums", "constants"},
     "domain": {"enums", "constants", "domain"},
 }
+# what tests tagged with [pure] may require
+PURE_TEST_REQUIRES = {"enums", "constants", "domain", "tirislib"}
+PURE_TAG = re.compile(r"--.*\[pure\]")
 
 # globals of the Factorio API (control and data stage) that the core must not touch
 FACTORIO_GLOBALS = {
@@ -35,6 +41,8 @@ FACTORIO_GLOBALS = {
 ALLOWED_GLOBALS = {
     # AgeGroup.current_day reads game.tick
     "domain/groups/age-group.lua": {"game"},
+    # its test compares with game.tick (stubbed in the testlab)
+    "tests/controlstage/groups.lua": {"game"},
     # detects the companion mods in both stages (mods in the data stage, script.active_mods in control)
     "constants/companion-mods.lua": {"mods", "script"},
     # remove entries whose prototypes don't exist at control stage
@@ -104,7 +112,7 @@ def declared_names(code):
 def check_file(path):
     relative = path.relative_to(ROOT).as_posix()
     layer = relative.split("/")[0]
-    allowed_layers = LAYERS[layer]
+    allowed_layers = PURE_TEST_REQUIRES if layer == "tests" else LAYERS[layer]
     source = path.read_text(encoding="utf-8")
     problems = []
 
@@ -145,16 +153,27 @@ def check_file(path):
     return problems
 
 
+def is_pure_test(path):
+    with path.open(encoding="utf-8") as f:
+        return PURE_TAG.match(f.readline()) is not None
+
+
+def is_checked(path):
+    if path.suffix != ".lua" or not path.exists():
+        return False
+    layer = path.relative_to(ROOT).parts[0]
+    return layer in LAYERS or (layer == "tests" and is_pure_test(path))
+
+
 def core_files():
     for layer in LAYERS:
         yield from sorted((ROOT / layer).rglob("*.lua"))
+    yield from (path for path in sorted((ROOT / "tests").rglob("*.lua")) if is_pure_test(path))
 
 
 def main(arguments):
     if arguments:
-        files = [(ROOT / a).resolve() for a in arguments]
-        files = [f for f in files if f.suffix == ".lua" and f.exists()
-                 and f.relative_to(ROOT).parts[0] in LAYERS]
+        files = [f for f in ((ROOT / a).resolve() for a in arguments) if is_checked(f)]
     else:
         files = list(core_files())
 
@@ -162,7 +181,8 @@ def main(arguments):
     for problem in problems:
         print(problem)
     if problems:
-        print("\nThe pure core (enums/, constants/, domain/) must only depend inward, see domain/CLAUDE.md.")
+        print("\nThe pure core (enums/, constants/, domain/) and the [pure] tests must only depend inward, "
+              "see domain/CLAUDE.md.")
         return 1
     return 0
 
