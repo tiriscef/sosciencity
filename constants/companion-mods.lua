@@ -8,7 +8,7 @@ local CompanionMods = {}
 --- Whether sosciencity-debug (test commands, test prototypes, debug features) is active.
 CompanionMods.debug = active_mods["sosciencity-debug"] ~= nil
 
---- Whether sosciencity-balancing (balancing and analysis commands) is active.
+--- Whether sosciencity-balancing (balancing and analysis tools, without the test prototypes) is active.
 CompanionMods.balancing = active_mods["sosciencity-balancing"] ~= nil
 
 return CompanionMods

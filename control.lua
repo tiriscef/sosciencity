@@ -241,11 +241,6 @@ if DevMode.debug_mod_active then
     })
 end
 
--- console command that writes balancing files, only for the companion mods
-if DevMode.companion_mod_active then
-    require("balancing")
-end
-
 --[[
     Data this script stores in storage
     --------------------------------

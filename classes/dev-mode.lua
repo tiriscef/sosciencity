@@ -20,7 +20,7 @@ local SETTING = "sosciencity-dev-mode"
 --- Whether sosciencity-debug is active (test commands, test prototypes, debug features).
 DevMode.debug_mod_active = CompanionMods.debug
 
---- Whether sosciencity-balancing is active (balancing and analysis commands).
+--- Whether sosciencity-balancing is active (balancing and analysis tools, without the test prototypes).
 DevMode.balancing_mod_active = CompanionMods.balancing
 
 --- Whether one of the companion mods is active.
