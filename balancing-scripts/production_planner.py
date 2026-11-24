@@ -45,12 +45,25 @@ Usage, from the mod folder:
     python3 balancing-scripts/production_planner.py sketch=30 --ban 'paper*' --raw dye --happiness 15
     python3 balancing-scripts/production_planner.py mosaic=20 --recipe some-alternative-recipe -v
 Rates are per minute unless they end in /s or /h.
+
+Trying changes without touching the mod (* marks changed recipes in the output):
+    --add 'quick-sketch: paper + 0.5 dye -> sketch, 1s, atelier'   a new recipe, always available
+    --set sketch.energy=3 --set sketch.in.dye=0 --set sketch.out.sketch=2
+    --set-machine atelier.workers=6 --set-machine atelier.speed=1.5
+
+Comparing: every --compare solves the base command plus its options and shows all scenarios side by side
+(buildings, workers per caste, raw inputs, recipes that only some scenarios use):
+    python3 balancing-scripts/production_planner.py automation-science-pack=60 \\
+        --compare "--recipe dye" --compare "--objective workers" \\
+        --compare "--add 'quick-sketch: paper + 0.5 dye -> sketch, 1s, atelier' --recipe quick-sketch"
 """
 import argparse
+import copy
 import difflib
 import fnmatch
 import json
 import math
+import shlex
 import sys
 from pathlib import Path
 
@@ -96,15 +109,31 @@ def expected_amount(product):
     return amount * probability + product.get("extra_count_fraction", 0)
 
 
-class GameData:
-    def __init__(self, path):
-        if not path.exists():
-            sys.exit(f"{path} is missing. Generate it with: bash generate-snapshot.sh")
-        raw = json.loads(path.read_text())
-        if raw.get("format_version") != FORMAT_VERSION:
-            sys.exit(f"{path} has format version {raw.get('format_version')}, this script reads {FORMAT_VERSION}. "
-                     "Regenerate the snapshot or update the script.")
+def update_net(recipe):
+    """Net amount per craft of every item the recipe touches (products - ingredients)."""
+    net = {}
+    for ingredient in recipe["ingredients"]:
+        net[ingredient["name"]] = net.get(ingredient["name"], 0) - ingredient["amount"]
+    for product in recipe["products"]:
+        net[product["name"]] = net.get(product["name"], 0) + expected_amount(product)
+    recipe["net"] = {item: amount for item, amount in net.items() if abs(amount) > EPSILON}
 
+
+def load_raw(path):
+    if not path.exists():
+        sys.exit(f"{path} is missing. Generate it with: bash generate-snapshot.sh")
+    raw = json.loads(path.read_text())
+    if raw.get("format_version") != FORMAT_VERSION:
+        sys.exit(f"{path} has format version {raw.get('format_version')}, this script reads {FORMAT_VERSION}. "
+                 "Regenerate the snapshot or update the script.")
+    return raw
+
+
+class GameData:
+    """The exported game data of one scenario. Modifications change it in place, so every scenario gets a copy."""
+
+    def __init__(self, raw):
+        raw = copy.deepcopy(raw)
         self.goods = raw["goods"]
         self.machines = raw["machines"]
         self.technologies = raw["technologies"]
@@ -116,12 +145,7 @@ class GameData:
             recipe["ingredients"] = as_list(recipe["ingredients"])
             recipe["products"] = as_list(recipe["products"])
             recipe["unlocked_by"] = as_list(recipe["unlocked_by"])
-            net = {}
-            for ingredient in recipe["ingredients"]:
-                net[ingredient["name"]] = net.get(ingredient["name"], 0) - ingredient["amount"]
-            for product in recipe["products"]:
-                net[product["name"]] = net.get(product["name"], 0) + expected_amount(product)
-            recipe["net"] = {item: amount for item, amount in net.items() if abs(amount) > EPSILON}
+            update_net(recipe)
             self.recipes[name] = recipe
         for machine in self.machines.values():
             machine["crafting_categories"] = as_list(machine["crafting_categories"])
@@ -144,6 +168,134 @@ class GameData:
         if name not in self.recipes:
             hint = difflib.get_close_matches(name, self.recipes, n=3)
             sys.exit(f"Unknown recipe '{name}'." + (f" Did you mean: {', '.join(hint)}?" if hint else ""))
+
+    def check_machine(self, name):
+        if name not in self.machines:
+            hint = difflib.get_close_matches(name, self.machines, n=3)
+            sys.exit(f"Unknown machine '{name}'." + (f" Did you mean: {', '.join(hint)}?" if hint else ""))
+
+
+# ------------------------------------------------------------------------------------------------
+# Modifications (--add, --set, --set-machine)
+# ------------------------------------------------------------------------------------------------
+
+
+def parse_amounts(text, data, what):
+    """'2 paper + dye + 0.5 water' -> [{type, name, amount}, ...]. Unknown names become new items."""
+    entries = []
+    for term in text.split("+"):
+        term = term.strip()
+        if not term:
+            continue
+        amount_text, _, name = term.partition(" ")
+        try:
+            amount = float(amount_text)
+            name = name.strip()
+        except ValueError:
+            amount, name = 1.0, term
+        if not name:
+            sys.exit(f"Can't read '{term}' in {what}")
+        if name not in data.goods:
+            print(f"Note: '{name}' doesn't exist in the game, treating it as a new item.")
+            data.goods[name] = {"type": "item", "sosciencity": True, "hidden": False, "new": True}
+        entries.append({"type": data.goods[name]["type"], "name": name, "amount": amount})
+    return entries
+
+
+def add_recipe(data, text):
+    """NAME: INGREDIENTS -> PRODUCTS, TIMEs, CATEGORY or MACHINE"""
+    usage = "Use --add 'NAME: 2 paper + dye -> 2 sketch, 3s, atelier' (a crafting category or a machine)."
+    name, sep, rest = text.partition(":")
+    name = name.strip()
+    if not sep or not name or "->" not in rest:
+        sys.exit(f"Can't read recipe definition '{text}'. {usage}")
+    formula, *options = rest.split(",")
+    ingredients_text, _, products_text = formula.partition("->")
+
+    energy, categories, machine = None, [], None
+    for option in (o.strip() for o in options):
+        if option.endswith("s") and option[:-1].replace(".", "", 1).isdigit():
+            energy = float(option[:-1])
+        elif option in data.machines:
+            machine = option
+            categories = [c for c in data.machines[option]["crafting_categories"] if c not in EXCLUDED_CATEGORIES]
+        elif any(option in m["crafting_categories"] for m in data.machines.values()) or option in HAND_CATEGORIES:
+            categories = [option]
+        else:
+            sys.exit(f"'{option}' in recipe '{name}' is neither a time (3s), a machine nor a crafting category.")
+    if energy is None or not categories:
+        sys.exit(f"Recipe '{name}' needs a time and a category or machine. {usage}")
+
+    recipe = {
+        "categories": categories,
+        "energy": energy,
+        "ingredients": parse_amounts(ingredients_text, data, f"recipe '{name}'"),
+        "products": parse_amounts(products_text, data, f"recipe '{name}'"),
+        "hidden": False,
+        "enabled": True,
+        "unlocked_by": [],
+        "hypothetical": True,
+        "machine": machine,
+    }
+    if not recipe["products"]:
+        sys.exit(f"Recipe '{name}' has no products.")
+    recipe["main_product"] = recipe["products"][0]["name"]
+    update_net(recipe)
+    if name in data.recipes:
+        print(f"Note: --add replaces the existing recipe '{name}'.")
+    data.recipes[name] = recipe
+
+
+def parse_assignment(text, flag):
+    target, sep, value = text.partition("=")
+    name, dot, field = target.partition(".")
+    if not sep or not dot:
+        sys.exit(f"Can't read '{text}', {flag} needs the form NAME.FIELD=VALUE")
+    return name.strip(), field.strip(), value.strip()
+
+
+def set_recipe_field(data, text):
+    """RECIPE.energy=N, RECIPE.in.ITEM=N, RECIPE.out.ITEM=N (0 removes the item)"""
+    name, field, value = parse_assignment(text, "--set")
+    data.check_recipe(name)
+    recipe = data.recipes[name]
+    amount = float(value)
+    if field in ("energy", "time"):
+        recipe["energy"] = amount
+    elif field.startswith(("in.", "out.")):
+        side, _, item = field.partition(".")
+        key = "ingredients" if side == "in" else "products"
+        entries = [e for e in recipe[key] if e["name"] != item]
+        if amount > 0:
+            if item not in data.goods:
+                print(f"Note: '{item}' doesn't exist in the game, treating it as a new item.")
+                data.goods[item] = {"type": "item", "sosciencity": True, "hidden": False, "new": True}
+            entries.append({"type": data.goods[item]["type"], "name": item, "amount": amount})
+        recipe[key] = entries
+    else:
+        sys.exit(f"Unknown recipe field '{field}' in '{text}'. Use energy, in.ITEM or out.ITEM.")
+    recipe["modified"] = True
+    update_net(recipe)
+
+
+def set_machine_field(data, text):
+    """MACHINE.speed=N, MACHINE.workers=N, MACHINE.castes=a/b, MACHINE.happiness_weight=N"""
+    name, field, value = parse_assignment(text, "--set-machine")
+    data.check_machine(name)
+    machine = data.machines[name]
+    if field in ("speed", "crafting_speed"):
+        machine["crafting_speed"] = float(value)
+    elif field in ("workers", "castes", "happiness_weight"):
+        workforce = machine.get("workforce") or {"count": 0, "castes": ["?"], "happiness_weight": 1}
+        if field == "workers":
+            workforce["count"] = float(value)
+        elif field == "castes":
+            workforce["castes"] = value.split("/")
+        else:
+            workforce["happiness_weight"] = float(value)
+        machine["workforce"] = workforce if workforce["count"] > 0 else None
+    else:
+        sys.exit(f"Unknown machine field '{field}' in '{text}'. Use speed, workers, castes or happiness_weight.")
 
 
 # ------------------------------------------------------------------------------------------------
@@ -183,9 +335,7 @@ class Settings:
         self.happiness = args.happiness
         self.preferred_machines = []
         for name in args.machine:
-            if name not in data.machines:
-                hint = difflib.get_close_matches(name, data.machines, n=3)
-                sys.exit(f"Unknown machine '{name}'." + (f" Did you mean: {', '.join(hint)}?" if hint else ""))
+            data.check_machine(name)
             self.preferred_machines.append(name)
         self.bans = args.ban
         self.pins = args.recipe
@@ -225,6 +375,8 @@ def available_machines(data, available):
 
 
 def choose_machine(data, settings, recipe_name, recipe, machines):
+    if recipe.get("machine"):  # added with --add for a specific machine
+        return recipe["machine"]
     candidates = [name for name in machines
                   if set(recipe["categories"]) & set(data.machines[name]["crafting_categories"])
                   and data.machines[name].get("fixed_recipe") in (None, recipe_name)]
@@ -417,11 +569,31 @@ def print_table(rows, headers, align):
         print("  " + line(row))
 
 
-def report(data, settings, targets, solution, verbose):
+def recipe_label(candidate):
+    recipe = candidate.recipe
+    return candidate.name + ("*" if recipe.get("hypothetical") or recipe.get("modified") else "")
+
+
+def totals(solution):
+    """Buildings per machine and workers per caste group."""
+    by_machine = {}
+    by_caste = {}
+    for candidate, rate in solution.rates.items():
+        machines = rate * candidate.machines_per_rate
+        by_machine[candidate.machine] = by_machine.get(candidate.machine, 0) + machines
+        if candidate.castes:
+            by_caste[candidate.castes] = by_caste.get(candidate.castes, 0) + machines * candidate.workers_per_machine
+    return by_machine, by_caste
+
+
+def report(scenario, verbose):
+    data, settings, targets, solution = scenario.data, scenario.settings, scenario.targets, scenario.solution
     print("Targets: " + ", ".join(f"{item} {fmt(per_minute(rate))}/min" for item, rate in targets.items()))
     print(f"Packs: {', '.join(sorted(settings.packs))}")
     print(f"Staffing {settings.staffing:g}, happiness {settings.happiness:g}, objective "
           + ",".join(f"{k}={v:g}" for k, v in settings.objective.items()))
+    for modification in scenario.modifications:
+        print(f"Modified: {modification}")
 
     if solution.imports:
         print("\nNO ROUTE FOUND, imported to make the problem solvable (per minute):")
@@ -432,19 +604,13 @@ def report(data, settings, targets, solution, verbose):
     for candidate, rate in sorted(solution.rates.items(), key=lambda kv: (kv[0].machine, kv[0].name)):
         machines = rate * candidate.machines_per_rate
         workers = machines * candidate.workers_per_machine
-        rows.append([candidate.name, candidate.machine, fmt(machines), str(math.ceil(machines - 1e-6)),
+        rows.append([recipe_label(candidate), candidate.machine, fmt(machines), str(math.ceil(machines - 1e-6)),
                      f"{fmt(workers)} {candidate.castes}" if candidate.castes else "",
                      fmt(per_minute(rate))])
-    print("\nRecipes")
+    print("\nRecipes" + (" (* = added or changed)" if scenario.modifications else ""))
     print_table(rows, ["recipe", "machine", "count", "built", "workers", "crafts/min"], "llrrll")
 
-    by_machine = {}
-    by_caste = {}
-    for candidate, rate in solution.rates.items():
-        machines = rate * candidate.machines_per_rate
-        by_machine[candidate.machine] = by_machine.get(candidate.machine, 0) + machines
-        if candidate.castes:
-            by_caste[candidate.castes] = by_caste.get(candidate.castes, 0) + machines * candidate.workers_per_machine
+    by_machine, by_caste = totals(solution)
     print("\nBuildings: " + ", ".join(f"{name} {fmt(count)}" for name, count in
                                       sorted(by_machine.items(), key=lambda kv: -kv[1])))
     print("Workers:   " + (", ".join(f"{caste} {fmt(count)}" for caste, count in
@@ -474,6 +640,46 @@ def report(data, settings, targets, solution, verbose):
             print(f"  {item}: {fmt(per_minute(produced))} / {fmt(per_minute(consumed))}")
 
 
+def report_comparison(scenarios):
+    names = [chr(ord("A") + i) for i in range(len(scenarios))]
+    for name, scenario in zip(names, scenarios):
+        print(f"{name}: {scenario.label}")
+    print("Targets: " + ", ".join(f"{item} {fmt(per_minute(rate))}/min"
+                                  for item, rate in scenarios[0].targets.items()))
+
+    summaries = [totals(scenario.solution) for scenario in scenarios]
+    rows = []
+
+    def section(title, values_per_scenario, formatter=fmt):
+        keys = sorted({key for values in values_per_scenario for key in values},
+                      key=lambda k: -max(values.get(k, 0) for values in values_per_scenario))
+        total = [sum(values.values()) for values in values_per_scenario]
+        rows.append([title] + [formatter(t) if values else "-" for t, values in zip(total, values_per_scenario)])
+        for key in keys:
+            rows.append(["  " + key] + [formatter(values[key]) if key in values else "-"
+                                        for values in values_per_scenario])
+
+    section("Buildings", [s[0] for s in summaries])
+    section("Workers", [s[1] for s in summaries])
+    for title, fluid in (("Raw items /min", False), ("Raw fluids /min", True)):
+        values = [{k: per_minute(v) for k, v in sc.solution.supply.items() if sc.data.is_fluid(k) == fluid}
+                  for sc in scenarios]
+        if any(values):
+            section(title, values)
+    if any(sc.solution.imports for sc in scenarios):
+        section("NO ROUTE /min", [{k: per_minute(v) for k, v in sc.solution.imports.items()} for sc in scenarios])
+
+    used = [{recipe_label(c): rate for c, rate in sc.solution.rates.items()} for sc in scenarios]
+    differing = {name for recipes in used for name in recipes} - set.intersection(*(set(u) for u in used))
+    if differing:
+        rows.append(["Recipes not in all (crafts/min)"] + [""] * len(scenarios))
+        for name in sorted(differing):
+            rows.append(["  " + name] + [fmt(per_minute(u[name])) if name in u else "-" for u in used])
+
+    print()
+    print_table(rows, [""] + names, "l" + "r" * len(scenarios))
+
+
 # ------------------------------------------------------------------------------------------------
 # Main
 # ------------------------------------------------------------------------------------------------
@@ -497,7 +703,7 @@ def parse_target(text, data):
     return item, rate / divisor
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("targets", nargs="+", metavar="ITEM=RATE", help="what to make, per minute unless /s or /h")
     parser.add_argument("--packs", help="available science packs, comma-separated (automation,logistic,...); default all")
@@ -516,20 +722,86 @@ def main():
                         help="worker happiness; 10 = multiplier 1 (default)")
     parser.add_argument("--handcraft", action="store_true", help="also use handcrafting recipes")
     parser.add_argument("--include-hidden", action="store_true", help="also use hidden recipes")
+    parser.add_argument("--add", action="append", default=[], metavar="DEFINITION",
+                        help="add a hypothetical recipe, always available: "
+                             "'NAME: 2 paper + dye -> 2 sketch, 3s, atelier' (time, then a machine or crafting "
+                             "category); unknown names become new items; an existing name gets replaced")
+    parser.add_argument("--set", action="append", default=[], metavar="RECIPE.FIELD=VALUE",
+                        help="change a recipe: RECIPE.energy=3, RECIPE.in.ITEM=2, RECIPE.out.ITEM=2 (0 removes)")
+    parser.add_argument("--set-machine", action="append", default=[], metavar="MACHINE.FIELD=VALUE",
+                        help="change a machine: MACHINE.speed=1.5, MACHINE.workers=6, MACHINE.castes=ember/orchid, "
+                             "MACHINE.happiness_weight=0.5")
+    parser.add_argument("--compare", action="append", default=[], metavar="OPTIONS",
+                        help="also solve with these extra options (quoted, e.g. \"--recipe dye\") and show all "
+                             "scenarios side by side; repeat for more variants")
     parser.add_argument("--data", type=Path, default=DATA_FILE, help="path of production-data.json")
     parser.add_argument("-v", "--verbose", action="store_true", help="show produced and consumed amounts per item")
-    args = parser.parse_args()
+    return parser
 
-    data = GameData(args.data)
+
+class Scenario:
+    def __init__(self, label, data, settings, targets, solution, modifications):
+        self.label = label
+        self.data = data
+        self.settings = settings
+        self.targets = targets
+        self.solution = solution
+        self.modifications = modifications
+
+
+def run_scenario(args, raw, label):
+    data = GameData(raw)
+    for text in args.add:
+        add_recipe(data, text)
+    for text in args.set:
+        set_recipe_field(data, text)
+    for text in args.set_machine:
+        set_machine_field(data, text)
+    modifications = ([f"--add {t}" for t in args.add] + [f"--set {t}" for t in args.set]
+                     + [f"--set-machine {t}" for t in args.set_machine])
+
     targets = {}
     for text in args.targets:
         item, rate = parse_target(text, data)
         targets[item] = targets.get(item, 0) + rate
     settings = Settings(args, data)
-
     candidates = build_candidates(data, settings, targets)
     solution = solve(data, settings, candidates, targets)
-    report(data, settings, targets, solution, args.verbose)
+    return Scenario(label, data, settings, targets, solution, modifications)
+
+
+def without_compare(argv):
+    """The command line minus its --compare options, the base that every variant extends."""
+    base = []
+    skip = False
+    for arg in argv:
+        if skip:
+            skip = False
+        elif arg == "--compare":
+            skip = True
+        elif not arg.startswith("--compare="):
+            base.append(arg)
+    return base
+
+
+def main():
+    parser = build_parser()
+    argv = sys.argv[1:]
+    args = parser.parse_args(argv)
+    raw = load_raw(args.data)
+
+    if not args.compare:
+        report(run_scenario(args, raw, "base"), args.verbose)
+        return
+
+    base = without_compare(argv)
+    scenarios = [run_scenario(parser.parse_args(base), raw, "base")]
+    for options in args.compare:
+        variant = parser.parse_args(base + shlex.split(options))
+        if variant.data != args.data:
+            sys.exit("--data can't change within a comparison")
+        scenarios.append(run_scenario(variant, raw, options))
+    report_comparison(scenarios)
 
 
 if __name__ == "__main__":
