@@ -10,18 +10,19 @@ Model:
   For every item, production - consumption + raw supply >= target (0 for everything that isn't a target),
   so a surplus is allowed and shown as a byproduct. The solver picks the recipe rates with the lowest cost
   for the chosen objective.
-- Available: start recipes and recipes that a tech unlocks whose science packs (prerequisites included) are
-  all in --packs. Hidden recipes, recycling and recipes that no available machine can craft are left out.
-- Raw inputs: items that come from the world (mined resources, hand-minable trees and plants, offshore pump
-  fluids),
-  even when a recipe makes them too; items that no candidate recipe produces (e.g. the products of
-  script-driven buildings like humus, garbage or tree tapping); and items given with --raw. Which mining
-  drills are available isn't checked.
-- Machine per recipe: the fastest available one, unless --machine prefers another. A machine is available
-  when a recipe that makes it is available. Handcrafting recipes (early game help) are left out; with
-  --handcraft they run on a pseudo machine "hand" (speed 1). Some have costs that only their control stage
-  script charges (the calorie cost of sosciencity-emergency-ration and reproduce-asexually), which the
-  planner doesn't see.
+- Available: what the progression graph (classes/progression-graph.lua, the same model as the progression checks)
+  says about the tier of --packs: the recipes that are unlocked and craftable there (ingredients obtainable, a
+  working machine for the category, staffed by a reachable caste) and the machines that work. The tier is the
+  one with exactly these packs, or else the one with the most packs that needs no others. Hidden recipes,
+  recycling and handcrafting are left out. Recipes added with --add are always available.
+- Raw inputs: items obtainable in the tier that come from the world (mined resources, hand-minable trees and
+  plants, offshore pump fluids), even when a recipe makes them too; obtainable items that no candidate recipe
+  produces (e.g. the products of script-driven buildings like humus, garbage or tree tapping); and items given
+  with --raw. Obtainable means reachable at all, not in which amounts (no ore patches, no composter speed).
+- Machine per recipe: the fastest working one, unless --machine prefers another. With --handcraft,
+  handcrafting recipes (early game help) run on a pseudo machine "hand" (speed 1). Some have costs that only
+  their control stage script charges (the calorie cost of sosciencity-emergency-ration and
+  reproduce-asexually), which the planner doesn't see.
 - Speed of buildings with a workforce: crafting speed * staffing * happiness multiplier. The happiness
   multiplier is 1 + (work coefficient - 1) * happiness weight, work coefficient = (0.1 * h)^0.7 for h >= 10,
   smootherstep(0.1 * h) below. Workers = buildings * workforce count * staffing (a building can run with a
@@ -73,7 +74,7 @@ from scipy.sparse import lil_matrix
 
 MOD = Path(__file__).resolve().parent.parent
 DATA_FILE = MOD / "0snapshot" / "production-data.json"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 
 EXCLUDED_CATEGORIES = {"recycling", "parameters"}
 HAND = "hand"
@@ -136,8 +137,15 @@ class GameData:
         raw = copy.deepcopy(raw)
         self.goods = raw["goods"]
         self.machines = raw["machines"]
-        self.technologies = raw["technologies"]
-        self.science_packs = as_list(raw["science_packs"])
+        self.tiers = []
+        for tier in as_list(raw["tiers"]):
+            self.tiers.append({
+                "packs": frozenset(as_list(tier["packs"])),
+                "recipes": set(as_list(tier["recipes"])),
+                "machines": set(as_list(tier["machines"])),
+                "goods": set(as_list(tier["goods"])),
+            })
+        self.science_packs = sorted(set().union(*(tier["packs"] for tier in self.tiers)))
         self.world_items = {source["product"]["name"] for source in as_list(raw.get("world_sources"))}
         self.recipes = {}
         for name, recipe in raw["recipes"].items():
@@ -152,6 +160,11 @@ class GameData:
 
     def is_fluid(self, name):
         return self.goods.get(name, {}).get("type") == "fluid"
+
+    def choose_tier(self, packs):
+        """The tier with exactly these packs, or else the one with the most packs that needs no others."""
+        fitting = [tier for tier in self.tiers if tier["packs"] <= packs]
+        return max(fitting, key=lambda tier: len(tier["packs"]))
 
     def resolve_pack(self, name):
         for candidate in (name, f"{name}-science-pack"):
@@ -331,6 +344,7 @@ class Settings:
     def __init__(self, args, data):
         self.packs = ({data.resolve_pack(p.strip()) for p in args.packs.split(",") if p.strip()}
                       if args.packs else set(data.science_packs))
+        self.tier = data.choose_tier(self.packs)
         self.staffing = args.staffing
         self.happiness = args.happiness
         self.preferred_machines = []
@@ -362,16 +376,8 @@ def parse_objective(text):
 
 
 def available_recipe_names(data, settings):
-    techs = {name for name, tech in data.technologies.items() if set(as_list(tech["min_packs"])) <= settings.packs}
-    return {name for name, recipe in data.recipes.items()
-            if recipe["enabled"] or any(tech in techs for tech in recipe["unlocked_by"])}
-
-
-def available_machines(data, available):
-    makeable = set()
-    for name in available:
-        makeable.update(product["name"] for product in data.recipes[name]["products"])
-    return {name for name, machine in data.machines.items() if name in makeable and not machine["hidden"]}
+    """The tier's usable recipes according to the progression graph, plus the ones added with --add."""
+    return settings.tier["recipes"] | {name for name, recipe in data.recipes.items() if recipe.get("hypothetical")}
 
 
 def choose_machine(data, settings, recipe_name, recipe, machines):
@@ -416,7 +422,7 @@ class Candidate:
 
 def build_candidates(data, settings, targets):
     available = available_recipe_names(data, settings)
-    machines = available_machines(data, available)
+    machines = {name for name in settings.tier["machines"] if not data.machines[name]["hidden"]}
 
     pinned_products = {}
     for name in settings.pins:
@@ -473,8 +479,9 @@ def solve(data, settings, candidates, targets):
     for candidate in candidates:
         items.update(candidate.recipe["net"])
     produced = {item for c in candidates for item, amount in c.recipe["net"].items() if amount > 0}
-    raw_items = sorted(item for item in items
-                       if item not in produced or item in settings.raw or item in data.world_items)
+    obtainable = settings.tier["goods"]
+    raw_items = sorted(item for item in items if item in settings.raw
+                       or (item in obtainable and (item not in produced or item in data.world_items)))
     items = sorted(items)
     index = {item: i for i, item in enumerate(items)}
 
@@ -589,7 +596,9 @@ def totals(solution):
 def report(scenario, verbose):
     data, settings, targets, solution = scenario.data, scenario.settings, scenario.targets, scenario.solution
     print("Targets: " + ", ".join(f"{item} {fmt(per_minute(rate))}/min" for item, rate in targets.items()))
-    print(f"Packs: {', '.join(sorted(settings.packs))}")
+    tier_packs = sorted(settings.tier["packs"])
+    print(f"Tier: {', '.join(tier_packs) or 'no science packs'}"
+          + ("" if set(tier_packs) == settings.packs else f" (no tier needs exactly {', '.join(sorted(settings.packs))})"))
     print(f"Staffing {settings.staffing:g}, happiness {settings.happiness:g}, objective "
           + ",".join(f"{k}={v:g}" for k, v in settings.objective.items()))
     for modification in scenario.modifications:

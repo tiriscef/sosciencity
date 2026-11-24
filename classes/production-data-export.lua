@@ -1,16 +1,18 @@
---- Exports the data a production planner needs (recipes, crafting machines, workforce, tech unlocks) as JSON,
---- for the Python scripts in balancing-scripts/. Part of the progression snapshot (generate-snapshot.sh).
---- Raw data only: expected amounts, machine counts and the like are worked out on the Python side.
+--- Exports the data a production planner needs (recipes, crafting machines, workforce, what each science tier
+--- makes available) as JSON, for the Python scripts in balancing-scripts/. Part of the progression snapshot
+--- (generate-snapshot.sh). Raw data only: expected amounts, machine counts and the like are worked out on the
+--- Python side. Availability comes from the progression graph, so the planner and the progression checks agree.
 
 local Type = require("enums.type")
 local Building = require("constants.buildings")
 local Castes = require("constants.castes")
 local ScriptedProducts = require("constants.scripted-products")
+local ProgressionGraph = require("classes.progression-graph")
 
 local ProductionDataExport = {}
 
 --- Version of the file format, raise it on changes that break readers.
-ProductionDataExport.format_version = 1
+ProductionDataExport.format_version = 2
 
 local type_names = {}
 for name, id in pairs(Type) do
@@ -148,24 +150,49 @@ local function export_machines()
     return machines
 end
 
---- @param min_packs_per_tech table<string, table<string, true>> science packs a tech needs, its prerequisites included
-local function export_technologies(min_packs_per_tech)
-    local technologies = {}
-    local science_packs = {}
+--- Per tier (a set of science packs, see ProgressionGraph.get_all_tiers), what the progression graph says a player
+--- can use there: the recipes that are unlocked and craftable (ingredients obtainable, a working machine for one
+--- of the categories), the crafting machines that work (placed and staffed) and the obtainable goods.
+local function export_tiers()
+    local recipe_models = ProgressionGraph.get_model().recipes
+    local crafting_machines = prototypes.get_entity_filtered({{filter = "crafting-machine"}})
+    local tiers = {}
 
-    for name, tech in pairs(prototypes.technology) do
-        for _, ingredient in pairs(tech.research_unit_ingredients) do
-            science_packs[ingredient.name] = true
+    for _, tier in pairs(ProgressionGraph.get_all_tiers()) do
+        local state = tier.state
+
+        local recipes = {}
+        for name in pairs(state.added_recipes) do
+            local recipe = recipe_models[name]
+            if recipe and not recipe.parameter and next(state:missing_for_recipe(name)) == nil then
+                recipes[name] = true
+            end
         end
-        technologies[name] = {
-            min_packs = set_to_array(min_packs_per_tech[name]),
-            prerequisites = set_to_array(tech.prerequisites),
-            hidden = tech.hidden,
-            research_trigger = tech.research_trigger ~= nil
+
+        local machines = {}
+        for name in pairs(crafting_machines) do
+            if state:has(ProgressionGraph.working_fact(name)) then
+                machines[name] = true
+            end
+        end
+
+        local goods = {}
+        for fact in pairs(state.facts) do
+            local name = fact:match("^item:(.+)$") or fact:match("^fluid:(.+)$")
+            if name then
+                goods[name] = true
+            end
+        end
+
+        tiers[#tiers + 1] = {
+            packs = tier.packs,
+            recipes = set_to_array(recipes),
+            machines = set_to_array(machines),
+            goods = set_to_array(goods)
         }
     end
 
-    return technologies, set_to_array(science_packs)
+    return tiers
 end
 
 local function export_goods()
@@ -268,10 +295,8 @@ local function export_castes()
 end
 
 --- Builds the export table.
---- @param min_packs_per_tech table<string, table<string, true>> science packs a tech needs, its prerequisites included
 --- @return table
-function ProductionDataExport.build(min_packs_per_tech)
-    local technologies, science_packs = export_technologies(min_packs_per_tech)
+function ProductionDataExport.build()
     local scripted_products, scripted_categories = export_scripted_products()
 
     return {
@@ -281,8 +306,7 @@ function ProductionDataExport.build(min_packs_per_tech)
         machines = export_machines(),
         goods = export_goods(),
         world_sources = export_world_sources(),
-        technologies = technologies,
-        science_packs = science_packs,
+        tiers = export_tiers(),
         sosciencity = {
             castes = export_castes(),
             scripted_products = scripted_products,
@@ -293,9 +317,8 @@ end
 
 --- Writes the export as JSON into script-output.
 --- @param filename string path relative to script-output
---- @param min_packs_per_tech table<string, table<string, true>>
-function ProductionDataExport.write(filename, min_packs_per_tech)
-    helpers.write_file(filename, helpers.table_to_json(ProductionDataExport.build(min_packs_per_tech)), false)
+function ProductionDataExport.write(filename)
+    helpers.write_file(filename, helpers.table_to_json(ProductionDataExport.build()), false)
 end
 
 return ProductionDataExport

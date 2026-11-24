@@ -2197,7 +2197,7 @@ if DevMode.companion_mod_active then
         run = function()
             export_full_progression("compact", false, nil)
             export_full_progression("detailed", false, nil)
-            ProductionDataExport.write("production-data.json", compute_min_packs_per_tech())
+            ProductionDataExport.write("production-data.json")
             log("SNAPSHOT DONE")
         end
     })
