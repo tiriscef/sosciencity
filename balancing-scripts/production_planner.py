@@ -4,8 +4,9 @@ Reads 0snapshot/production-data.json (written by classes/production-data-export.
 generate-snapshot.sh). The game logic it re-implements: the building performance of
 classes/entities/manufactory.lua and classes/inhabitants/workforce.lua (worker fill times the happiness
 multiplier, turned into a speed bonus), who can work (Workforce.get_employable_count) and the upkeep of
-inhabitants (classes/consumption.lua, classes/inhabitants/housing-update.lua). Diets come from food_happiness.py
-(domain/diet.lua). Keep it in sync when that changes.
+inhabitants (classes/consumption.lua, classes/inhabitants/housing-update.lua) and composting
+(classes/entities/composter.lua). Diets come from food_happiness.py (domain/diet.lua). Keep it in sync when that
+changes.
 
 Model:
 - Steady state, solved as a linear program: every available recipe runs at some rate (crafts per second).
@@ -37,8 +38,14 @@ Model:
   its daily calories from its diet, each food weighted by caloric density (Consumption.consume_food), drinks
   (the cheapest obtainable drinking water, or --water) and takes a share of a house (the obtainable one with
   the most room, or --house). Workers balance exactly, so there are no inhabitants beyond what the workplaces
-  need. Garbage and food leftovers are reported, not used as supply: these scripted items stay raw inputs
-  until their producers are modelled.
+  need, and drinking water also balances exactly. Garbage and food leftovers are reported, not used as supply:
+  as supply the solver would keep people around for them. They stay raw inputs, and the raw inputs say how much
+  the plan's inhabitants leave and how many more inhabitants like them the rest would take.
+- Composting: one step per compostable item, in a full composting silo with --compost-types item types (it
+  composts that many times faster, default 1): the item's compost value in humus, one mold for mold producers,
+  and the necrofall circles an active silo spawns, mined and shared out over the items it composts. Humus,
+  mold and necrofall come only from there; the other scripted items (garbage, food leftovers, eggs, medical
+  reports, blood bags) are raw inputs.
 - Diet: the caste picks its diet like the game (domain/diet.lua via food_happiness.py) from the offered foods:
   those given with --foods, or else the cheapest ones that make a complete diet (enough food groups for its
   minimum, all essential nutrition tags). Cheapest means the cost per kcal of each food in this plan without
@@ -46,7 +53,8 @@ Model:
   --happiness.
 - Not modelled: modules, beacons, productivity (also the mining productivity of some buildings), caste
   bonuses, power, building costs, spoilage, fluid temperatures, the health effect of the drinking water,
-  population growth (eggs, hatching), the producers of scripted items (composter, hospitals).
+  population growth (eggs, hatching), the producers of eggs, medical reports and blood bags, tree tapping
+  (its products are raw inputs), the player's time for mining necrofall circles.
 
 Objectives (--objective, a name or weighted names like workers=1,raw=0.1):
 - raw: raw inputs per second, fluids weighted 0.1 (10 fluid units ~ 1 item). Everything that buildings make
@@ -174,8 +182,12 @@ class GameData:
         self.science_packs = sorted(set().union(*(tier["packs"] for tier in self.tiers)))
         self.world_items = {source["product"]["name"] for source in as_list(raw.get("world_sources"))}
         self.upkeep = raw["sosciencity"]["upkeep"]
-        # items that buildings insert by script (garbage, humus, eggs, ...), not modelled as producers yet
-        self.scripted_items = {product["item"] for product in as_list(raw["sosciencity"]["scripted_products"])}
+        self.composting = raw["sosciencity"]["composting"]
+        composted = ({self.composting["humus_item"], self.composting["mold_item"]}
+                     | {product["name"] for product in as_list(self.composting["necrofall_products"])})
+        # items that buildings insert by script and whose producers aren't modelled (garbage, eggs, ...): raw inputs
+        self.scripted_items = {product["item"] for product in as_list(raw["sosciencity"]["scripted_products"])
+                               if product["item"] not in composted}
         self.recipes = {}
         for name, recipe in raw["recipes"].items():
             recipe["categories"] = as_list(recipe["categories"])
@@ -410,6 +422,9 @@ class Settings:
         self.water = args.water
         if self.water and self.water not in data.upkeep["drinking_waters"]:
             sys.exit(f"'{self.water}' isn't a drinking water. Known: {', '.join(sorted(data.upkeep['drinking_waters']))}")
+        if args.compost_types < 1:
+            sys.exit("--compost-types needs at least 1")
+        self.compost_types = args.compost_types
         self.preferred_houses = []
         for name in args.house:
             if name not in data.upkeep["houses"]:
@@ -605,6 +620,41 @@ def build_upkeep(data, settings, candidates, food_costs):
     return pseudo, report
 
 
+def build_composting(data, settings):
+    """One step per compostable item obtainable in the tier (composter.lua): a composter consumes
+    (item count) * (item type count) * coefficient items per tick, so a full one with --compost-types types of
+    items of this stack size gives the throughput. Each item gives its compost value in humus, mold producers
+    one mold, and the composter spawns necrofall circles while it works, whose mined products are shared out
+    over the items it composts."""
+    composting = data.composting
+    goods = settings.tier["goods"]
+    composters = [name for name in sorted(composting["composters"]) if name in goods]
+    if not composters:
+        return []
+    composter = composters[0]
+    slots = composting["composters"][composter]["inventory_size"]
+    circles_per_second = composting["necrofall_per_tick"] * TICKS_PER_SECOND
+
+    steps = []
+    for item, value in sorted(composting["compost_values"].items()):
+        if item not in goods or item in settings.raw:
+            continue
+        stack = data.goods[item].get("stack_size") or 1
+        items_per_second = slots * stack * settings.compost_types * composting["coefficient"] * TICKS_PER_SECOND
+        net = {item: -1}
+        net[composting["humus_item"]] = net.get(composting["humus_item"], 0) + value
+        if item in as_list(composting["mold_producers"]):
+            net[composting["mold_item"]] = net.get(composting["mold_item"], 0) + 1
+        for product in as_list(composting["necrofall_products"]):
+            share = expected_amount(product) * circles_per_second / items_per_second
+            net[product["name"]] = net.get(product["name"], 0) + share
+        step = PseudoCandidate(f"compost:{item}", {k: v for k, v in net.items() if abs(v) > EPSILON},
+                               composter, 1 / items_per_second)
+        step.pseudo = False  # a real building, shown like a recipe
+        steps.append(step)
+    return steps
+
+
 def build_candidates(data, settings, targets, with_upkeep=True, food_costs=None):
     available = available_recipe_names(data, settings)
     machines = {name for name in settings.tier["machines"] if not data.machines[name]["hidden"]}
@@ -642,6 +692,7 @@ def build_candidates(data, settings, targets, with_upkeep=True, food_costs=None)
             skipped_no_machine.append(name)
             continue
         candidates.append(Candidate(data, settings, name, machine, with_upkeep))
+    candidates += build_composting(data, settings)
 
     upkeep = {}
     if with_upkeep:
@@ -802,6 +853,18 @@ def totals(solution):
     return by_machine, by_caste, inhabitants
 
 
+def left_behind(solution):
+    """What the plan's inhabitants leave behind per second, and how many inhabitants there are."""
+    left = {}
+    inhabitants = 0
+    for candidate, rate in solution.rates.items():
+        if candidate.name.startswith("upkeep:"):
+            inhabitants += rate
+        for item, amount in getattr(candidate, "byproducts", {}).items():
+            left[item] = left.get(item, 0) + amount * rate
+    return left, inhabitants
+
+
 def report_upkeep(scenario):
     settings, solution, upkeep = scenario.settings, scenario.solution, scenario.upkeep
     rates = {c.name: rate for c, rate in solution.rates.items() if c.pseudo}
@@ -824,10 +887,7 @@ def report_upkeep(scenario):
         else:
             print("    eats nothing obtainable in this tier")
     waters = {name[len("drink:"):]: rate for name, rate in rates.items() if name.startswith("drink:") and rate > EPSILON}
-    left = {}
-    for candidate, rate in solution.rates.items():
-        for item, amount in getattr(candidate, "byproducts", {}).items():
-            left[item] = left.get(item, 0) + amount * rate
+    left, _ = left_behind(solution)
     if left:
         print("  left behind /min (not counted as supply): " + ", ".join(
             f"{item} {fmt(per_minute(amount))}" for item, amount in sorted(left.items())))
@@ -875,9 +935,19 @@ def report(scenario, verbose):
     if settings.upkeep:
         report_upkeep(scenario)
 
+    left, inhabitants = left_behind(solution)
     print("\nRaw inputs (per minute)")
     for item, rate in sorted(solution.supply.items(), key=lambda kv: -kv[1]):
-        print(f"  {item}: {fmt(per_minute(rate))}" + (" (fluid)" if data.is_fluid(item) else ""))
+        note = " (fluid)" if data.is_fluid(item) else ""
+        if item in left and inhabitants > EPSILON:
+            per_inhabitant = left[item] / inhabitants
+            rest = rate - left[item]
+            if rest < EPSILON:
+                note = " (the plan's inhabitants leave enough)"
+            else:
+                note = (f" ({fmt(per_minute(left[item]))} left by the plan's inhabitants, the rest is what "
+                        f"about {fmt(rest / per_inhabitant)} more inhabitants like them leave)")
+        print(f"  {item}: {fmt(per_minute(rate))}{note}")
     if solution.surplus:
         print("\nByproducts / surplus (per minute)")
         for item, rate in sorted(solution.surplus.items(), key=lambda kv: -kv[1]):
@@ -1003,6 +1073,8 @@ def build_parser():
                         help="the foods offered to a caste; it picks its diet from them (default: every food "
                              "obtainable in the tier)")
     parser.add_argument("--water", metavar="WATER", help="the drinking water (default: the cheapest obtainable one)")
+    parser.add_argument("--compost-types", type=int, default=1, metavar="N",
+                        help="item types that share a composter; it composts N times faster with N types (default 1)")
     parser.add_argument("--house", action="append", default=[], metavar="HOUSE",
                         help="prefer this house for every caste it takes (default: the one with the most room)")
     parser.add_argument("--data", type=Path, default=DATA_FILE, help="path of production-data.json")

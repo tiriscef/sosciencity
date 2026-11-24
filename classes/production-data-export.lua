@@ -10,6 +10,7 @@ local DrinkingWater = require("constants.drinking-water")
 local Food = require("constants.food")
 local Housing = require("constants.housing")
 local InhabitantsConstants = require("constants.inhabitants")
+local ItemConstants = require("constants.item-constants")
 local ScriptedProducts = require("constants.scripted-products")
 local ProgressionGraph = require("classes.progression-graph")
 
@@ -209,7 +210,12 @@ local function export_goods()
     local goods = {}
     for name, item in pairs(prototypes.item) do
         if not item.parameter then
-            goods[name] = {type = "item", sosciencity = is_sosciencity(item), hidden = item.hidden}
+            goods[name] = {
+                type = "item",
+                sosciencity = is_sosciencity(item),
+                hidden = item.hidden,
+                stack_size = item.stack_size
+            }
         end
     end
     for name, fluid in pairs(prototypes.fluid) do
@@ -358,6 +364,43 @@ local function export_upkeep()
     }
 end
 
+--- How composters turn compostable items into humus (composter.lua).
+local function export_composting()
+    local composters = {}
+    for name, building in pairs(Building.values) do
+        local entity = prototypes.entity[name]
+        if building.type == Type.composter and entity then
+            composters[name] = {inventory_size = entity.get_inventory_size(defines.inventory.chest)}
+        end
+    end
+
+    local compost_values = {}
+    for name, value in pairs(ItemConstants.compost_values) do
+        if prototypes.item[name] then
+            compost_values[name] = value
+        end
+    end
+
+    local necrofall = prototypes.entity[ItemConstants.necrofall_entity]
+    local necrofall_products = {}
+    if necrofall and necrofall.mineable_properties.products then
+        for _, product in pairs(necrofall.mineable_properties.products) do
+            necrofall_products[#necrofall_products + 1] = export_product(product)
+        end
+    end
+
+    return {
+        composters = composters,
+        compost_values = compost_values,
+        mold_producers = set_to_array(ItemConstants.mold_producers),
+        mold_item = "mold",
+        humus_item = "humus",
+        coefficient = ItemConstants.composting_coefficient,
+        necrofall_per_tick = ItemConstants.necrofall_per_tick,
+        necrofall_products = necrofall_products
+    }
+end
+
 --- Builds the export table.
 --- @return table
 function ProductionDataExport.build()
@@ -375,7 +418,8 @@ function ProductionDataExport.build()
             castes = export_castes(),
             scripted_products = scripted_products,
             scripted_categories = scripted_categories,
-            upkeep = export_upkeep()
+            upkeep = export_upkeep(),
+            composting = export_composting()
         }
     }
 end
