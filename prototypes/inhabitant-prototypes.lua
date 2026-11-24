@@ -107,9 +107,9 @@ Tirislib.RecipeGenerator.create {
         {type = "item", name = "hehe", amount = 1}
     },
     ingredients = {
-        {theme = "plating",  amount = 2},
-        {theme = "plating2", amount = 4},
-        {theme = "glass",    amount = 2},
+        {theme = "plating",  amount = 1},
+        {theme = "plating2", amount = 2},
+        {theme = "glass",    amount = 1},
         {theme = "wiring",   amount = 1}
     },
     energy_required = 1,
