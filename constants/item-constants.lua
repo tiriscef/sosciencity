@@ -1,3 +1,5 @@
+local Time = require("constants.time")
+
 --- Various item-related constants
 local ItemConstants = {}
 
@@ -96,5 +98,13 @@ ItemConstants.mold_producers = {
     ["weird-berry"] = true,
     ["zetorn"] = true
 }
+
+--- Composting speed: a composter consumes (compostable item count) * (compostable item type count) * this many
+--- items per tick (composter.lua).
+ItemConstants.composting_coefficient = 1 / 400 / 600
+
+--- The entity an active composter spawns around itself, and how many per tick.
+ItemConstants.necrofall_entity = "necrofall-circle"
+ItemConstants.necrofall_per_tick = 1 / (10 * Time.minute)
 
 return ItemConstants

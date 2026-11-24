@@ -4,7 +4,6 @@ local Type = require("enums.type")
 
 local Buildings = require("constants.buildings")
 local ItemConstants = require("constants.item-constants")
-local Time = require("constants.time")
 
 local Inventories = require("classes.inventories")
 local Neighborhood = require("classes.neighborhood")
@@ -29,9 +28,9 @@ end
 Register.set_entity_creation_handler(Type.composter, create_composter)
 
 local compost_values = ItemConstants.compost_values
-local composting_coefficient = 1 / 400 / 600
+local composting_coefficient = ItemConstants.composting_coefficient
 local mold_producers = ItemConstants.mold_producers
-local necrofall_coefficient = 1 / (10 * Time.minute)
+local necrofall_coefficient = ItemConstants.necrofall_per_tick
 local necrofall_radius = 10 -- tiles
 
 --- Analyzes the given inventory and returns the composting progress per tick and an array of the compostable items.
@@ -89,7 +88,7 @@ local function spawn_necrofall(entry, count)
         Utils.add_random_float_offset(pos, 1)
 
         surface.create_entity {
-            name = "necrofall-circle",
+            name = ItemConstants.necrofall_entity,
             position = pos,
             force = "neutral"
         }
