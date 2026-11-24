@@ -150,7 +150,7 @@ def build_code(elements):
         in_list = False
         items = f",\n{CODE_INDENT}        ".join(list_buffer)
         lines.append(
-            f"{CODE_INDENT}Gui.Elements.Label.list(\n"
+            f"{CODE_INDENT}Elements.Label.list(\n"
             f"{CODE_INDENT}    container,\n"
             f"{CODE_INDENT}    {{\n"
             f"{CODE_INDENT}        {items}\n"
@@ -166,21 +166,21 @@ def build_code(elements):
         t, k = el["type"], el["locale_key"]
 
         if t == LineType.Paragraph:
-            lines.append(f'{CODE_INDENT}Gui.Elements.Label.paragraph(container, {{"city-view.{k}"}})')
+            lines.append(f'{CODE_INDENT}Elements.Label.paragraph(container, {{"city-view.{k}"}})')
         elif t == LineType.H1:
-            lines.append(f'{CODE_INDENT}Gui.Elements.Label.heading_1(container, {{"city-view.{k}"}})')
+            lines.append(f'{CODE_INDENT}Elements.Label.heading_1(container, {{"city-view.{k}"}})')
         elif t == LineType.H2:
-            lines.append(f'{CODE_INDENT}Gui.Elements.Label.heading_2(container, {{"city-view.{k}"}})')
+            lines.append(f'{CODE_INDENT}Elements.Label.heading_2(container, {{"city-view.{k}"}})')
         elif t == LineType.H3:
-            lines.append(f'{CODE_INDENT}Gui.Elements.Label.heading_3(container, {{"city-view.{k}"}})')
+            lines.append(f'{CODE_INDENT}Elements.Label.heading_3(container, {{"city-view.{k}"}})')
         elif t == LineType.PageLink:
             m = re.match(r'\[linked-page=(?P<category>[\w-]+)/(?P<page>[\w-]+)\]', el["text"])
             if m:
-                lines.append(f'{CODE_INDENT}Gui.Elements.Button.page_link(container, "{m.group("category")}", "{m.group("page")}")')
+                lines.append(f'{CODE_INDENT}Elements.Button.page_link(container, "{m.group("category")}", "{m.group("page")}")')
             else:
                 print(f"  Warning: malformed page link: {el['text']}")
         elif t == LineType.Separator:
-            lines.append(f'{CODE_INDENT}Gui.Elements.Utils.separator_line(container)')
+            lines.append(f'{CODE_INDENT}Elements.Utils.separator_line(container)')
         elif t == LineType.List:
             in_list = True
             list_buffer.append(f'{{"city-view.{k}"}}')
@@ -224,7 +224,7 @@ def append_to_locale(name, content):
 def append_to_code(name, content):
     text = DEFAULT_CODE_FILE.read_text(encoding="utf-8")
     block = (
-        f"\nGui.CityView.add_page {{\n"
+        f"\nCityView.add_page {{\n"
         f"    name = \"{name}\",\n"
         f"    category = \"how-tos\",  -- TODO: verify category\n"
         f"    localised_name = {{\"city-view.{name}-text1\"}},\n"
