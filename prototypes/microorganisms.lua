@@ -169,3 +169,29 @@ create_pure_culture_recipe {
     category = "sosciencity-bioreactor",
     unlock = "genetic-neogenesis"
 }
+
+-- several native microorganisms on one gel, for the microorganism study of the Orchid Paradise (it has no fluid input)
+Tirislib.Item.create {
+    type = "item",
+    name = "mixed-culture",
+    use_placeholder_icon = true,
+    subgroup = "sosciencity-microorganisms",
+    stack_size = 100
+}
+
+Tirislib.RecipeGenerator.create {
+    name = "mixed-culture",
+    results = {
+        {type = "item", name = "mixed-culture", amount = 1}
+    },
+    ingredients = {
+        {type = "fluid", name = "flinnum", amount = 10},
+        {type = "fluid", name = "fiicorum", amount = 10},
+        {type = "fluid", name = "mynellia", amount = 10},
+        {type = "item", name = "agarose", amount = 1}
+    },
+    energy_required = 10,
+    category = "sosciencity-bioreactor",
+    unlock = "microbial-ecology",
+    auto_recycle = false
+}

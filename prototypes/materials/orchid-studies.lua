@@ -103,7 +103,7 @@ Tirislib.RecipeGenerator.create {
         {type = "item", name = "paper", amount = 2},
         {type = "item", name = "humus", amount = 2}
     },
-    unlock = "orchid-caste",
+    unlock = "field-ecology",
     auto_recycle = false
 }
 
@@ -131,13 +131,13 @@ Tirislib.RecipeGenerator.create {
     category = "sosciencity-orchid-paradise",
     energy_required = 8,
     ingredients = {
-        {type = "item", name = "paper", amount = 2}
+        {type = "item", name = "paper", amount = 2},
+        {type = "item", name = "medical-instruments", amount = 1}
     },
     unlock = "orchid-caste",
     auto_recycle = false
 }
 
--- TODO: move to bioreactor once that building exists
 Tirislib.RecipeGenerator.create {
     results = {
         {type = "item", name = "microorganism-study", amount = 1}
@@ -146,9 +146,9 @@ Tirislib.RecipeGenerator.create {
     energy_required = 8,
     ingredients = {
         {type = "item", name = "paper", amount = 2},
-        {type = "item", name = "wild-algae", amount = 1} -- TODO
+        {type = "item", name = "mixed-culture", amount = 1}
     },
-    unlock = "orchid-caste",
+    unlock = "microbial-ecology",
     auto_recycle = false
 }
 
@@ -179,22 +179,23 @@ Tirislib.RecipeGenerator.create {
         {type = "item", name = "zoological-study", amount = 1},
         {type = "item", name = "soil-study", amount = 1}
     },
-    unlock = "indoor-growing",
+    unlock = "field-ecology",
     auto_recycle = false
 }
 
 Tirislib.RecipeGenerator.create {
     results = {
-        {type = "item", name = "environmental-study", amount = 3}
+        {type = "item", name = "environmental-study", amount = 6}
     },
     category = "sosciencity-caste-orchid",
-    energy_required = 14,
+    energy_required = 16,
     ingredients = {
         {type = "item", name = "botanical-study", amount = 1},
         {type = "item", name = "soil-study", amount = 1},
         {type = "item", name = "zoological-study", amount = 1},
-        {type = "item", name = "microorganism-study", amount = 1}
+        {type = "item", name = "microorganism-study", amount = 1},
+        {type = "item", name = "anatomical-study", amount = 1}
     },
-    unlock = "academic-exchange",
+    unlock = "microbial-ecology",
     auto_recycle = false
 }

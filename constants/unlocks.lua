@@ -69,6 +69,20 @@ Unlocks.gated_technologies = {
             caste = Type.orchid
         }
     },
+    ["field-ecology"] = {
+        {
+            type = UnlockCondition.caste_population,
+            count = 300,
+            caste = Type.orchid
+        }
+    },
+    ["microbial-ecology"] = {
+        {
+            type = UnlockCondition.caste_population,
+            count = 1000,
+            caste = Type.orchid
+        }
+    },
     ["smokehouse"] = {
         {
             type = UnlockCondition.caste_population,
