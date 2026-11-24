@@ -170,7 +170,7 @@ end
 
 Tirislib.Testing.add_test_case(
     "Every technology can be researched with what its science tier makes obtainable",
-    "content.unlock-order",
+    "progression.unlock-order",
     function()
         assert_only_known("research")
     end
@@ -178,7 +178,7 @@ Tirislib.Testing.add_test_case(
 
 Tirislib.Testing.add_test_case(
     "Every unlocked recipe can be crafted within its science tier",
-    "content.unlock-order",
+    "progression.unlock-order",
     function()
         assert_only_known("recipe")
     end
@@ -186,7 +186,7 @@ Tirislib.Testing.add_test_case(
 
 Tirislib.Testing.add_test_case(
     "Every unlocked recipe can be crafted as soon as its technology is researched",
-    "content.unlock-order",
+    "progression.unlock-order",
     function()
         assert_only_known("early_recipe")
     end
@@ -194,7 +194,7 @@ Tirislib.Testing.add_test_case(
 
 Tirislib.Testing.add_test_case(
     "A recipe that a building's script only runs with a module needs that module in the progression checks",
-    "content.unlock-order",
+    "progression.unlock-order",
     function()
         local state = ProgressionGraph.new_state()
         local model = ProgressionGraph.get_model()

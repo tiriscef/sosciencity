@@ -163,6 +163,7 @@ if DevMode.debug_mod_active then
     require("tests.tirislib.load-tests")
     require("tests.controlstage.load-tests")
     require("tests.integration.load-tests")
+    require("tests.progression.load-tests")
     local IntegrationHelpers = require("tests.integration.helpers")
 
     --- Registers an on_nth_tick(1) driver that advances the cursor each tick.

@@ -48,7 +48,7 @@ end
 
 Tirislib.Testing.add_test_case(
     "Every building with a workforce can be staffed within the science tier that unlocks it",
-    "content.caste-gating",
+    "progression.caste-gating",
     function()
         local problems = {}
         for name, technology in pairs(ProgressionGraph.get_model().technologies) do

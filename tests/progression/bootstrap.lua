@@ -22,7 +22,7 @@ end
 
 Tirislib.Testing.add_test_case(
     "Every caste can get inhabitants within the science tier of its caste technology",
-    "content.bootstrap",
+    "progression.bootstrap",
     function()
         local problems = {}
         for _, caste in pairs(Castes.all) do

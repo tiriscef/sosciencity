@@ -1,4 +1,5 @@
---- Model of what a player can obtain, for the progression checks in tests/content and the balancing tools.
+--- Model of what a player can obtain, for the progression checks in tests/progression and the balancing tools.
+--- Control stage only, it reads the runtime prototypes.
 --- Works on the plain prototype data of classes/prototype-model.lua.
 ---
 --- Everything is expressed as rules "these facts give those facts". Facts are strings:
@@ -45,12 +46,7 @@ local model
 --- The prototype data the graph works on, built on first use.
 function ProgressionGraph.get_model()
     if not model then
-        if script then
-            model = PrototypeModel.from_runtime()
-        else
-            -- TEMPORARY: data stage, until the content tests run in the control stage
-            model = require("tests.content.prototype-model-data-raw")()
-        end
+        model = PrototypeModel.from_runtime()
     end
     return model
 end

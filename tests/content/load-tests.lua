@@ -1,10 +1,8 @@
--- Data-stage checks of Sosciencity's own prototypes (tech tree, start recipes, placement ranges, ...)
+-- Data-stage checks of how Sosciencity's own prototypes are written (start recipes, placement ranges, ...).
+-- The progression checks run in the control stage, see tests/progression.
 require("tests.content.start-recipes")
 require("tests.content.placement-range")
 require("tests.content.unfulfilled-postponed")
 require("tests.content.trigger-technologies")
 require("tests.content.gated-technologies")
-require("tests.content.unlock-order")
-require("tests.content.bootstrap")
-require("tests.content.caste-gating")
 require("tests.content.huwan-habitat")
