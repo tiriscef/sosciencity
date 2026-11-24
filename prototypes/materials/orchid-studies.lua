@@ -37,49 +37,46 @@ Tirislib.Item.batch_create(
 
 -- Handcraft
 
+-- a fallback for players who don't automate the studies yet: one thing to look at per kind of study
 Tirislib.RecipeGenerator.create {
-    name = "botanical-study-handcraft",
+    name = "environmental-study-handcraft",
+    results = {
+        {type = "item", name = "environmental-study", amount = 1}
+    },
+    ingredients = {
+        {type = "item", name = "paper", amount = 3},
+        {type = "item", name = "leafage", amount = 2},
+        {type = "item", name = "insect-meat", amount = 1},
+        {type = "item", name = "wild-fungi", amount = 1}
+    },
+    energy_required = 12,
     category = "sosciencity-handcrafting",
     enabled = false,
-    energy_required = 5,
-    ingredients = {
-        {type = "item", name = "paper", amount = 1},
-        {type = "item", name = "phytofall-blossom", amount = 1}
-    },
-    results = {
-        {type = "item", name = "botanical-study", amount = 1}
-    },
-    icon = "__sosciencity-graphics__/graphics/icon/botanical-study.png",
+    icon = "__sosciencity-graphics__/graphics/icon/environmental-study.png",
     icon_size = 64,
     subgroup = "sosciencity-ideas-by-hand",
     order = "00001",
-    main_product = "",
-    unlock = Unlocks.get_tech_name("phytofall-blossom"),
-    auto_recycle = false
-}
-
-Tirislib.RecipeGenerator.create {
-    name = "botanical-study-wild-flowers-handcraft",
-    category = "sosciencity-handcrafting",
-    enabled = false,
-    energy_required = 5,
-    ingredients = {
-        {type = "item", name = "paper", amount = 1},
-        {type = "item", name = "wild-flowers", amount = 4}
-    },
-    results = {
-        {type = "item", name = "botanical-study", amount = 1}
-    },
-    icon = "__sosciencity-graphics__/graphics/icon/botanical-study.png",
-    icon_size = 64,
-    subgroup = "sosciencity-ideas-by-hand",
-    order = "00002",
     main_product = "",
     unlock = "orchid-caste",
     auto_recycle = false
 }
 
 -- Orchid Paradise
+
+Tirislib.RecipeGenerator.create {
+    name = "botanical-study-from-wild-flowers",
+    results = {
+        {type = "item", name = "botanical-study", amount = 1}
+    },
+    ingredients = {
+        {type = "item", name = "paper", amount = 1},
+        {type = "item", name = "wild-flowers", amount = 4}
+    },
+    energy_required = 5,
+    category = "sosciencity-orchid-paradise",
+    unlock = "orchid-caste",
+    auto_recycle = false
+}
 
 Tirislib.RecipeGenerator.create {
     results = {
