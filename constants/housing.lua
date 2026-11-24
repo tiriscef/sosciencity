@@ -259,6 +259,17 @@ function Housing.allows_caste(house, caste)
     return house.room_count >= caste.required_room_count
 end
 
+--- How many inhabitants of the caste the house holds.
+--- @param house HouseDefinition
+--- @param caste CasteDefinition
+--- @return integer
+function Housing.get_capacity(house, caste)
+    if house.one_room_per_inhabitant then
+        return house.room_count
+    end
+    return math.floor(house.room_count / caste.required_room_count)
+end
+
 -- values postprocessing
 do
     local to_add = {}

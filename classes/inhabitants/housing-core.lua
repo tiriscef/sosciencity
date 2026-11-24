@@ -17,13 +17,7 @@ end
 --- @param entry Entry
 --- @return integer
 function HousingCore.get_capacity(entry)
-    local housing_details = HousingCore.get(entry)
-    local room_count = housing_details.room_count
-    if housing_details.one_room_per_inhabitant then
-        return room_count
-    else
-        return math.floor(room_count / castes[entry[EK.type]].required_room_count)
-    end
+    return Housing.get_capacity(HousingCore.get(entry), castes[entry[EK.type]])
 end
 
 --- @param entry Entry
