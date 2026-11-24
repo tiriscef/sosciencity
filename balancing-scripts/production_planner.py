@@ -56,12 +56,22 @@ Model:
   population growth (eggs, hatching), the producers of eggs, medical reports and blood bags, tree tapping
   (its products are raw inputs), the player's time for mining necrofall circles.
 
-Objectives (--objective, a name or weighted names like workers=1,raw=0.1):
-- raw: raw inputs per second, fluids weighted 0.1 (10 fluid units ~ 1 item). Everything that buildings make
+Objectives (--objective, a name or weighted names like raw=1,workers=2): the weights are exchange rates, all
+per minute. raw=1,workers=2 means one worker counts like 2 raw items per minute.
+- raw: raw inputs per minute, fluids weighted 0.1 (10 fluid units ~ 1 item). Everything that buildings make
   without raw inputs (farms, groundwater pumps, animal husbandry) counts as free here.
-- machines: number of buildings
-- workers: number of workers
-Every objective also gets a tiny share of the others so that ties resolve sensibly.
+- workers: number of workers (their upkeep is in the plan anyway, this is for them being people)
+- byproducts: surplus per minute, fluids weighted 0.1. Disposal recipes (burning, landfill, composting) are
+  part of the plan, so an easy to dispose of surplus costs only their buildings.
+- machines: number of buildings, houses included
+Every objective also gets a tiny share of the others so that ties resolve sensibly. Each pure objective has its
+blind spot (raw counts whatever buildings make from free inputs as free, however many buildings it takes;
+workers counts vanilla machines as free; machines ignores ore and people), so the default mixes them:
+raw=1,workers=2,byproducts=0.05,machines=2, measured on the science chains against the ranking raw > workers >
+byproducts > machines: raw stays minimal, the fewest workers, byproducts about halved without disposing of
+everything, buildings in between. The weights apply per unit and one building moves dozens of items per minute,
+so a byproduct weight that sounds small already outweighs buildings: byproducts=0.5 disposes of everything at
+any number of buildings. The report shows all four metrics whatever the objective.
 
 Usage, from the mod folder:
     python3 balancing-scripts/production_planner.py automation-science-pack=60
@@ -112,6 +122,12 @@ IMPORT_COST = 1e4
 EPSILON = 1e-9
 TICKS_PER_SECOND = 60
 DRINKING_WATER = "drinking-water"  # pseudo item: any drinking water the inhabitants accept
+
+
+def is_exact(item):
+    """Items that balance exactly: workers (inhabitants only exist because workplaces need them, they are no
+    factory for their own byproducts) and drinking water (inhabitants drink only what they need)."""
+    return item.startswith("worker:") or item == DRINKING_WATER
 
 
 def worker_item(castes):
@@ -433,8 +449,12 @@ class Settings:
             self.preferred_houses.append(name)
 
 
+OBJECTIVES = {"raw", "workers", "byproducts", "machines"}
+DEFAULT_OBJECTIVE = "raw=1,workers=2,byproducts=0.05,machines=2"
+
+
 def parse_objective(text):
-    names = {"raw", "machines", "workers"}
+    names = OBJECTIVES
     weights = {}
     for part in text.split(","):
         name, _, weight = part.partition("=")
@@ -732,30 +752,36 @@ def solve(data, settings, candidates, targets):
         # A_ub x <= b_ub with A = -(net production), b = -target
         a = lil_matrix((len(items), columns))
         cost = np.zeros(columns)
+        # all weights per minute: raw and byproducts per item/min (fluids FLUID_RAW_WEIGHT), workers and machines
+        # per worker and building; every objective also gets a tiny share so that ties resolve sensibly
         w = settings.objective
-        w_raw, w_machines, w_workers = w.get("raw", 0), w.get("machines", 0), w.get("workers", 0)
+        w_raw, w_workers, w_byproducts, w_machines = (w.get(name, 0) + TIEBREAK
+                                                      for name in ("raw", "workers", "byproducts", "machines"))
+        weight = {item: (FLUID_RAW_WEIGHT if data.is_fluid(item) else 1) * 60 for item in items}
 
         for j, candidate in enumerate(candidates):
+            surplus = 0
             for item, amount in candidate.net.items():
                 a[index[item], j] = -amount
+                if not is_exact(item):
+                    # the surplus of an item is production - consumption - target, so the sum of all surpluses
+                    # is the sum of every column's net amounts, plus a constant
+                    surplus += amount * weight[item]
             machines = candidate.machines_per_rate
             workers = machines * candidate.workers_per_machine
-            cost[j] = (w_machines + TIEBREAK) * machines + (w_workers + TIEBREAK) * workers
+            cost[j] = w_machines * machines + w_workers * workers + w_byproducts * surplus
         offset = len(candidates)
         for k, item in enumerate(raw_items):
             a[index[item], offset + k] = -1
-            weight = FLUID_RAW_WEIGHT if data.is_fluid(item) else 1
-            cost[offset + k] = (w_raw + TIEBREAK) * weight
+            cost[offset + k] = (w_raw + w_byproducts) * weight[item]
         if with_imports:
             offset += len(raw_items)
             for k, item in enumerate(items):
                 a[index[item], offset + k] = -1
                 cost[offset + k] = IMPORT_COST
         b = np.array([-targets.get(item, 0) for item in items])
-        # workers and drinking water balance exactly: inhabitants only exist because workplaces need them (they
-        # are no factory for their own byproducts), and they drink only what they need (no sink for surplus water)
         a = a.tocsr()
-        exact = [item.startswith("worker:") or item == DRINKING_WATER for item in items]
+        exact = [is_exact(item) for item in items]
         ub_rows = [i for i in range(len(items)) if not exact[i]]
         eq_rows = [i for i in range(len(items)) if exact[i]]
         return linprog(cost, A_ub=a[ub_rows], b_ub=b[ub_rows],
@@ -865,6 +891,21 @@ def left_behind(solution):
     return left, inhabitants
 
 
+def metrics(scenario):
+    """The four objective metrics of a solved scenario, per minute where it's a rate."""
+    solution, data = scenario.solution, scenario.data
+    by_machine, by_caste, _ = totals(solution)
+    def split(rates):
+        items = sum(per_minute(r) for k, r in rates.items() if not data.is_fluid(k))
+        fluids = sum(per_minute(r) for k, r in rates.items() if data.is_fluid(k))
+        return items, fluids
+    raw_items, raw_fluids = split(solution.supply)
+    byproduct_items, byproduct_fluids = split({k: r for k, r in solution.surplus.items() if not is_exact(k)})
+    return {"raw items": raw_items, "raw fluids": raw_fluids, "workers": sum(by_caste.values()),
+            "byproduct items": byproduct_items, "byproduct fluids": byproduct_fluids,
+            "buildings": sum(by_machine.values())}
+
+
 def report_upkeep(scenario):
     settings, solution, upkeep = scenario.settings, scenario.solution, scenario.upkeep
     rates = {c.name: rate for c, rate in solution.rates.items() if c.pseudo}
@@ -932,6 +973,10 @@ def report(scenario, verbose):
                                       sorted(by_machine.items(), key=lambda kv: -kv[1])))
     print("Workers:   " + (", ".join(f"{caste} {fmt(count)}" for caste, count in
                                      sorted(by_caste.items(), key=lambda kv: -kv[1])) or "none"))
+    m = metrics(scenario)
+    print(f"Totals:    raw {fmt(m['raw items'])} items/min + {fmt(m['raw fluids'])} fluid/min, "
+          f"workers {fmt(m['workers'])}, byproducts {fmt(m['byproduct items'])} items/min + "
+          f"{fmt(m['byproduct fluids'])} fluid/min, buildings {fmt(m['buildings'])}")
     if settings.upkeep:
         report_upkeep(scenario)
 
@@ -997,6 +1042,11 @@ def report_comparison(scenarios):
                   for sc in scenarios]
         if any(values):
             section(title, values)
+    for title, fluid in (("Byproducts items /min", False), ("Byproducts fluids /min", True)):
+        values = [{k: per_minute(v) for k, v in sc.solution.surplus.items()
+                   if sc.data.is_fluid(k) == fluid and not is_exact(k)} for sc in scenarios]
+        if any(values):
+            rows.append([title] + [fmt(sum(v.values())) if v else "-" for v in values])
     if any(sc.solution.imports for sc in scenarios):
         section("NO ROUTE /min", [{k: per_minute(v) for k, v in sc.solution.imports.items()} for sc in scenarios])
 
@@ -1038,7 +1088,9 @@ def build_parser():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("targets", nargs="+", metavar="ITEM=RATE", help="what to make, per minute unless /s or /h")
     parser.add_argument("--packs", help="available science packs, comma-separated (automation,logistic,...); default all")
-    parser.add_argument("--objective", default="raw", help="raw, machines, workers or weighted like workers=1,raw=0.1")
+    parser.add_argument("--objective", default=DEFAULT_OBJECTIVE,
+                        help=f"raw, workers, byproducts, machines or weighted per minute like raw=1,workers=2 "
+                             f"(default {DEFAULT_OBJECTIVE})")
     parser.add_argument("--recipe", action="append", default=[], metavar="RECIPE",
                         help="make this recipe the only source of its main product (bans every other recipe that "
                              "produces it, byproducts included)")
