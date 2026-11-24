@@ -75,7 +75,8 @@ local housing_prototype_details = {
         },
         width = 7,
         height = 4,
-        tech_level = 2
+        tech_level = 2,
+        tall = true
     },
     ["sheltered-house"] = {
         picture = Tirislib.Entity.create_standard_picture {
@@ -144,7 +145,8 @@ local housing_prototype_details = {
         },
         width = 9,
         height = 8,
-        tech_level = 5
+        tech_level = 5,
+        tall = true
     },
     ["house5"] = {
         picture = Tirislib.Entity.create_standard_picture {
@@ -158,7 +160,8 @@ local housing_prototype_details = {
         },
         width = 10,
         height = 8,
-        tech_level = 6
+        tech_level = 6,
+        tall = true
     },
     ["house1"] = {
         picture = Tirislib.Entity.create_standard_picture {
@@ -231,7 +234,8 @@ local housing_prototype_details = {
         },
         width = 7,
         height = 6,
-        tech_level = 3
+        tech_level = 3,
+        tall = true
     },
     ["octopus-complex"] = {
         picture = Tirislib.Entity.create_standard_picture {

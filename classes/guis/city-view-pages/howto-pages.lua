@@ -34,6 +34,20 @@ CityView.add_page {
 }
 
 CityView.add_page {
+    name = "practical-tips",
+    category = "how-tos",
+    localised_name = {"city-view.practical-tips-text1"},
+    creator = function(container)
+        -- BEGIN GENERATED: practical-tips
+        Elements.Label.heading_1(container, {"city-view.practical-tips-text1"})
+        Elements.Label.heading_2(container, {"city-view.practical-tips-text2"})
+        Elements.Label.paragraph(container, {"city-view.practical-tips-text3"})
+        Elements.Label.paragraph(container, {"city-view.practical-tips-text4"})
+        -- END GENERATED: practical-tips
+    end
+}
+
+CityView.add_page {
     name = "huwans101",
     category = "how-tos",
     localised_name = {"city-view.huwans101-text1"},

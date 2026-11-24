@@ -24,6 +24,7 @@ Tirislib.RecipeGenerator.create {
 
 Tirislib.Entity.create {
     type = "container",
+    tall = true,
     name = "silo",
     icon = "__sosciencity-graphics__/graphics/icon/silo.png",
     icon_size = 64,

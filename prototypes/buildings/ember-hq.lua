@@ -23,6 +23,7 @@ Sosciencity.Config.remove_quality_multipliers("ember-hq")
 
 Tirislib.Entity.create {
     type = "assembling-machine",
+    tall = true,
     name = "ember-hq",
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "ember-hq"},

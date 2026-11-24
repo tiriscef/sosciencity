@@ -15,6 +15,7 @@ require("datastage-scripts.lumber")
 require("datastage-scripts.quality-modifiers")
 require("datastage-scripts.missing-feature-flags")
 require("datastage-scripts.huwan-habitat")
+require("datastage-scripts.tall-entity-tint")
 
 require("integrations-updates")
 

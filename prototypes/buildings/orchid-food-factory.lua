@@ -32,6 +32,7 @@ local pipe_pictures = Tirislib.Entity.get_standard_pipe_pictures {"south"}
 
 Tirislib.Entity.create {
     type = "assembling-machine",
+    tall = true,
     name = "orchid-food-factory",
     flags = {"placeable-neutral", "player-creation", "not-rotatable"},
     minable = {mining_time = 0.5, result = "orchid-food-factory"},

@@ -28,6 +28,15 @@ data:extend {
         default_value = true
     },
     {
+        type = "double-setting",
+        name = "sosciencity-tall-entity-opacity",
+        order = "aae",
+        setting_type = "startup",
+        default_value = 0.2,
+        minimum_value = 0.05,
+        maximum_value = 1
+    },
+    {
         type = "bool-setting",
         name = "sosciencity-penalty-module",
         order = "aaa",

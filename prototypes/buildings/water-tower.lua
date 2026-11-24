@@ -30,6 +30,7 @@ local size_y = 3
 
 Tirislib.Entity.create {
     type = "storage-tank",
+    tall = true,
     name = "water-tower",
     icon = "__sosciencity-graphics__/graphics/icon/water-tower.png",
     icon_size = 64,

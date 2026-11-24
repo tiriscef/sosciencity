@@ -165,6 +165,7 @@ local function create_entity(house_name, house_def, details)
         inventory_type = "with_filters_and_bar",
         impact_category = details.impact_category or "stone",
         picture = details.picture,
+        tall = details.tall,
         circuit_wire_connection_point = circuit_connector_definitions["chest"].points, -- TODO think about something for them
         circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
         circuit_wire_max_distance = 13,
@@ -179,7 +180,8 @@ end
 --- Creates a full house prototype: item, recipe, and entity.
 --- @param house_name string
 --- @param details table Prototype details: picture, width, height, tech_level; optionally icon, main_entity,
----   mining_result, description_prefix, open_sound, close_sound, impact_category (default "stone"), stack_size, item_fields.
+---   mining_result, description_prefix, open_sound, close_sound, impact_category (default "stone"), stack_size, item_fields,
+---   tall (sprite reaches far above the footprint, see the "hide tall entities" control).
 --- @param house_def HouseDefinition? House definition; looked up in constants/housing.lua by house_name if nil
 function Sosciencity.create_house(house_name, details, house_def)
     house_def = house_def or Housing.values[house_name]
@@ -200,7 +202,7 @@ end
 --- @param house_name string
 --- @param details table Prototype details: picture, width, height; optionally icon, main_entity,
 ---   mining_result, description_prefix, open_sound, close_sound, impact_category (default "stone"),
----   not_blueprintable (for entities the player can't build, like improvised huts).
+---   not_blueprintable (for entities the player can't build, like improvised huts), tall.
 --- @param house_def HouseDefinition? House definition; looked up in constants/housing.lua by house_name if nil
 function Sosciencity.create_house_entity(house_name, details, house_def)
     house_def = house_def or Housing.values[house_name]

@@ -27,6 +27,7 @@ local size_x = 20
 local size_y = 9
 Tirislib.Entity.create {
     type = "container",
+    tall = true,
     name = "nightclub",
     icon = "__sosciencity-graphics__/graphics/icon/nightclub.png",
     icon_size = 64,

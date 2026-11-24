@@ -69,6 +69,7 @@ Tirislib.Entity.create {
         usage_priority = "secondary-input",
         emissions_per_minute = {pollution = 0.25},
         drain = "10kW"
-    }
+    },
+    tall = true
 }:set_size(11, 8):copy_icon_from_item()
 Sosciencity.configure_building("orchid-hq")
