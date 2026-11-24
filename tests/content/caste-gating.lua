@@ -1,4 +1,4 @@
-local ProgressionGraph = require("tests.content.progression-graph")
+local ProgressionGraph = require("classes.progression-graph")
 local Building = require("constants.buildings")
 
 local Assert = Tirislib.Testing.Assert
@@ -11,8 +11,9 @@ local Assert = Tirislib.Testing.Assert
 --- Entities with a workforce that the recipe places, by entity name.
 local function get_staffed_buildings(recipe)
     local entities = {}
-    for _, result in pairs(recipe.results or {}) do
-        local item = result.type ~= "fluid" and Tirislib.Item.get_by_name(result.name)
+    local items = ProgressionGraph.get_model().items
+    for _, result in pairs(recipe.results) do
+        local item = result.type ~= "fluid" and items[result.name]
         local entity_name = item and item.place_result
         local building = entity_name and Building.values[entity_name]
         if building and building.workforce then
@@ -26,7 +27,7 @@ end
 local function find_unstaffed_buildings(technology_name, technology)
     local problems = {}
     for _, recipe_name in pairs(ProgressionGraph.get_unlocked_recipes(technology)) do
-        local recipe = data.raw.recipe[recipe_name]
+        local recipe = ProgressionGraph.get_model().recipes[recipe_name]
         if recipe and not ProgressionGraph.is_generated_recipe(recipe) then
             for _, entity_name in pairs(get_staffed_buildings(recipe)) do
                 local state = ProgressionGraph.get_tier_state(technology_name)
@@ -50,7 +51,7 @@ Tirislib.Testing.add_test_case(
     "content.caste-gating",
     function()
         local problems = {}
-        for name, technology in pairs(data.raw.technology) do
+        for name, technology in pairs(ProgressionGraph.get_model().technologies) do
             if ProgressionGraph.is_researchable(technology) then
                 Tirislib.Tables.merge(problems, find_unstaffed_buildings(name, technology))
             end

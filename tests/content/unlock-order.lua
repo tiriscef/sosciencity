@@ -1,4 +1,4 @@
-local ProgressionGraph = require("tests.content.progression-graph")
+local ProgressionGraph = require("classes.progression-graph")
 local ScriptedProducts = require("constants.scripted-products")
 
 local Assert = Tirislib.Testing.Assert
@@ -108,7 +108,7 @@ local function check_technology(technology_name, technology)
     state:add_technology(technology_name)
     state:propagate()
     for _, recipe_name in pairs(ProgressionGraph.get_unlocked_recipes(technology)) do
-        if is_checked_recipe(data.raw.recipe[recipe_name]) then
+        if is_checked_recipe(ProgressionGraph.get_model().recipes[recipe_name]) then
             check_unlocked_recipe(recipe_name, technology_name, state)
         end
     end
@@ -118,7 +118,7 @@ end
 local function get_problems(kind)
     if not problems then
         problems = {research = {}, recipe = {}, early_recipe = {}}
-        for name, technology in pairs(data.raw.technology) do
+        for name, technology in pairs(ProgressionGraph.get_model().technologies) do
             if ProgressionGraph.is_researchable(technology) then
                 check_technology(name, technology)
             end
@@ -197,9 +197,10 @@ Tirislib.Testing.add_test_case(
     "content.unlock-order",
     function()
         local state = ProgressionGraph.new_state()
+        local model = ProgressionGraph.get_model()
         for recipe_name, module in pairs(ScriptedProducts.required_modules) do
-            Assert.not_nil(data.raw.recipe[recipe_name], "recipe exists: " .. recipe_name)
-            Assert.not_nil(data.raw.module[module] or data.raw.item[module], "module exists: " .. module)
+            Assert.not_nil(model.recipes[recipe_name], "recipe exists: " .. recipe_name)
+            Assert.not_nil(model.items[module], "module exists: " .. module)
             Assert.contains(state:missing_for_recipe(recipe_name), "item:" .. module, recipe_name)
         end
     end

@@ -1,4 +1,5 @@
---- Data-stage model of what a player can obtain, for the progression checks in tests/content.
+--- Model of what a player can obtain, for the progression checks in tests/content and the balancing tools.
+--- Works on the plain prototype data of classes/prototype-model.lua.
 ---
 --- Everything is expressed as rules "these facts give those facts". Facts are strings:
 --- "item:<name>", "fluid:<name>", "entity:<name>" (placeable), "crafting:<category>" (a machine for it,
@@ -21,6 +22,7 @@ local Housing = require("constants.housing")
 local InhabitantsConstants = require("constants.inhabitants")
 local ScriptedProducts = require("constants.scripted-products")
 local Unlocks = require("constants.unlocks")
+local PrototypeModel = require("classes.prototype-model")
 
 local get_keyset = Tirislib.Tables.get_keyset
 local get_subtbl = Tirislib.Tables.get_subtbl
@@ -38,12 +40,19 @@ local function sorted_keys(set)
     return keys
 end
 
-local function iterate_prototypes(base_type, fn)
-    for type_name in pairs(defines.prototypes[base_type]) do
-        for _, prototype in pairs(data.raw[type_name] or {}) do
-            fn(prototype)
+local model
+
+--- The prototype data the graph works on, built on first use.
+function ProgressionGraph.get_model()
+    if not model then
+        if script then
+            model = PrototypeModel.from_runtime()
+        else
+            -- TEMPORARY: data stage, until the content tests run in the control stage
+            model = require("tests.content.prototype-model-data-raw")()
         end
     end
+    return model
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -60,20 +69,6 @@ local function facts_of(products)
         facts[#facts + 1] = fact_of(product)
     end
     return facts
-end
-
---- Facts of the products of a MinableProperties table.
-local function minable_products(minable)
-    if not minable then
-        return {}
-    end
-    if minable.results then
-        return facts_of(minable.results)
-    end
-    if minable.result then
-        return {"item:" .. minable.result}
-    end
-    return {}
 end
 
 --- The fact for a machine that crafts the category and has at least the given numbers of fluid boxes.
@@ -108,10 +103,7 @@ local working_fact = ProgressionGraph.working_fact
 -- << recipes and machines >>
 
 local function get_recipe_categories(recipe)
-    if recipe.categories then
-        return recipe.categories
-    end
-    return {recipe.category or "crafting"}
+    return recipe.categories
 end
 
 local function count_fluids(products)
@@ -135,23 +127,9 @@ local function get_crafting_requirements(recipe)
     return facts
 end
 
---- The number of input and of output fluid boxes of the machine.
-local function count_fluid_boxes(entity)
-    local inputs = 0
-    local outputs = 0
-    for _, fluid_box in pairs(entity.fluid_boxes or {}) do
-        if fluid_box.production_type == "input" or fluid_box.production_type == "input-output" then
-            inputs = inputs + 1
-        elseif fluid_box.production_type == "output" then
-            outputs = outputs + 1
-        end
-    end
-    return inputs, outputs
-end
-
 --- The crafting facts a machine provides: every category with every fluid box count up to its own.
 local function get_crafting_capabilities(entity)
-    local fluid_inputs, fluid_outputs = count_fluid_boxes(entity)
+    local fluid_inputs, fluid_outputs = entity.fluid_inputs, entity.fluid_outputs
     local facts = {}
     for _, category in pairs(entity.crafting_categories) do
         for inputs = 0, fluid_inputs do
@@ -203,7 +181,7 @@ end
 
 --- Whether the recipe is available without any research.
 function ProgressionGraph.is_start_recipe(recipe)
-    return recipe.enabled ~= false and not recipe.parameter
+    return recipe.enabled and not recipe.parameter
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -215,46 +193,36 @@ function ProgressionGraph.is_researchable(technology)
     if technology.hidden then
         return false
     end
-    return technology.enabled ~= false or Unlocks.gated_technologies[technology.name] ~= nil
+    return technology.enabled or Unlocks.gated_technologies[technology.name] ~= nil
 end
 
 --- The names of all recipes the technology unlocks.
 function ProgressionGraph.get_unlocked_recipes(technology)
-    local recipes = {}
-    for _, effect in pairs(technology.effects or {}) do
-        if effect.type == "unlock-recipe" then
-            recipes[#recipes + 1] = effect.recipe
-        end
-    end
-    return recipes
+    return technology.unlocked_recipes
 end
 
 --- The science packs a technology needs, as facts.
 function ProgressionGraph.get_research_requirements(technology)
     local facts = {}
-    for _, ingredient in pairs(technology.unit and technology.unit.ingredients or {}) do
-        facts[#facts + 1] = "item:" .. (ingredient.name or ingredient[1])
+    for _, pack in pairs(technology.packs) do
+        facts[#facts + 1] = "item:" .. pack
     end
     return facts
-end
-
-local function name_of(prototype_or_name)
-    return type(prototype_or_name) == "table" and prototype_or_name.name or prototype_or_name
 end
 
 --- What the research trigger of the technology needs, as a fact.
 --- Nil if it has no trigger or the trigger type isn't modelled.
 function ProgressionGraph.get_trigger_requirement(technology)
-    local trigger = technology.research_trigger
+    local trigger = technology.trigger
     if not trigger then
         return nil
     end
     if trigger.type == "craft-item" then
-        return "item:" .. name_of(trigger.item)
+        return "item:" .. trigger.item
     elseif trigger.type == "craft-fluid" then
         return "fluid:" .. trigger.fluid
     elseif trigger.type == "build-entity" then
-        return "entity:" .. name_of(trigger.entity)
+        return "entity:" .. trigger.entity
     end
 end
 
@@ -270,7 +238,7 @@ function ProgressionGraph.get_ancestors(technology_name)
     local ancestors = {}
     ancestor_cache[technology_name] = ancestors -- guards against cycles in the tech tree
 
-    local technology = data.raw.technology[technology_name]
+    local technology = ProgressionGraph.get_model().technologies[technology_name]
     for _, prerequisite in pairs(technology and technology.prerequisites or {}) do
         ancestors[prerequisite] = true
         for name in pairs(ProgressionGraph.get_ancestors(prerequisite)) do
@@ -288,9 +256,10 @@ end
 --- The science packs of the technology and all its prerequisites, as a set of facts.
 --- Trigger technologies have no packs of their own and land in the tier of their prerequisites.
 function ProgressionGraph.get_tier_packs(technology_name)
-    local packs = get_pack_set(data.raw.technology[technology_name])
+    local technologies = ProgressionGraph.get_model().technologies
+    local packs = get_pack_set(technologies[technology_name])
     for ancestor in pairs(ProgressionGraph.get_ancestors(technology_name)) do
-        for pack in pairs(get_pack_set(data.raw.technology[ancestor])) do
+        for pack in pairs(get_pack_set(technologies[ancestor])) do
             packs[pack] = true
         end
     end
@@ -307,7 +276,7 @@ local function needs_only_packs(technology, packs)
 end
 
 local function has_prerequisites(technology, researched)
-    for _, prerequisite in pairs(technology.prerequisites or {}) do
+    for _, prerequisite in pairs(technology.prerequisites) do
         if not researched[prerequisite] then
             return false
         end
@@ -323,7 +292,7 @@ local function research_everything_with(packs)
     local changed = true
     while changed do
         changed = false
-        for name, technology in pairs(data.raw.technology) do
+        for name, technology in pairs(ProgressionGraph.get_model().technologies) do
             if not researched[name]
                 and ProgressionGraph.is_researchable(technology)
                 and needs_only_packs(technology, packs)
@@ -390,23 +359,20 @@ end
 
 --- The character: handcrafting (without fluids) and handmining.
 local function add_character_facts()
-    local character = data.raw.character and data.raw.character.character
+    local character = ProgressionGraph.get_model().character
     if not character then
         return
     end
-    for _, category in pairs(character.crafting_categories or {}) do
+    for _, category in pairs(character.crafting_categories) do
         static_facts[#static_facts + 1] = crafting_fact(category, 0, 0)
     end
-    for _, category in pairs(character.mining_categories or {}) do
+    for _, category in pairs(character.mining_categories) do
         static_facts[#static_facts + 1] = "mining:" .. category
     end
 end
 
 --- Items: placing, spoiling, burning, launching.
 local function add_item_rules(item)
-    if item.parameter then
-        return
-    end
     local fact = "item:" .. item.name
     if item.place_result then
         add_rule({fact}, {"entity:" .. item.place_result}, item.name)
@@ -417,7 +383,7 @@ local function add_item_rules(item)
     if item.burnt_result then
         add_rule({fact}, {"item:" .. item.burnt_result}, item.name)
     end
-    if item.rocket_launch_products then
+    if next(item.rocket_launch_products) then
         add_rule({fact, "rocket-launch"}, facts_of(item.rocket_launch_products), item.name)
     end
 end
@@ -425,10 +391,8 @@ end
 --- World fluids, pumped from autoplaced tiles.
 local function get_tile_fluids()
     local fluids = {}
-    for _, tile in pairs(data.raw.tile) do
-        if tile.fluid and tile.autoplace then
-            fluids[#fluids + 1] = "fluid:" .. tile.fluid
-        end
+    for _, fluid in pairs(ProgressionGraph.get_model().tile_fluids) do
+        fluids[#fluids + 1] = "fluid:" .. fluid
     end
     return fluids
 end
@@ -450,7 +414,7 @@ end
 local function add_mining_drill_rules(entity)
     local categories = {}
     local fluid_categories = {}
-    for _, category in pairs(entity.resource_categories or {}) do
+    for _, category in pairs(entity.resource_categories) do
         categories[#categories + 1] = "mining:" .. category
         fluid_categories[#fluid_categories + 1] = "fluid-mining:" .. category
     end
@@ -461,9 +425,12 @@ local function add_mining_drill_rules(entity)
 end
 
 local function add_resource_rules(entity)
-    local category = entity.category or "basic-solid"
-    local products = minable_products(entity.minable)
-    local required_fluid = entity.minable and entity.minable.required_fluid
+    if not entity.minable_products then
+        return
+    end
+    local category = entity.resource_category
+    local products = facts_of(entity.minable_products)
+    local required_fluid = entity.required_fluid
     if required_fluid then
         add_rule({"fluid-mining:" .. category, "fluid:" .. required_fluid, "mining-with-fluid"}, products, entity.name)
     else
@@ -476,8 +443,8 @@ local function add_offshore_pump_rules(entity, tile_fluids)
 end
 
 local function add_boiler_rules(entity)
-    local input = entity.fluid_box and entity.fluid_box.filter
-    local output = entity.output_fluid_box and entity.output_fluid_box.filter
+    local input = entity.boiler_input
+    local output = entity.boiler_output
     if input and output then
         add_rule({working_fact(entity.name), "fluid:" .. input}, {"fluid:" .. output}, entity.name)
     end
@@ -500,16 +467,16 @@ local rules_by_entity_type = {
 local function add_entity_rules(entity, tile_fluids)
     add_working_rules(entity)
 
-    if entity.crafting_categories and entity.type ~= "character" then
+    if entity.crafting_categories then
         add_rule({working_fact(entity.name)}, get_crafting_capabilities(entity), entity.name)
     end
 
     local type_rules = rules_by_entity_type[entity.type]
     if type_rules then
         type_rules(entity, tile_fluids)
-    elseif entity.autoplace and entity.minable then
+    elseif entity.autoplace and entity.minable_products then
         -- trees, rocks, fish, plants: mined by hand where the world generator put them
-        add_rule({}, minable_products(entity.minable), entity.name)
+        add_rule({}, facts_of(entity.minable_products), entity.name)
     end
 end
 
@@ -577,12 +544,15 @@ local function build_static_rules()
     static_rules = {}
     static_facts = {}
 
+    local prototype_model = ProgressionGraph.get_model()
     add_character_facts()
-    iterate_prototypes("item", add_item_rules)
+    for _, item in pairs(prototype_model.items) do
+        add_item_rules(item)
+    end
     local tile_fluids = get_tile_fluids()
-    iterate_prototypes("entity", function(entity)
+    for _, entity in pairs(prototype_model.entities) do
         add_entity_rules(entity, tile_fluids)
-    end)
+    end
 
     add_scripted_product_rules()
     add_housing_rules()
@@ -689,7 +659,7 @@ function State:add_recipe(recipe_name)
     end
     self.added_recipes[recipe_name] = true
 
-    local recipe = data.raw.recipe[recipe_name]
+    local recipe = ProgressionGraph.get_model().recipes[recipe_name]
     if not recipe or recipe.parameter or ProgressionGraph.is_test_prototype(recipe_name) then
         return
     end
@@ -712,22 +682,21 @@ end
 
 --- Adds the recipes and effects of the given technology.
 function State:add_technology(technology_name)
-    local technology = data.raw.technology[technology_name]
+    local technology = ProgressionGraph.get_model().technologies[technology_name]
     if not technology then
         return
     end
     self:add_fact("technology:" .. technology_name)
-    for _, effect in pairs(technology.effects or {}) do
-        if effect.type == "unlock-recipe" then
-            self:add_recipe(effect.recipe)
-        elseif effect.type == "mining-with-fluid" then
-            self:add_fact("mining-with-fluid")
-        end
+    for _, recipe_name in pairs(technology.unlocked_recipes) do
+        self:add_recipe(recipe_name)
+    end
+    if technology.mining_with_fluid then
+        self:add_fact("mining-with-fluid")
     end
 end
 
 function State:add_start_recipes()
-    for name, recipe in pairs(data.raw.recipe) do
+    for name, recipe in pairs(ProgressionGraph.get_model().recipes) do
         if ProgressionGraph.is_start_recipe(recipe) then
             self:add_recipe(name)
         end
@@ -750,7 +719,7 @@ end
 
 --- The missing requirements of the recipe as facts, with every crafting fact that would do when no machine fits.
 function State:missing_for_recipe(recipe_name)
-    local recipe = data.raw.recipe[recipe_name]
+    local recipe = ProgressionGraph.get_model().recipes[recipe_name]
     local missing = {}
     for _, requirement in pairs(ProgressionGraph.recipe_requirements(recipe)) do
         if not self.facts[requirement] then
@@ -863,6 +832,39 @@ function ProgressionGraph.get_tier_state(technology_name)
         tier_states[tier] = ProgressionGraph.state_for(tier)
     end
     return tier_states[tier]
+end
+
+--- Every tier: one per distinct set of science packs that a researchable technology needs, its prerequisites
+--- included. The states are shared with get_tier_state, so don't add anything to them.
+--- @return {packs: string[], technologies: table<string, boolean>, state: table}[] fewest packs first
+function ProgressionGraph.get_all_tiers()
+    local pack_sets = {}
+    for name, technology in pairs(ProgressionGraph.get_model().technologies) do
+        if ProgressionGraph.is_researchable(technology) then
+            local packs = ProgressionGraph.get_tier_packs(name)
+            pack_sets[table.concat(sorted_keys(packs), ",")] = packs
+        end
+    end
+
+    local tiers = {}
+    for _, packs in pairs(pack_sets) do
+        local technologies = get_technologies_for_packs(packs)
+        if not tier_states[technologies] then
+            tier_states[technologies] = ProgressionGraph.state_for(technologies)
+        end
+        local pack_names = {}
+        for _, fact in pairs(sorted_keys(packs)) do
+            pack_names[#pack_names + 1] = fact:gsub("^item:", "")
+        end
+        tiers[#tiers + 1] = {packs = pack_names, technologies = technologies, state = tier_states[technologies]}
+    end
+    table.sort(tiers, function(a, b)
+        if #a.packs ~= #b.packs then
+            return #a.packs < #b.packs
+        end
+        return table.concat(a.packs, ",") < table.concat(b.packs, ",")
+    end)
+    return tiers
 end
 
 return ProgressionGraph

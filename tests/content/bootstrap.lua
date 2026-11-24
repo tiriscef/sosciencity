@@ -1,4 +1,4 @@
-local ProgressionGraph = require("tests.content.progression-graph")
+local ProgressionGraph = require("classes.progression-graph")
 local Castes = require("constants.castes")
 
 local Assert = Tirislib.Testing.Assert
