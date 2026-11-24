@@ -1,9 +1,11 @@
 """Plans a production chain: which recipes, how many buildings and workers, and which raw inputs a target needs.
 
 Reads 0snapshot/production-data.json (written by classes/production-data-export.lua, refresh it with
-generate-snapshot.sh). The game logic it re-implements is the building performance of
+generate-snapshot.sh). The game logic it re-implements: the building performance of
 classes/entities/manufactory.lua and classes/inhabitants/workforce.lua (worker fill times the happiness
-multiplier, turned into a speed bonus); keep it in sync when that changes.
+multiplier, turned into a speed bonus), who can work (Workforce.get_employable_count) and the upkeep of
+inhabitants (classes/consumption.lua, classes/inhabitants/housing-update.lua). Diets come from food_happiness.py
+(domain/diet.lua). Keep it in sync when that changes.
 
 Model:
 - Steady state, solved as a linear program: every available recipe runs at some rate (crafts per second).
@@ -29,8 +31,22 @@ Model:
   lower target worker count, so fractional workers are real).
 - Expected product amount = independent_probability * (max - min of shared_probability)
   * (amount, or the mean of amount_min and amount_max) + extra_count_fraction.
+- Upkeep (off with --no-upkeep): workers are inhabitants, and only healthy ones work (--healthy). Every
+  building with a workforce needs a pseudo item worker:<caste> (or worker:<a/b> when several castes may work
+  there, the cheapest caste fills it), which an upkeep pseudo recipe per caste supplies. Per inhabitant it eats
+  its daily calories from its diet, each food weighted by caloric density (Consumption.consume_food), drinks
+  (the cheapest obtainable drinking water, or --water) and takes a share of a house (the obtainable one with
+  the most room, or --house). Workers balance exactly, so there are no inhabitants beyond what the workplaces
+  need. Garbage and food leftovers are reported, not used as supply: these scripted items stay raw inputs
+  until their producers are modelled.
+- Diet: the caste picks its diet like the game (domain/diet.lua via food_happiness.py) from the offered foods:
+  those given with --foods, or else the cheapest ones that make a complete diet (enough food groups for its
+  minimum, all essential nutrition tags). Cheapest means the cost per kcal of each food in this plan without
+  upkeep (dual values of a first solve). The food happiness of the diet is shown, it doesn't change
+  --happiness.
 - Not modelled: modules, beacons, productivity (also the mining productivity of some buildings), caste
-  bonuses, power, the workers' own upkeep (food, water, housing), building costs, spoilage, fluid temperatures.
+  bonuses, power, building costs, spoilage, fluid temperatures, the health effect of the drinking water,
+  population growth (eggs, hatching), the producers of scripted items (composter, hospitals).
 
 Objectives (--objective, a name or weighted names like workers=1,raw=0.1):
 - raw: raw inputs per second, fluids weighted 0.1 (10 fluid units ~ 1 item). Everything that buildings make
@@ -72,6 +88,8 @@ import numpy as np
 from scipy.optimize import linprog
 from scipy.sparse import lil_matrix
 
+import food_happiness
+
 MOD = Path(__file__).resolve().parent.parent
 DATA_FILE = MOD / "0snapshot" / "production-data.json"
 FORMAT_VERSION = 2
@@ -84,6 +102,13 @@ FLUID_RAW_WEIGHT = 0.1
 TIEBREAK = 1e-6
 IMPORT_COST = 1e4
 EPSILON = 1e-9
+TICKS_PER_SECOND = 60
+DRINKING_WATER = "drinking-water"  # pseudo item: any drinking water the inhabitants accept
+
+
+def worker_item(castes):
+    """Pseudo item for the workers of a building, 'ember' or 'clockwork/orchid' when several castes can work there."""
+    return "worker:" + castes
 
 
 def as_list(value):
@@ -144,9 +169,13 @@ class GameData:
                 "recipes": set(as_list(tier["recipes"])),
                 "machines": set(as_list(tier["machines"])),
                 "goods": set(as_list(tier["goods"])),
+                "castes": set(as_list(tier["castes"])),
             })
         self.science_packs = sorted(set().union(*(tier["packs"] for tier in self.tiers)))
         self.world_items = {source["product"]["name"] for source in as_list(raw.get("world_sources"))}
+        self.upkeep = raw["sosciencity"]["upkeep"]
+        # items that buildings insert by script (garbage, humus, eggs, ...), not modelled as producers yet
+        self.scripted_items = {product["item"] for product in as_list(raw["sosciencity"]["scripted_products"])}
         self.recipes = {}
         for name, recipe in raw["recipes"].items():
             recipe["categories"] = as_list(recipe["categories"])
@@ -362,6 +391,32 @@ class Settings:
         self.handcraft = args.handcraft
         self.objective = parse_objective(args.objective)
 
+        self.upkeep = not args.no_upkeep
+        if not 0 < args.healthy <= 1:
+            sys.exit("--healthy needs a share between 0 (exclusive) and 1")
+        self.healthy = args.healthy
+        self.offered_foods = {}
+        for text in args.foods:
+            caste, sep, names = text.partition("=")
+            if not sep or caste not in data.upkeep["castes"]:
+                sys.exit(f"Can't read --foods '{text}', use CASTE=food,food with a caste of "
+                         f"{', '.join(sorted(data.upkeep['castes']))}")
+            foods = [name.strip() for name in names.split(",") if name.strip()]
+            for name in foods:
+                if name not in data.upkeep["foods"]:
+                    hint = difflib.get_close_matches(name, data.upkeep["foods"], n=3)
+                    sys.exit(f"'{name}' isn't a food." + (f" Did you mean: {', '.join(hint)}?" if hint else ""))
+            self.offered_foods[caste] = foods
+        self.water = args.water
+        if self.water and self.water not in data.upkeep["drinking_waters"]:
+            sys.exit(f"'{self.water}' isn't a drinking water. Known: {', '.join(sorted(data.upkeep['drinking_waters']))}")
+        self.preferred_houses = []
+        for name in args.house:
+            if name not in data.upkeep["houses"]:
+                hint = difflib.get_close_matches(name, data.upkeep["houses"], n=3)
+                sys.exit(f"Unknown house '{name}'." + (f" Did you mean: {', '.join(hint)}?" if hint else ""))
+            self.preferred_houses.append(name)
+
 
 def parse_objective(text):
     names = {"raw", "machines", "workers"}
@@ -404,7 +459,7 @@ def choose_machine(data, settings, recipe_name, recipe, machines):
 class Candidate:
     """A recipe that the solver may use, with its machine and the cost of one craft per second."""
 
-    def __init__(self, data, settings, name, machine_name):
+    def __init__(self, data, settings, name, machine_name, with_upkeep):
         recipe = data.recipes[name]
         self.name = name
         self.recipe = recipe
@@ -418,9 +473,139 @@ class Candidate:
         self.machines_per_rate = recipe["energy"] / speed if speed > 0 else math.inf
         self.workers_per_machine = workforce["count"] * settings.staffing if workforce else 0
         self.castes = "/".join(as_list(workforce["castes"])) if workforce else None
+        self.net = recipe["net"]
+        self.pseudo = False
+        if with_upkeep and self.workers_per_machine:
+            self.net = dict(self.net)
+            self.net[worker_item(self.castes)] = -self.machines_per_rate * self.workers_per_machine
 
 
-def build_candidates(data, settings, targets):
+class PseudoCandidate:
+    """A step that isn't a recipe: the upkeep of a caste (rate = inhabitants), drinking a water, a caste filling
+    the workplaces of a building that several castes can work in."""
+
+    def __init__(self, name, net, machine="-", machines_per_rate=0, byproducts=None):
+        self.name = name
+        self.recipe = {"net": net}
+        self.net = net
+        # left behind, only reported: as supply they would compete with the raw supply of the same scripted items,
+        # and the solver would keep people around for their garbage
+        self.byproducts = byproducts or {}
+        self.machine = machine
+        self.machines_per_rate = machines_per_rate
+        self.workers_per_machine = 0
+        self.castes = None
+        self.pseudo = True
+
+
+class CasteUpkeep:
+    """What one inhabitant of a caste needs, for the report."""
+
+    def __init__(self, caste, diet, diet_source, food_happiness_result, items_per_second, house, capacity):
+        self.diet_source = diet_source
+        self.caste = caste
+        self.diet = diet
+        self.food_happiness = food_happiness_result
+        self.items_per_second = items_per_second  # food item -> eaten per inhabitant per second
+        self.house = house
+        self.capacity = capacity
+
+
+def choose_house(data, settings, caste):
+    """The house for the caste: a preferred one that takes it, else the one with the most room, among the houses
+    whose item is obtainable in the tier."""
+    goods = settings.tier["goods"]
+    houses = {name: house for name, house in data.upkeep["houses"].items()
+              if caste in house["capacity"] and any(item in goods for item in as_list(house["items"]))}
+    for preferred in settings.preferred_houses:
+        if preferred in houses:
+            return preferred, houses[preferred]["capacity"][caste]
+    if not houses:
+        return None, None
+    name = max(sorted(houses), key=lambda n: houses[n]["capacity"][caste])
+    return name, houses[name]["capacity"][caste]
+
+
+def is_complete_diet(foods, caste, diet):
+    """Enough food groups for the caste's minimum and every essential nutrition tag covered."""
+    covered = set().union(*(foods[name]["tags"] for name in diet)) if diet else set()
+    return (len({foods[name]["group"] for name in diet}) >= caste["min_count"]
+            and all(tag in covered for tag in caste["essential"]))
+
+
+def cheapest_complete_offer(foods, caste, obtainable, food_costs, calories):
+    """The foods to offer: the cheapest per kcal first, until the caste's diet from them is complete.
+    Without a complete diet, all of them."""
+    ranked = sorted((name for name in obtainable if name in food_costs),
+                    key=lambda name: (food_costs[name] / calories[name], name))
+    offered = []
+    for name in ranked:
+        offered.append(name)
+        diet, _, _ = food_happiness.build_diet(foods, caste, food_happiness.by_appeal(foods, offered))
+        if is_complete_diet(foods, caste, diet):
+            return offered
+    return ranked
+
+
+def build_upkeep(data, settings, candidates, food_costs):
+    """The upkeep pseudo candidates of every caste reachable in the tier (housing-update.lua, consumption.lua):
+    one inhabitant gives `healthy` workers (only healthy ones work, Workforce.get_employable_count) and eats its
+    calories from its diet, each food weighted by caloric density (Consumption.consume_food), drinks, leaves
+    garbage and food leftovers (reported, not part of the balance) and takes a share of a house."""
+    upkeep = data.upkeep
+    foods = food_happiness.parse_foods()
+    castes = food_happiness.parse_castes()
+    pseudo = []
+    report = {}
+
+    for caste in sorted(settings.tier["castes"]):
+        needs = upkeep["castes"].get(caste)
+        if not needs or caste not in castes:
+            continue
+        if caste in settings.offered_foods:
+            offered, source = settings.offered_foods[caste], "the foods given with --foods"
+        else:
+            obtainable = [name for name in foods if name in upkeep["foods"] and name in settings.tier["goods"]]
+            calories = {name: upkeep["foods"][name]["calories"] for name in obtainable}
+            offered = cheapest_complete_offer(foods, castes[caste], obtainable, food_costs, calories)
+            source = "the cheapest foods that make a complete diet"
+        available = food_happiness.by_appeal(foods, [name for name in offered if name in foods])
+        diet, _, _ = food_happiness.build_diet(foods, castes[caste], available)
+        happiness = food_happiness.happiness(foods, castes[caste], available)
+
+        net = {worker_item(caste): settings.healthy}
+        byproducts = {upkeep["garbage_item"]: needs["garbage_per_tick"] * TICKS_PER_SECOND}
+        items_per_second = {}
+        if diet:
+            calories_per_second = needs["calories_per_tick"] * TICKS_PER_SECOND
+            total_density = sum(upkeep["foods"][name]["density"] for name in diet)
+            for name in diet:
+                food = upkeep["foods"][name]
+                eaten = calories_per_second * food["density"] / total_density / food["calories"]
+                items_per_second[name] = eaten
+                net[name] = -eaten
+            byproducts[upkeep["food_leftovers_item"]] = upkeep["food_leftovers_chance"] * sum(items_per_second.values())
+        net[DRINKING_WATER] = -needs["water_per_tick"] * TICKS_PER_SECOND
+
+        house, capacity = choose_house(data, settings, caste)
+        pseudo.append(PseudoCandidate(f"upkeep:{caste}", net, house or "-", 1 / capacity if capacity else 0,
+                                      byproducts))
+        report[caste] = CasteUpkeep(caste, diet, source, happiness, items_per_second, house, capacity)
+
+    for water in sorted(upkeep["drinking_waters"]):
+        if water == settings.water or (not settings.water and water in settings.tier["goods"]):
+            pseudo.append(PseudoCandidate(f"drink:{water}", {water: -1, DRINKING_WATER: 1}))
+
+    groups = {c.castes for c in candidates if c.castes and "/" in c.castes}
+    for group in sorted(groups):
+        for caste in group.split("/"):
+            if caste in report:
+                pseudo.append(PseudoCandidate(f"assign:{caste}:{group}", {worker_item(caste): -1, worker_item(group): 1}))
+
+    return pseudo, report
+
+
+def build_candidates(data, settings, targets, with_upkeep=True, food_costs=None):
     available = available_recipe_names(data, settings)
     machines = {name for name in settings.tier["machines"] if not data.machines[name]["hidden"]}
 
@@ -456,9 +641,13 @@ def build_candidates(data, settings, targets):
         if machine is None:
             skipped_no_machine.append(name)
             continue
-        candidates.append(Candidate(data, settings, name, machine))
+        candidates.append(Candidate(data, settings, name, machine, with_upkeep))
 
-    return candidates
+    upkeep = {}
+    if with_upkeep:
+        pseudo, upkeep = build_upkeep(data, settings, candidates, food_costs or {})
+        candidates += pseudo
+    return candidates, upkeep
 
 
 # ------------------------------------------------------------------------------------------------
@@ -472,16 +661,18 @@ class Solution:
         self.supply = {}  # raw item -> per second
         self.imports = {}  # item without a route -> per second
         self.surplus = {}  # item -> per second, beyond the target
+        self.item_costs = {}  # item -> what one more unit per second would cost in this plan (dual value)
 
 
 def solve(data, settings, candidates, targets):
     items = set(targets) | set(settings.raw)
     for candidate in candidates:
-        items.update(candidate.recipe["net"])
-    produced = {item for c in candidates for item, amount in c.recipe["net"].items() if amount > 0}
+        items.update(candidate.net)
+    produced = {item for c in candidates for item, amount in c.net.items() if amount > 0}
     obtainable = settings.tier["goods"]
     raw_items = sorted(item for item in items if item in settings.raw
-                       or (item in obtainable and (item not in produced or item in data.world_items)))
+                       or (item in obtainable and (item not in produced or item in data.world_items
+                                                   or item in data.scripted_items)))
     items = sorted(items)
     index = {item: i for i, item in enumerate(items)}
 
@@ -494,7 +685,7 @@ def solve(data, settings, candidates, targets):
         w_raw, w_machines, w_workers = w.get("raw", 0), w.get("machines", 0), w.get("workers", 0)
 
         for j, candidate in enumerate(candidates):
-            for item, amount in candidate.recipe["net"].items():
+            for item, amount in candidate.net.items():
                 a[index[item], j] = -amount
             machines = candidate.machines_per_rate
             workers = machines * candidate.workers_per_machine
@@ -510,18 +701,32 @@ def solve(data, settings, candidates, targets):
                 a[index[item], offset + k] = -1
                 cost[offset + k] = IMPORT_COST
         b = np.array([-targets.get(item, 0) for item in items])
-        return linprog(cost, A_ub=a.tocsr(), b_ub=b, bounds=(0, None), method="highs")
+        # workers and drinking water balance exactly: inhabitants only exist because workplaces need them (they
+        # are no factory for their own byproducts), and they drink only what they need (no sink for surplus water)
+        a = a.tocsr()
+        exact = [item.startswith("worker:") or item == DRINKING_WATER for item in items]
+        ub_rows = [i for i in range(len(items)) if not exact[i]]
+        eq_rows = [i for i in range(len(items)) if exact[i]]
+        return linprog(cost, A_ub=a[ub_rows], b_ub=b[ub_rows],
+                       A_eq=a[eq_rows] if eq_rows else None, b_eq=b[eq_rows] if eq_rows else None,
+                       bounds=(0, None), method="highs"), ub_rows, eq_rows
 
-    result = attempt(False)
+    result, ub_rows, eq_rows = attempt(False)
     with_imports = False
     if result.status == 2:  # infeasible
-        result = attempt(True)
+        result, ub_rows, eq_rows = attempt(True)
         with_imports = True
     if result.status != 0:
         sys.exit(f"The solver failed: {result.message}")
 
     solution = Solution()
     x = result.x
+    # the constraints are -(net) <= -target, so a higher target lowers b: the cost per unit is minus the dual
+    for row, marginal in zip(ub_rows, result.ineqlin.marginals):
+        solution.item_costs[items[row]] = -marginal
+    if eq_rows:
+        for row, marginal in zip(eq_rows, result.eqlin.marginals):
+            solution.item_costs[items[row]] = -marginal
     for j, candidate in enumerate(candidates):
         if x[j] > EPSILON:
             solution.rates[candidate] = x[j]
@@ -537,7 +742,7 @@ def solve(data, settings, candidates, targets):
 
     balance = {}
     for candidate, rate in solution.rates.items():
-        for item, amount in candidate.recipe["net"].items():
+        for item, amount in candidate.net.items():
             balance[item] = balance.get(item, 0) + amount * rate
     for item, amount in list(solution.supply.items()) + list(solution.imports.items()):
         balance[item] = balance.get(item, 0) + amount
@@ -582,15 +787,56 @@ def recipe_label(candidate):
 
 
 def totals(solution):
-    """Buildings per machine and workers per caste group."""
+    """Buildings (houses included) per machine, workers per caste group and inhabitants per caste."""
     by_machine = {}
     by_caste = {}
+    inhabitants = {}
     for candidate, rate in solution.rates.items():
         machines = rate * candidate.machines_per_rate
-        by_machine[candidate.machine] = by_machine.get(candidate.machine, 0) + machines
+        if candidate.machine != "-":
+            by_machine[candidate.machine] = by_machine.get(candidate.machine, 0) + machines
         if candidate.castes:
             by_caste[candidate.castes] = by_caste.get(candidate.castes, 0) + machines * candidate.workers_per_machine
-    return by_machine, by_caste
+        if candidate.name.startswith("upkeep:"):
+            inhabitants[candidate.name[len("upkeep:"):]] = rate
+    return by_machine, by_caste, inhabitants
+
+
+def report_upkeep(scenario):
+    settings, solution, upkeep = scenario.settings, scenario.solution, scenario.upkeep
+    rates = {c.name: rate for c, rate in solution.rates.items() if c.pseudo}
+    print(f"\nUpkeep (healthy share {settings.healthy:g})")
+    shown = False
+    for caste, info in sorted(upkeep.items()):
+        inhabitants = rates.get(f"upkeep:{caste}", 0)
+        if inhabitants < EPSILON:
+            continue
+        shown = True
+        house = (f"{fmt(inhabitants / info.capacity)} {info.house} ({info.capacity} each)" if info.house
+                 else "no house obtainable in this tier")
+        print(f"  {caste}: {fmt(inhabitants)} inhabitants for {fmt(inhabitants * settings.healthy)} workers, {house}")
+        if info.diet:
+            total, _, missing = info.food_happiness
+            print(f"    diet from {info.diet_source}: {', '.join(info.diet)}; food happiness {total:.1f}"
+                  + (f", missing essential nutrition: {', '.join(missing)}" if missing else ""))
+            print("    eats /min: " + ", ".join(f"{name} {fmt(per_minute(amount * inhabitants))}"
+                                              for name, amount in sorted(info.items_per_second.items())))
+        else:
+            print("    eats nothing obtainable in this tier")
+    waters = {name[len("drink:"):]: rate for name, rate in rates.items() if name.startswith("drink:") and rate > EPSILON}
+    left = {}
+    for candidate, rate in solution.rates.items():
+        for item, amount in getattr(candidate, "byproducts", {}).items():
+            left[item] = left.get(item, 0) + amount * rate
+    if left:
+        print("  left behind /min (not counted as supply): " + ", ".join(
+            f"{item} {fmt(per_minute(amount))}" for item, amount in sorted(left.items())))
+    if waters:
+        print("  drinking water /min: " + ", ".join(
+            f"{name} {fmt(per_minute(rate))} (healthiness {scenario.data.upkeep['drinking_waters'][name]['healthiness']:g})"
+            for name, rate in sorted(waters.items())))
+    if not shown:
+        print("  no workers needed")
 
 
 def report(scenario, verbose):
@@ -611,6 +857,8 @@ def report(scenario, verbose):
 
     rows = []
     for candidate, rate in sorted(solution.rates.items(), key=lambda kv: (kv[0].machine, kv[0].name)):
+        if candidate.pseudo:
+            continue
         machines = rate * candidate.machines_per_rate
         workers = machines * candidate.workers_per_machine
         rows.append([recipe_label(candidate), candidate.machine, fmt(machines), str(math.ceil(machines - 1e-6)),
@@ -619,11 +867,13 @@ def report(scenario, verbose):
     print("\nRecipes" + (" (* = added or changed)" if scenario.modifications else ""))
     print_table(rows, ["recipe", "machine", "count", "built", "workers", "crafts/min"], "llrrll")
 
-    by_machine, by_caste = totals(solution)
+    by_machine, by_caste, _ = totals(solution)
     print("\nBuildings: " + ", ".join(f"{name} {fmt(count)}" for name, count in
                                       sorted(by_machine.items(), key=lambda kv: -kv[1])))
     print("Workers:   " + (", ".join(f"{caste} {fmt(count)}" for caste, count in
                                      sorted(by_caste.items(), key=lambda kv: -kv[1])) or "none"))
+    if settings.upkeep:
+        report_upkeep(scenario)
 
     print("\nRaw inputs (per minute)")
     for item, rate in sorted(solution.supply.items(), key=lambda kv: -kv[1]):
@@ -636,7 +886,7 @@ def report(scenario, verbose):
     if verbose:
         flows = {}
         for candidate, rate in solution.rates.items():
-            for item, amount in candidate.recipe["net"].items():
+            for item, amount in candidate.net.items():
                 produced, consumed = flows.get(item, (0, 0))
                 if amount > 0:
                     produced += amount * rate
@@ -670,6 +920,8 @@ def report_comparison(scenarios):
 
     section("Buildings", [s[0] for s in summaries])
     section("Workers", [s[1] for s in summaries])
+    if any(s[2] for s in summaries):
+        section("Inhabitants", [s[2] for s in summaries])
     for title, fluid in (("Raw items /min", False), ("Raw fluids /min", True)):
         values = [{k: per_minute(v) for k, v in sc.solution.supply.items() if sc.data.is_fluid(k) == fluid}
                   for sc in scenarios]
@@ -678,7 +930,7 @@ def report_comparison(scenarios):
     if any(sc.solution.imports for sc in scenarios):
         section("NO ROUTE /min", [{k: per_minute(v) for k, v in sc.solution.imports.items()} for sc in scenarios])
 
-    used = [{recipe_label(c): rate for c, rate in sc.solution.rates.items()} for sc in scenarios]
+    used = [{recipe_label(c): rate for c, rate in sc.solution.rates.items() if not c.pseudo} for sc in scenarios]
     differing = {name for recipes in used for name in recipes} - set.intersection(*(set(u) for u in used))
     if differing:
         rows.append(["Recipes not in all (crafts/min)"] + [""] * len(scenarios))
@@ -743,13 +995,24 @@ def build_parser():
     parser.add_argument("--compare", action="append", default=[], metavar="OPTIONS",
                         help="also solve with these extra options (quoted, e.g. \"--recipe dye\") and show all "
                              "scenarios side by side; repeat for more variants")
+    parser.add_argument("--no-upkeep", action="store_true",
+                        help="leave out what the workers need (food, drinking water, houses) and leave behind")
+    parser.add_argument("--healthy", type=float, default=1.0,
+                        help="share of inhabitants that are healthy and can work (default 1)")
+    parser.add_argument("--foods", action="append", default=[], metavar="CASTE=FOOD,FOOD",
+                        help="the foods offered to a caste; it picks its diet from them (default: every food "
+                             "obtainable in the tier)")
+    parser.add_argument("--water", metavar="WATER", help="the drinking water (default: the cheapest obtainable one)")
+    parser.add_argument("--house", action="append", default=[], metavar="HOUSE",
+                        help="prefer this house for every caste it takes (default: the one with the most room)")
     parser.add_argument("--data", type=Path, default=DATA_FILE, help="path of production-data.json")
     parser.add_argument("-v", "--verbose", action="store_true", help="show produced and consumed amounts per item")
     return parser
 
 
 class Scenario:
-    def __init__(self, label, data, settings, targets, solution, modifications):
+    def __init__(self, label, data, settings, targets, solution, modifications, upkeep):
+        self.upkeep = upkeep
         self.label = label
         self.data = data
         self.settings = settings
@@ -774,9 +1037,14 @@ def run_scenario(args, raw, label):
         item, rate = parse_target(text, data)
         targets[item] = targets.get(item, 0) + rate
     settings = Settings(args, data)
-    candidates = build_candidates(data, settings, targets)
+    food_costs = None
+    if settings.upkeep and set(settings.tier["castes"]) - set(settings.offered_foods):
+        # first pass without upkeep, for what each food would cost in this plan
+        first, _ = build_candidates(data, settings, targets, with_upkeep=False)
+        food_costs = solve(data, settings, first, targets).item_costs
+    candidates, upkeep = build_candidates(data, settings, targets, settings.upkeep, food_costs)
     solution = solve(data, settings, candidates, targets)
-    return Scenario(label, data, settings, targets, solution, modifications)
+    return Scenario(label, data, settings, targets, solution, modifications, upkeep)
 
 
 def without_compare(argv):
@@ -793,9 +1061,23 @@ def without_compare(argv):
     return base
 
 
+def join_compare_values(argv):
+    """'--compare X' as '--compare=X': argparse takes a value like '--no-upkeep' for an option otherwise."""
+    joined = []
+    index = 0
+    while index < len(argv):
+        if argv[index] == "--compare" and index + 1 < len(argv):
+            joined.append("--compare=" + argv[index + 1])
+            index += 2
+        else:
+            joined.append(argv[index])
+            index += 1
+    return joined
+
+
 def main():
     parser = build_parser()
-    argv = sys.argv[1:]
+    argv = join_compare_values(sys.argv[1:])
     args = parser.parse_args(argv)
     raw = load_raw(args.data)
 

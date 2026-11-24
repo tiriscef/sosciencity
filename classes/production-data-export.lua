@@ -6,6 +6,10 @@
 local Type = require("enums.type")
 local Building = require("constants.buildings")
 local Castes = require("constants.castes")
+local DrinkingWater = require("constants.drinking-water")
+local Food = require("constants.food")
+local Housing = require("constants.housing")
+local InhabitantsConstants = require("constants.inhabitants")
 local ScriptedProducts = require("constants.scripted-products")
 local ProgressionGraph = require("classes.progression-graph")
 
@@ -177,10 +181,15 @@ local function export_tiers()
         end
 
         local goods = {}
+        local castes = {}
         for fact in pairs(state.facts) do
             local name = fact:match("^item:(.+)$") or fact:match("^fluid:(.+)$")
             if name then
                 goods[name] = true
+            end
+            local caste = fact:match("^inhabitants:(.+)$")
+            if caste then
+                castes[caste] = true
             end
         end
 
@@ -188,7 +197,8 @@ local function export_tiers()
             packs = tier.packs,
             recipes = set_to_array(recipes),
             machines = set_to_array(machines),
-            goods = set_to_array(goods)
+            goods = set_to_array(goods),
+            castes = set_to_array(castes)
         }
     end
 
@@ -294,6 +304,60 @@ local function export_castes()
     return castes
 end
 
+--- What inhabitants need and leave behind (housing-update.lua, consumption.lua), per tick.
+local function export_upkeep()
+    local castes = {}
+    for _, caste in pairs(Castes.all) do
+        castes[caste.name] = {
+            calories_per_tick = caste.calorific_demand,
+            water_per_tick = caste.water_demand,
+            garbage_per_tick = caste.garbage_coefficient
+        }
+    end
+
+    local foods = {}
+    for name, food in pairs(Food.values) do
+        if prototypes.item[name] then
+            foods[name] = {calories = food.calories, density = food.density}
+        end
+    end
+
+    local drinking_waters = {}
+    for name, water in pairs(DrinkingWater.values) do
+        if prototypes.fluid[name] then
+            drinking_waters[name] = {healthiness = water.healthiness}
+        end
+    end
+
+    local houses = {}
+    for name, house in pairs(Housing.values) do
+        local entity = prototypes.entity[name]
+        if entity then
+            local capacity = {}
+            for _, caste in pairs(Castes.all) do
+                if Housing.allows_caste(house, caste) then
+                    capacity[caste.name] = Housing.get_capacity(house, caste)
+                end
+            end
+            local items = {}
+            for _, item in pairs(entity.items_to_place_this or {}) do
+                items[#items + 1] = item.name
+            end
+            houses[name] = {capacity = capacity, items = items}
+        end
+    end
+
+    return {
+        castes = castes,
+        foods = foods,
+        drinking_waters = drinking_waters,
+        houses = houses,
+        food_leftovers_chance = InhabitantsConstants.food_leftovers_chance,
+        garbage_item = "garbage",
+        food_leftovers_item = "food-leftovers"
+    }
+end
+
 --- Builds the export table.
 --- @return table
 function ProductionDataExport.build()
@@ -310,7 +374,8 @@ function ProductionDataExport.build()
         sosciencity = {
             castes = export_castes(),
             scripted_products = scripted_products,
-            scripted_categories = scripted_categories
+            scripted_categories = scripted_categories,
+            upkeep = export_upkeep()
         }
     }
 end
