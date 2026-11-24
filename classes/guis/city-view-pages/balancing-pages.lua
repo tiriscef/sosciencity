@@ -2,9 +2,9 @@
 --- Hidden unless DevMode.is_active() (map setting, sosciencity-debug or sosciencity-balancing).
 
 local Castes = require("constants.castes")
-local ScriptedProducts = require("constants.scripted-products")
 local DevMode = require("classes.dev-mode")
 local ProductionDataExport = require("classes.production-data-export")
+local ProgressionGraph = require("classes.progression-graph")
 local Gui = require("classes.gui")
 local CityView = require("classes.guis.city-view")
 local Elements = require("classes.guis.elements")
@@ -57,10 +57,8 @@ end
 
 -- Returns:
 --   tech_to_recipes  {[tech_name] = [recipe_name, ...]}
---   all_tech_recipes {[recipe_name] = true}  -- recipes unlockable by any tech (i.e. not start recipes)
 local function build_tech_to_recipes()
     local tech_to_recipes = {}
-    local all_tech_recipes = {}
 
     for tech_name, tech in pairs(prototypes.technology) do
         for _, effect in pairs(tech.effects) do
@@ -68,275 +66,57 @@ local function build_tech_to_recipes()
                 if not tech_to_recipes[tech_name] then tech_to_recipes[tech_name] = {} end
                 local t = tech_to_recipes[tech_name]
                 t[#t + 1] = effect.recipe
-                all_tech_recipes[effect.recipe] = true
             end
         end
     end
 
-    return tech_to_recipes, all_tech_recipes
+    return tech_to_recipes
 end
 
--- Returns the set of recipe names available at a given tech tier.
--- A recipe is available if it is a start recipe (not locked by any tech, and
--- include_start_recipes is true) or if at least one tech that unlocks it is in available_techs.
-local function compute_available_recipe_set(available_techs, tech_to_recipes, all_tech_recipes, include_start_recipes)
-    local available = {}
-
-    if include_start_recipes then
-        for recipe_name, recipe in pairs(prototypes.recipe) do
-            if not recipe.parameter and not all_tech_recipes[recipe_name] then
-                available[recipe_name] = true
-            end
-        end
-    end
-
-    for tech_name in pairs(available_techs) do
-        for _, recipe_name in pairs(tech_to_recipes[tech_name] or {}) do
-            available[recipe_name] = true
-        end
-    end
-
-    return available
-end
-
--- Returns a set of tech_names researchable with the given checked_packs.
+-- Returns a set of tech_names researchable with the given checked_packs, from the progression graph.
 -- When include_trigger_techs is false, techs with a research_trigger are excluded.
+-- A copy, the callers add to it.
 local function compute_available_techs(checked_packs, include_trigger_techs)
-    local available = {}
-    local changed = true
-
-    while changed do
-        changed = false
-        for tech_name, tech in pairs(prototypes.technology) do
-            if not available[tech_name] then
-                if not include_trigger_techs and tech.research_trigger then
-                    -- skip
-                else
-                    local ok = true
-
-                    for _, ingredient in pairs(tech.research_unit_ingredients) do
-                        if not checked_packs[ingredient.name] then
-                            ok = false
-                            break
-                        end
-                    end
-
-                    if ok then
-                        for prereq_name in pairs(tech.prerequisites) do
-                            if not available[prereq_name] then
-                                ok = false
-                                break
-                            end
-                        end
-                    end
-
-                    if ok then
-                        available[tech_name] = true
-                        changed = true
-                    end
-                end
-            end
-        end
-    end
-
-    return available
+    return Tirislib.Tables.copy(ProgressionGraph.get_technologies_for_pack_names(checked_packs, not include_trigger_techs))
 end
 
--- Scripted products (constants/scripted-products.lua) with the entities that produce them.
--- Products that need inhabitants also need a hatchery, a rough stand-in for "the city has inhabitants".
--- Returns: [{item = name, entities = [entity_name, ...], hatcheries = [entity_name, ...]?}, ...]
-local function get_scripted_producers()
-    local hatcheries = ScriptedProducts.get_producer_entities(ScriptedProducts.hatcheries)
-    return Q.from(ScriptedProducts.values)
-        :select(function(definition)
-            return {
-                item = definition.item,
-                entities = ScriptedProducts.get_producer_entities(definition),
-                hatcheries = definition.needs_inhabitants and hatcheries or nil
-            }
-        end)
-        :to_array()
-end
-
--- Collects all items and fluids reachable at a given tech tier, from all sources:
---   - recipe products (start recipes + recipes unlocked by available_techs)
---   - world items (mined resources, offshore pump fluids, hand-minable autoplaced entities)
---   - scripted products (made by a placeable producer building, see get_scripted_producers)
---   - spoilage chains (iterative: items whose spoil_result is not yet reachable)
---
--- All sources feed a single fixpoint loop so that cross-source dependencies
--- (e.g. a spoilage result that is placeable and enables new mining) are handled.
---
+-- What the progression graph (classes/progression-graph.lua) says a player has with these technologies, the
+-- same model as the progression checks: recipes, mining, pumps, spoilage, scripted products, inhabitants.
 -- Returns:
+--   recipes    {[name] = true}  unlocked recipes, start recipes included when include_start_recipes
 --   items      {[name] = true}
 --   fluids     {[name] = true}
---   item_meta  {[name] = {entities=[...], scripted=bool}}
+--   item_meta  {[name] = {entities=[...], scripted=bool}}  world and scripted sources, see State:get_sources
 --   fluid_meta {[name] = {entities=[...], scripted=bool}}
-local function collect_available_resources(available_techs, available_recipes, sosciencity_only)
-    local items = {}
-    local fluids = {}
-    local item_meta = {}
-    local fluid_meta = {}
+local function collect_available_resources(available_techs, include_start_recipes, sosciencity_only)
+    local state = ProgressionGraph.state_for(available_techs, not include_start_recipes)
 
-    local changed -- upvalue; set to true by add_item/add_fluid when a new entry is added
-    local scripted_producers = get_scripted_producers()
-
-    local function add_item(name, entity_name, scripted)
-        local proto = prototypes.item[name]
-        if not proto or proto.parameter then return end
-        if sosciencity_only and not is_sosciencity(proto) then return end
-        if not items[name] then
-            items[name] = true
-            item_meta[name] = {entities = {}, scripted = scripted or false}
-            changed = true
-        end
-        if entity_name and not Tirislib.Arrays.contains(item_meta[name].entities, entity_name) then
-            item_meta[name].entities[#item_meta[name].entities + 1] = entity_name
-        end
-        if scripted then item_meta[name].scripted = true end
-    end
-
-    local function add_fluid(name, entity_name, scripted)
-        local proto = prototypes.fluid[name]
-        if not proto or proto.parameter then return end
-        if sosciencity_only and not is_sosciencity(proto) then return end
-        if not fluids[name] then
-            fluids[name] = true
-            fluid_meta[name] = {entities = {}, scripted = scripted or false}
-            changed = true
-        end
-        if entity_name and not Tirislib.Arrays.contains(fluid_meta[name].entities, entity_name) then
-            fluid_meta[name].entities[#fluid_meta[name].entities + 1] = entity_name
-        end
-        if scripted then fluid_meta[name].scripted = true end
-    end
-
-    local function add_product(product, entity_name, scripted)
-        if product.type == "fluid" then
-            add_fluid(product.name, entity_name, scripted)
-        else
-            add_item(product.name, entity_name, scripted)
+    local recipes = {}
+    for name in pairs(state.added_recipes) do
+        local recipe = prototypes.recipe[name]
+        if recipe and not recipe.parameter and not ProgressionGraph.is_test_prototype(name) then
+            recipes[name] = true
         end
     end
 
-    changed = true
-    while changed do
-        changed = false
-
-        -- Source 1: recipe products
-        for recipe_name in pairs(available_recipes) do
-            local recipe = prototypes.recipe[recipe_name]
-            if recipe then
-                for _, product in pairs(recipe.products) do
-                    add_product(product)
-                end
+    local items, fluids, item_meta, fluid_meta = {}, {}, {}, {}
+    for fact in pairs(state.facts) do
+        local kind, name = fact:match("^(%a+):(.+)$")
+        local proto = (kind == "item" and prototypes.item[name]) or (kind == "fluid" and prototypes.fluid[name]) or nil
+        if proto and not proto.parameter and (not sosciencity_only or is_sosciencity(proto)) then
+            local entities, scripted = state:get_sources(fact)
+            local meta = {entities = entities, scripted = scripted}
+            if kind == "item" then
+                items[name] = true
+                item_meta[name] = meta
+            else
+                fluids[name] = true
+                fluid_meta[name] = meta
             end
         end
-
-        -- Source 2: world items
-        -- Find entities placeable from currently available items.
-        local available_entities = {}
-        for item_name in pairs(items) do
-            local item = prototypes.item[item_name]
-            if item and item.place_result then
-                available_entities[item.place_result.name] = true
-            end
-        end
-
-        -- Determine which resource categories can be mined (and which support fluid mining).
-        local drill_categories = {}
-        local fluid_drill_categories = {}
-        for entity_name in pairs(available_entities) do
-            local entity = prototypes.entity[entity_name]
-            if entity and entity.type == "mining-drill" then
-                local has_fluid_input = false
-                for _, fb in pairs(entity.fluidbox_prototypes) do
-                    if fb.production_type == "input" then
-                        has_fluid_input = true
-                        break
-                    end
-                end
-                for cat_name in pairs(entity.resource_categories) do
-                    drill_categories[cat_name] = true
-                    if has_fluid_input then fluid_drill_categories[cat_name] = true end
-                end
-            end
-        end
-
-        local mining_with_fluid_unlocked = false
-        for tech_name in pairs(available_techs) do
-            local tech = prototypes.technology[tech_name]
-            if tech then
-                for _, effect in pairs(tech.effects) do
-                    if effect.type == "mining-with-fluid" then
-                        mining_with_fluid_unlocked = true
-                        break
-                    end
-                end
-                if mining_with_fluid_unlocked then break end
-            end
-        end
-
-        for _, entity in pairs(prototypes.entity) do
-            if entity.type == "resource" then
-                local props = entity.mineable_properties
-                if props and props.minable and props.products then
-                    local cat = entity.resource_category
-                    if drill_categories[cat] then
-                        local req_fluid = props.required_fluid
-                        local fluid_ok = not req_fluid or
-                            (mining_with_fluid_unlocked and
-                             fluid_drill_categories[cat] and
-                             fluids[req_fluid])
-                        if fluid_ok then
-                            for _, product in pairs(props.products) do
-                                add_product(product, entity.name)
-                            end
-                        end
-                    end
-                end
-            elseif entity.autoplace_specification then
-                -- Non-resource autoplaced entities (trees, rocks) can be hand-mined.
-                local props = entity.mineable_properties
-                if props and props.minable and props.products then
-                    for _, product in pairs(props.products) do
-                        add_product(product, entity.name)
-                    end
-                end
-            elseif entity.type == "offshore-pump" and available_entities[entity.name] then
-                for _, fb in pairs(entity.fluidbox_prototypes) do
-                    if fb.filter and fb.production_type == "output" then
-                        add_fluid(fb.filter.name, entity.name)
-                    end
-                end
-            end
-        end
-
-        -- Source 3: scripted products
-        local function is_available(entity_name)
-            return available_entities[entity_name]
-        end
-        for _, producer in pairs(scripted_producers) do
-            if not producer.hatcheries or Q.from(producer.hatcheries):any(is_available) then
-                for _, entity_name in pairs(producer.entities) do
-                    if available_entities[entity_name] then
-                        add_item(producer.item, entity_name, true)
-                    end
-                end
-            end
-        end
-
-        -- Source 4: spoilage chains
-        for name in pairs(items) do
-            local proto = prototypes.item[name]
-            if proto and proto.spoil_result then
-                add_item(proto.spoil_result.name)
-            end
-        end
-
     end
 
-    return items, fluids, item_meta, fluid_meta
+    return recipes, items, fluids, item_meta, fluid_meta
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -671,12 +451,11 @@ local function add_new_technologies_section(content, rd)
 end
 
 -- Assigns the scripted products that are new in Target to the new technologies that unlock one of their
--- producer buildings (or, for products that need inhabitants, a hatchery).
+-- producer buildings (the scripted sources of the progression graph).
 -- Returns: {[tech_name] = [item_name, ...]}
-local function compute_scripted_items_by_tech(techs_delta, tech_to_recipes, items_delta)
-    local new_items = Tirislib.Arrays.to_lookup(items_delta)
-    local new_producers = Q.from(get_scripted_producers())
-        :where(function(producer) return new_items[producer.item] end)
+local function compute_scripted_items_by_tech(techs_delta, tech_to_recipes, items_delta, item_meta)
+    local new_scripted_items = Q.from(items_delta)
+        :where(function(name) return item_meta[name] and item_meta[name].scripted end)
         :to_array()
 
     local scripted_items_by_tech = {}
@@ -694,12 +473,8 @@ local function compute_scripted_items_by_tech(techs_delta, tech_to_recipes, item
         local function is_placed(entity_name)
             return placed_entities[entity_name]
         end
-        scripted_items_by_tech[tech_name] = Q.from(new_producers)
-            :where(function(producer)
-                return Q.from(producer.entities):any(is_placed)
-                    or (producer.hatcheries ~= nil and Q.from(producer.hatcheries):any(is_placed))
-            end)
-            :select(function(producer) return producer.item end)
+        scripted_items_by_tech[tech_name] = Q.from(new_scripted_items)
+            :where(function(name) return Q.from(item_meta[name].entities):any(is_placed) end)
             :to_array()
     end
 
@@ -739,13 +514,12 @@ local function compute_render_data(main_flow)
     local available_baseline, available_target,
           baseline_start_recipes, target_start_recipes = compute_tech_sets(main_flow)
 
-    local tech_to_recipes, all_tech_recipes = build_tech_to_recipes()
+    local tech_to_recipes = build_tech_to_recipes()
 
-    local recipes_baseline = compute_available_recipe_set(available_baseline, tech_to_recipes, all_tech_recipes, baseline_start_recipes)
-    local recipes_target   = compute_available_recipe_set(available_target,   tech_to_recipes, all_tech_recipes, target_start_recipes)
-
-    local items_baseline, fluids_baseline = collect_available_resources(available_baseline, recipes_baseline, sosciencity_only)
-    local items_target, fluids_target, item_meta, fluid_meta = collect_available_resources(available_target, recipes_target, sosciencity_only)
+    local recipes_baseline, items_baseline, fluids_baseline =
+        collect_available_resources(available_baseline, baseline_start_recipes, sosciencity_only)
+    local recipes_target, items_target, fluids_target, item_meta, fluid_meta =
+        collect_available_resources(available_target, target_start_recipes, sosciencity_only)
 
     local techs_delta = Q.from_keyset(available_target)
         :where(function(name)
@@ -782,7 +556,7 @@ local function compute_render_data(main_flow)
         fluids_delta     = fluids_delta,
         item_meta        = item_meta,
         fluid_meta       = fluid_meta,
-        scripted_items_by_tech = compute_scripted_items_by_tech(techs_delta, tech_to_recipes, items_delta),
+        scripted_items_by_tech = compute_scripted_items_by_tech(techs_delta, tech_to_recipes, items_delta, item_meta),
     }
 end
 
@@ -1201,16 +975,13 @@ local function build_lattice(min_packs_per_tech)
 end
 
 -- For each tier: populate available_techs/recipes/items/fluids and ★ markers.
--- Reuses v1's collect_available_resources et al.
 local function compute_per_tier_data(tiers, sosciencity_only)
-    local tech_to_recipes, all_tech_recipes = build_tech_to_recipes()
+    local tech_to_recipes = build_tech_to_recipes()
 
     for _, tier in pairs(tiers) do
         tier.available_techs = compute_available_techs(tier.pack_set, true)
-        tier.available_recipes = compute_available_recipe_set(
-            tier.available_techs, tech_to_recipes, all_tech_recipes, true)
-        tier.items, tier.fluids, tier.item_meta, tier.fluid_meta =
-            collect_available_resources(tier.available_techs, tier.available_recipes, sosciencity_only)
+        tier.available_recipes, tier.items, tier.fluids, tier.item_meta, tier.fluid_meta =
+            collect_available_resources(tier.available_techs, true, sosciencity_only)
     end
 
     for _, tier in pairs(tiers) do

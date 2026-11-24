@@ -283,7 +283,7 @@ end
 --- Researches whatever becomes researchable with the packs, until nothing new does.
 --- @param packs table<string, boolean> set of pack facts
 --- @return table<string, boolean>
-local function research_everything_with(packs)
+local function research_everything_with(packs, without_trigger_technologies)
     local researched = {}
     local changed = true
     while changed do
@@ -291,6 +291,7 @@ local function research_everything_with(packs)
         for name, technology in pairs(ProgressionGraph.get_model().technologies) do
             if not researched[name]
                 and ProgressionGraph.is_researchable(technology)
+                and not (without_trigger_technologies and technology.trigger)
                 and needs_only_packs(technology, packs)
                 and has_prerequisites(technology, researched)
             then
@@ -308,12 +309,25 @@ local tier_cache = {}
 --- The same pack set gets the same (cached) table.
 --- @param packs table<string, boolean> set of pack facts
 --- @return table<string, boolean>
-local function get_technologies_for_packs(packs)
-    local key = table.concat(sorted_keys(packs), ",")
+local function get_technologies_for_packs(packs, without_trigger_technologies)
+    local key = table.concat(sorted_keys(packs), ",") .. (without_trigger_technologies and "|no-trigger" or "")
     if not tier_cache[key] then
-        tier_cache[key] = research_everything_with(packs)
+        tier_cache[key] = research_everything_with(packs, without_trigger_technologies)
     end
     return tier_cache[key]
+end
+
+--- All researchable technologies that need no other science packs than the given ones, by pack names.
+--- Shared (cached) table, so don't change it.
+--- @param pack_names table<string, boolean> set of science pack names
+--- @param without_trigger_technologies boolean? leave out technologies researched by a trigger (craft, build, ...)
+--- @return table<string, boolean>
+function ProgressionGraph.get_technologies_for_pack_names(pack_names, without_trigger_technologies)
+    local packs = {}
+    for name in pairs(pack_names) do
+        packs["item:" .. name] = true
+    end
+    return get_technologies_for_packs(packs, without_trigger_technologies)
 end
 
 --- All technologies a player can research in the tier of the given technology.
@@ -347,9 +361,19 @@ end
 local static_rules
 local static_facts
 
-local function add_rule(requirements, products, source)
+--- Adds a rule that holds regardless of research.
+--- kind is "world" (mined, hand-mined or pumped from where the world generator put it) or "scripted" (a building
+--- inserts it by script) for the rules that tell where an item comes from, see State:get_sources; entity names
+--- the entity in question.
+local function add_rule(requirements, products, source, kind, entity)
     if not ProgressionGraph.is_test_prototype(source) then
-        static_rules[#static_rules + 1] = {requirements = requirements, products = products, source = source}
+        static_rules[#static_rules + 1] = {
+            requirements = requirements,
+            products = products,
+            source = source,
+            kind = kind,
+            entity = entity
+        }
     end
 end
 
@@ -428,14 +452,15 @@ local function add_resource_rules(entity)
     local products = facts_of(entity.minable_products)
     local required_fluid = entity.required_fluid
     if required_fluid then
-        add_rule({"fluid-mining:" .. category, "fluid:" .. required_fluid, "mining-with-fluid"}, products, entity.name)
+        add_rule({"fluid-mining:" .. category, "fluid:" .. required_fluid, "mining-with-fluid"}, products, entity.name,
+            "world", entity.name)
     else
-        add_rule({"mining:" .. category}, products, entity.name)
+        add_rule({"mining:" .. category}, products, entity.name, "world", entity.name)
     end
 end
 
 local function add_offshore_pump_rules(entity, tile_fluids)
-    add_rule({working_fact(entity.name)}, tile_fluids, entity.name)
+    add_rule({working_fact(entity.name)}, tile_fluids, entity.name, "world", entity.name)
 end
 
 local function add_boiler_rules(entity)
@@ -472,14 +497,15 @@ local function add_entity_rules(entity, tile_fluids)
         type_rules(entity, tile_fluids)
     elseif entity.autoplace and entity.minable_products then
         -- trees, rocks, fish, plants: mined by hand where the world generator put them
-        add_rule({}, facts_of(entity.minable_products), entity.name)
+        add_rule({}, facts_of(entity.minable_products), entity.name, "world", entity.name)
     end
 end
 
 --- Adds a rule "working <producer> + requirements give products" for every producer entity of the definition.
 local function add_scripted_rules(definition, requirements, products)
     for _, entity_name in pairs(ScriptedProducts.get_producer_entities(definition)) do
-        add_rule(merge({working_fact(entity_name)}, requirements), products, entity_name .. " (scripted)")
+        add_rule(merge({working_fact(entity_name)}, requirements), products, entity_name .. " (scripted)", "scripted",
+            entity_name)
     end
 end
 
@@ -699,6 +725,22 @@ function State:add_start_recipes()
     end
 end
 
+--- Where the item or fluid fact comes from in this state: the entities of the world and scripted rules that
+--- produce it and fired (all requirements met), sorted, and whether one of them is scripted.
+--- @return string[] entities
+--- @return boolean scripted
+function State:get_sources(fact)
+    local entities = {}
+    local scripted = false
+    for _, rule in pairs(self.rules_by_product[fact] or {}) do
+        if (rule.kind == "world" or rule.kind == "scripted") and self.missing_counts[rule] == 0 then
+            entities[rule.entity] = true
+            scripted = scripted or rule.kind == "scripted"
+        end
+    end
+    return sorted_keys(entities), scripted
+end
+
 function State:has(fact)
     return self.facts[fact] == true
 end
@@ -808,9 +850,12 @@ end
 
 --- The state of everything a player has once the given technologies are researched.
 --- @param technologies table<string, boolean> set of technology names
-function ProgressionGraph.state_for(technologies)
+--- @param without_start_recipes boolean? leave out the recipes enabled from the start
+function ProgressionGraph.state_for(technologies, without_start_recipes)
     local state = ProgressionGraph.new_state()
-    state:add_start_recipes()
+    if not without_start_recipes then
+        state:add_start_recipes()
+    end
     for name in pairs(technologies) do
         state:add_technology(name)
     end
