@@ -22,8 +22,15 @@ local function get_amount(entry)
     return 1
 end
 
+--- The chance that a craft gives the product: its independent probability, times the size of its range
+--- when the products share one roll.
 local function get_probability(entry)
-    return entry.probability or 1
+    local probability = entry.independent_probability or 1
+    local shared = entry.shared_probability
+    if shared then
+        probability = probability * (shared.max - shared.min)
+    end
+    return probability
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -202,7 +209,7 @@ local function generate_lua_export(state)
         local type_str = prod.item_type == "fluid" and '"fluid"' or '"item"'
         local s = string.format('    {type = %s, name = "%s", amount = %s', type_str, prod.name, format_number(prod.amount))
         if prod.prob < 1 then
-            s = s .. string.format(", probability = %s", format_number(prod.prob))
+            s = s .. string.format(", independent_probability = %s", format_number(prod.prob))
         end
         if prod.catalyst > 0 then
             s = s .. string.format(", ignored_by_productivity = %s, ignored_by_stats = %s", format_number(prod.catalyst), format_number(prod.catalyst))
