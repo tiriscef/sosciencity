@@ -4,6 +4,7 @@
 local Castes = require("constants.castes")
 local ScriptedProducts = require("constants.scripted-products")
 local DevMode = require("classes.dev-mode")
+local ProductionDataExport = require("classes.production-data-export")
 local Gui = require("classes.gui")
 local CityView = require("classes.guis.city-view")
 local Elements = require("classes.guis.elements")
@@ -2196,6 +2197,7 @@ if DevMode.companion_mod_active then
         run = function()
             export_full_progression("compact", false, nil)
             export_full_progression("detailed", false, nil)
+            ProductionDataExport.write("production-data.json", compute_min_packs_per_tech())
             log("SNAPSHOT DONE")
         end
     })
