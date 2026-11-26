@@ -378,13 +378,13 @@ local foods = {
     },
     {
         name = "raisins",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "raisins", count = 3, include_icon = true},
         spoil_ticks = 8 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "stockfish",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "stockfish", count = 3, include_icon = true},
         spoil_ticks = 8 * Time.hour,
         spoil_result = "expired-food"
     },
