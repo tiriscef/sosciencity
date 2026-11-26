@@ -294,13 +294,13 @@ local foods = {
     },
     {
         name = "fruit-salad",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "fruit-salad", count = 3, include_icon = true},
         spoil_ticks = 1 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "fishers-stew",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "fishers-stew", count = 3, include_icon = true},
         spoil_ticks = 1 * Time.hour,
         spoil_result = "expired-food"
     },
@@ -342,13 +342,13 @@ local foods = {
     },
     {
         name = "ignivern-curry-paste",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "ignivern-curry-paste", count = 3, include_icon = true},
         spoil_ticks = 2 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "offal-pate",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "offal-pate", count = 3, include_icon = true},
         spoil_ticks = 1 * Time.hour,
         spoil_result = "expired-food"
     },
@@ -366,13 +366,13 @@ local foods = {
     },
     {
         name = "liontooth-kimchi",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "liontooth-kimchi", count = 3, include_icon = true},
         spoil_ticks = 3 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "razha-miso",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "razha-miso", count = 3, include_icon = true},
         spoil_ticks = 4 * Time.hour,
         spoil_result = "expired-food"
     },
