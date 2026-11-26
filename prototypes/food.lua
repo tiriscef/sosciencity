@@ -354,13 +354,13 @@ local foods = {
     },
     {
         name = "fries",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "fries", count = 3, include_icon = true},
         spoil_ticks = 30 * Time.minute,
         spoil_result = "expired-food"
     },
     {
         name = "custard-tart",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "custard-tart", count = 3, include_icon = true},
         spoil_ticks = 1 * Time.hour,
         spoil_result = "expired-food"
     },
