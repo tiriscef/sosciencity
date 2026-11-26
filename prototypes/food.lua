@@ -318,25 +318,25 @@ local foods = {
     },
     {
         name = "smoked-meat",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "smoked-meat", count = 3, include_icon = true},
         spoil_ticks = 3 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "smoked-fish",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "smoked-fish", count = 3, include_icon = true},
         spoil_ticks = 3 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "smoked-birdsnake",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "smoked-birdsnake", count = 3, include_icon = true},
         spoil_ticks = 3 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "smoked-tofu",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "smoked-tofu", count = 3, include_icon = true},
         spoil_ticks = 3 * Time.hour,
         spoil_result = "expired-food"
     },
