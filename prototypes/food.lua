@@ -306,13 +306,13 @@ local foods = {
     },
     {
         name = "roast",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "roast", count = 3, include_icon = true},
         spoil_ticks = 1 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "mushroom-roast",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "mushroom-roast", count = 3, include_icon = true},
         spoil_ticks = 1 * Time.hour,
         spoil_result = "expired-food"
     },
