@@ -58,7 +58,7 @@ local biology_items = {
     },
     {
         name = "honeycomb",
-        use_placeholder_icon = true
+        sprite_variations = {name = "honeycomb", count = 3, include_icon = true}
     }
 }
 

@@ -391,23 +391,23 @@ local foods = {
     {
         -- no spoil time: honey keeps
         name = "honey",
-        use_placeholder_icon = true
+        sprite_variations = {name = "honey", count = 3, include_icon = true}
     },
     {
         name = "ortrot-syrup",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "ortrot-syrup", count = 3, include_icon = true},
         spoil_ticks = 4 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "tiriscefing-willow-syrup",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "tiriscefing-willow-syrup", count = 3, include_icon = true},
         spoil_ticks = 4 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "zetorn-syrup",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "zetorn-syrup", count = 3, include_icon = true},
         spoil_ticks = 4 * Time.hour,
         spoil_result = "expired-food"
     }
