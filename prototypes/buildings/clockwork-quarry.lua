@@ -27,6 +27,8 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "clockwork-quarry",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(2.55, 2.9, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "clockwork-quarry"},
     max_health = 200,

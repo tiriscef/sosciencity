@@ -31,6 +31,8 @@ local sprites = require("__sosciencity-graphics__.graphics.entity.algae-farm.spr
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "algae-farm",
+    circuit_connector = Tirislib.Entity.create_directional_circuit_connector({2.55, 1.9}, {1.55, 2.9}, {2.55, 1.9}, {1.55, 2.9}),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "algae-farm"},
     max_health = 200,

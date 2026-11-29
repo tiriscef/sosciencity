@@ -27,6 +27,8 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "computing-center",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(1.55, 1.9, 4),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/computing-center.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

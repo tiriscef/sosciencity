@@ -24,6 +24,8 @@ Sosciencity.Config.remove_quality_multipliers("foundry-hq")
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "foundry-hq",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(7.05, 5.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation", "not-rotatable"},
     minable = {mining_time = 0.5, result = "foundry-hq"},
     max_health = 200,

@@ -26,6 +26,8 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "natural-sciences-faculty",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(2.05, 2.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "natural-sciences-faculty"},
     max_health = 200,

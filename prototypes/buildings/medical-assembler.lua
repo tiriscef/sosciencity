@@ -28,6 +28,8 @@ local pipe_pictures = Tirislib.Entity.get_standard_pipe_pictures {"south"}
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "medical-assembler",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(1.05, 1.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "medical-assembler"},
     max_health = 200,

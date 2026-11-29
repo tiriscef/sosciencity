@@ -26,6 +26,8 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "phyto-gene-lab",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(2.55, 2.9, 4),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/phyto-gene-lab.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

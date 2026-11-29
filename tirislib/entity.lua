@@ -547,14 +547,8 @@ function Tirislib.Entity.create_smoke_visualisations(sources, defaults)
     return visualisations
 end
 
---- Creates the circuit_connector field for a building: the universal connector that vanilla chests use, mounted
---- on a south facing wall, at the given offset from the entity's center (in tiles).
---- @param x number
---- @param y number
---- @param direction_count integer? number of identical definitions; containers need 1 (default), storage tanks 4
---- @return CircuitConnectorDefinition[]
-function Tirislib.Entity.create_circuit_connector(x, y, direction_count)
-    local definition = circuit_connector_definitions.create_single(
+local function create_circuit_connector_definition(x, y)
+    return circuit_connector_definitions.create_single(
         universal_connector_template,
         {
             variation = 26,
@@ -563,10 +557,30 @@ function Tirislib.Entity.create_circuit_connector(x, y, direction_count)
             show_shadow = true
         }
     )
+end
 
+--- Creates the circuit_connector field for a building: the universal connector that vanilla chests use, mounted
+--- on a south facing wall, at the given offset from the entity's center (in tiles).
+--- @param x number
+--- @param y number
+--- @param direction_count integer? number of identical definitions; containers need 1 (default), storage tanks
+--- and crafting machines 4
+--- @return CircuitConnectorDefinition[]
+function Tirislib.Entity.create_circuit_connector(x, y, direction_count)
     local result = {}
     for i = 1, direction_count or 1 do
-        result[i] = i == 1 and definition or Tirislib.Tables.recursive_copy(definition)
+        result[i] = create_circuit_connector_definition(x, y)
+    end
+    return result
+end
+
+--- Creates the circuit_connector field for a building with a sprite per direction: one offset {x, y} per
+--- direction, in the order north, east, south, west.
+--- @return CircuitConnectorDefinition[]
+function Tirislib.Entity.create_directional_circuit_connector(north, east, south, west)
+    local result = {}
+    for i, offset in pairs {north, east, south, west} do
+        result[i] = create_circuit_connector_definition(offset[1], offset[2])
     end
     return result
 end

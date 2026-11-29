@@ -23,6 +23,8 @@ local pipe_pictures = Tirislib.Entity.get_standard_pipe_pictures {"south"}
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "farm",
+    circuit_connector = Tirislib.Entity.create_directional_circuit_connector({6.55, 2.9}, {2.55, 6.9}, {6.55, 2.9}, {2.55, 6.9}),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/farm.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

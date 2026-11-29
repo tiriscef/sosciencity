@@ -34,6 +34,8 @@ Tirislib.Entity.create {
     type = "assembling-machine",
     tall = true,
     name = "orchid-food-factory",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(11.05, 2.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation", "not-rotatable"},
     minable = {mining_time = 0.5, result = "orchid-food-factory"},
     max_health = 200,

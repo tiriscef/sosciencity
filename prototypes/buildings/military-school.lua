@@ -27,6 +27,8 @@ local sprites = require("__sosciencity-graphics__.graphics.entity.military-schoo
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "military-school",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(3.05, 3.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "military-school"},
     max_health = 200,

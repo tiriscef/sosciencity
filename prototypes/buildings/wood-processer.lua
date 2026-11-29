@@ -24,6 +24,8 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "furnace",
     name = "wood-processer",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(2.55, 1.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation", "not-rotatable"},
     minable = {mining_time = 0.5, result = "wood-processer"},
     max_health = 200,

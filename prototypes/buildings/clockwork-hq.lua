@@ -28,6 +28,8 @@ Sosciencity.Config.remove_quality_multipliers("clockwork-hq")
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "clockwork-hq",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(7.55, 6.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation", "not-rotatable"},
     minable = {mining_time = 0.5, result = "clockwork-hq"},
     max_health = 200,

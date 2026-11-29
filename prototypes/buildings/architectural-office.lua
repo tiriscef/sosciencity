@@ -28,6 +28,8 @@ Sosciencity.Config.remove_quality_multipliers("architectural-office")
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "architectural-office",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(1.55, 1.9, 4),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/architectural-office.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

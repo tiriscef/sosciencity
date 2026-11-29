@@ -24,6 +24,8 @@ Sosciencity.Config.remove_quality_multipliers("gunfire-hq")
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "gunfire-hq",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(5, 5.2, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation", "not-rotatable"},
     minable = {mining_time = 0.5, result = "gunfire-hq"},
     max_health = 200,

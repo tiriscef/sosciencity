@@ -33,6 +33,8 @@ local pipe_covers = Tirislib.Entity.get_standard_pipe_cover {"south"}
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "aquafarm",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(4.05, 4.4, 4),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/aquafarm.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

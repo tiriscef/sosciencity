@@ -24,6 +24,8 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "furnace",
     name = "slaughter-pit",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(0.55, 0.9, 4),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/slaughter-pit.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

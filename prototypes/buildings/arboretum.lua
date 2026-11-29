@@ -30,6 +30,8 @@ local pipe_covers = Tirislib.Entity.get_standard_pipe_cover {"south"}
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "arboretum",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(6.55, 6.9, 4),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/arboretum.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

@@ -27,6 +27,8 @@ Sosciencity.Config.remove_quality_multipliers("orchid-hq")
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "orchid-hq",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(1.8, 1.9, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation", "not-rotatable"},
     minable = {mining_time = 0.5, result = "orchid-hq"},
     max_health = 200,

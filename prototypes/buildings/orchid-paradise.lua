@@ -25,6 +25,8 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "orchid-paradise",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(2.55, 2.9, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "orchid-paradise"},
     max_health = 200,

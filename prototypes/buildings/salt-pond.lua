@@ -29,6 +29,8 @@ local sprite_height = 14
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "salt-pond",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(5.05, 5.4, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "salt-pond"},
     max_health = 200,

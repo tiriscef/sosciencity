@@ -29,6 +29,8 @@ local pipe_pictures = Tirislib.Entity.get_standard_pipe_pictures {"south"}
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "sosciencity-bioreactor",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(3.9, 3.85, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "sosciencity-bioreactor"},
     max_health = 200,

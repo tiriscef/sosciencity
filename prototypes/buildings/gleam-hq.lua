@@ -26,6 +26,8 @@ Sosciencity.Config.remove_quality_multipliers("gleam-hq")
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "gleam-hq",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(2.55, 2.9, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "gleam-hq"},
     max_health = 200,

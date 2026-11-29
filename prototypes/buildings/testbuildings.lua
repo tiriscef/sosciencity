@@ -216,6 +216,8 @@ local function create_test_assembling_machine(name, categories, energy_source)
     local entity = Tirislib.Entity.create {
         type = "assembling-machine",
         name = "test-" .. name,
+        circuit_connector = circuit_connector_definitions["assembling-machine"],
+        circuit_wire_max_distance = 13,
         icon = "__sosciencity-graphics__/graphics/icon/test-house.png",
         icon_size = 64,
         flags = {"placeable-neutral", "player-creation"},

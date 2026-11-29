@@ -23,6 +23,8 @@ local pipe_pictures = Tirislib.Entity.get_standard_pipe_pictures {"south"}
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "groundwater-pump",
+    circuit_connector = Tirislib.Entity.create_directional_circuit_connector({0.55, 0.9}, {0.55, 0.9}, {0.55, 0.9}, {0.55, 0.9}),
+    circuit_wire_max_distance = 13,
     icon = "__sosciencity-graphics__/graphics/icon/groundwater-pump.png",
     icon_size = 64,
     flags = {"placeable-neutral", "player-creation"},

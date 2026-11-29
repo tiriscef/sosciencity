@@ -26,6 +26,8 @@ local pipe_pictures = Tirislib.Entity.get_standard_pipe_pictures {"south"}
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "electric-water-heater",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(0.55, 0.9, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "electric-water-heater"},
     max_health = 200,

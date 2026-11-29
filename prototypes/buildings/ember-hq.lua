@@ -25,6 +25,8 @@ Tirislib.Entity.create {
     type = "assembling-machine",
     tall = true,
     name = "ember-hq",
+    circuit_connector = Tirislib.Entity.create_circuit_connector(4, 4.3, 4),
+    circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "ember-hq"},
     max_health = 200,
