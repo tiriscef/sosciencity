@@ -253,7 +253,7 @@ local housing_prototype_details = {
     },
     ["spring-house"] = {
         picture = Tirislib.Entity.create_standard_picture {
-            path = "__sosciencity-graphics__/graphics/entity/summer-house/summer-house",
+            path = "__sosciencity-graphics__/graphics/entity/spring-house/spring-house",
             width = 13,
             height = 9,
             shift = {1.5, 0.6},
@@ -267,7 +267,7 @@ local housing_prototype_details = {
     },
     ["summer-house"] = {
         picture = Tirislib.Entity.create_standard_picture {
-            path = "__sosciencity-graphics__/graphics/entity/spring-house/spring-house",
+            path = "__sosciencity-graphics__/graphics/entity/summer-house/summer-house",
             width = 16,
             height = 14,
             shift = {1.7, 0.0},
