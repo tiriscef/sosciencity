@@ -346,6 +346,7 @@ local function derive_fields_from_product(prototype, product_entry, localised_na
             )
         end
         prototype.main_product = product.name
+        -- the game takes the icon from the main product, but the name only when it has the recipe's name
         prototype.localised_name = product:get_localised_name()
     end
 end

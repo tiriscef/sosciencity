@@ -788,22 +788,79 @@ Tirislib.Testing.add_test_case(
 )
 
 ---------------------------------------------------------------------------------------------------
--- << copy_localisation_from_item, copy_icon_from_item >>
+-- << get_main_product, get_localised_name, get_localised_description >>
 
 Tirislib.Testing.add_test_case(
-    "Recipe:copy_localisation_from_item copies name and description",
+    "Recipe:get_localised_name takes the name of a main product with the recipe's name",
     "lib.recipe",
     function()
-        create_test_item("test-r-loc-item")
-        local recipe = create_recipe("test-r-loc")
-        recipe:copy_localisation_from_item("test-r-loc-item")
+        create_test_item("test-r-locname-same")
+        local recipe = create_recipe("test-r-locname-same", {main_product = "test-r-locname-same"})
+        recipe:add_new_result("test-r-locname-same", 1)
 
-        Assert.not_nil(recipe.localised_name)
-        Assert.not_nil(recipe.localised_description)
+        Assert.equals(recipe:get_localised_name(), {"item-name.test-r-locname-same"})
+        Assert.is_nil(recipe.localised_name, "doesn't store the name")
     end,
     setup,
     teardown
 )
+
+Tirislib.Testing.add_test_case(
+    "Recipe:get_localised_name ignores a main product with another name",
+    "lib.recipe",
+    function()
+        local recipe = create_recipe("test-r-locname-single")
+
+        Assert.equals(recipe:get_localised_name(), {"recipe-name.test-r-locname-single"})
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "Recipe:get_localised_name falls back to recipe-name without a main product",
+    "lib.recipe",
+    function()
+        local empty = create_recipe("test-r-locname-empty", {main_product = ""})
+        Assert.equals(empty:get_localised_name(), {"recipe-name.test-r-locname-empty"})
+
+        create_test_item("test-r-locname-second")
+        local several = create_recipe("test-r-locname-several")
+        several:add_new_result("test-r-locname-second", 1)
+        Assert.equals(several:get_localised_name(), {"recipe-name.test-r-locname-several"})
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "Recipe:get_localised_name prefers the recipe's own name",
+    "lib.recipe",
+    function()
+        local recipe = create_recipe("test-r-locname-own", {localised_name = {"own-name"}})
+
+        Assert.equals(recipe:get_localised_name(), {"own-name"})
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "Recipe:get_localised_description never takes the main product's description",
+    "lib.recipe",
+    function()
+        local recipe = create_recipe("test-r-locdesc")
+        Assert.equals(recipe:get_localised_description(), {"recipe-description.test-r-locdesc"})
+
+        local own = create_recipe("test-r-locdesc-own", {localised_description = {"own-desc"}})
+        Assert.equals(own:get_localised_description(), {"own-desc"})
+    end,
+    setup,
+    teardown
+)
+
+---------------------------------------------------------------------------------------------------
+-- << copy_icon_from_item >>
 
 Tirislib.Testing.add_test_case(
     "Recipe:copy_icon_from_item copies icon fields",

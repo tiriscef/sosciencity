@@ -175,22 +175,55 @@ function Tirislib.Recipe:get_field(field)
     return self[field] ~= nil and self[field] or default_values[field]
 end
 
---- Copies the localisation of the item with the given name to this RecipePrototype.
---- @param item_name string
---- @return RecipePrototype itself
-function Tirislib.Recipe:copy_localisation_from_item(item_name)
-    if not item_name then
-        item_name = self.name
+--- Returns the item or fluid prototype whose icon the game uses for this recipe: the main_product,
+--- or the single result when main_product isn't set. An empty main_product means the recipe has none.
+--- @return BasePrototype?
+function Tirislib.Recipe:get_main_product()
+    local main_product = self.main_product
+    if main_product == "" then
+        return nil
     end
 
-    local item, found = Tirislib.Item.get_by_name(item_name)
-
-    if found then
-        self.localised_name = item:get_localised_name()
-        self.localised_description = item:get_localised_description()
+    local entry
+    if main_product then
+        for _, result in Tirislib.Recipe.iterate_results(self) do
+            if result.name == main_product then
+                entry = result
+                break
+            end
+        end
+    elseif self.results and #self.results == 1 then
+        entry = self.results[1]
     end
 
-    return self
+    if not entry then
+        return nil
+    end
+    local product, found = (entry.type == "fluid" and Tirislib.Fluid or Tirislib.Item).get_by_name(entry.name)
+    return found and product or nil
+end
+
+--- Returns the name the game shows for this recipe: its own, else the one of its main product if that has the
+--- recipe's name, else the recipe-name key. The game doesn't take the name of a main product with another name.
+--- @return locale
+function Tirislib.Recipe:get_localised_name()
+    if self.localised_name then
+        return self.localised_name
+    end
+    local product = Tirislib.Recipe.get_main_product(self)
+    if product and product.name == self.name then
+        return product:get_localised_name()
+    end
+    return {"recipe-name." .. self.name}
+end
+
+--- Returns the recipe's own description, else the recipe-description key.<br>
+--- Never the main product's: the game shows that one below the recipe's anyway. The default key often doesn't
+--- exist, and the game then drops the whole description, including anything combined with it. Wrap combinations
+--- in a "?" fallback.
+--- @return locale
+function Tirislib.Recipe:get_localised_description()
+    return self.localised_description or {"recipe-description." .. self.name}
 end
 
 --- Copies the icon of the item with the given name to this RecipePrototype.
