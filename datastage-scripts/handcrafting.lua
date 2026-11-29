@@ -3,9 +3,9 @@ for _, recipe in Tirislib.Recipe.iterate() do
     -- can't be automated, which wouldn't hold if the recipe also belongs to an automatable category.
     local categories = recipe.categories
     if categories and #categories == 1 and categories[1] == "sosciencity-handcrafting" then
-        local original_description = recipe.localised_description or {"recipe-description." .. recipe.name}
-
-        recipe.localised_description = {"", original_description, "\n", {"sosciencity-util.handcrafting"}}
+        -- most recipes have no description of their own, and a missing key would hide the note too
+        local note = {"sosciencity-util.handcrafting"}
+        recipe.localised_description = {"?", {"", recipe:get_localised_description(), "\n", note}, note}
 
         recipe:add_category_layer("handcrafting")
     end
