@@ -85,6 +85,7 @@ Tirislib.Testing.add_parameterized_test_case(
     "integration|integration.settings",
     {
         {"sosciencity-allow-tiriscef", false},
+        {"sosciencity-allow-tiriscef-banter", false},
         {"sosciencity-penalty-module", false},
         {"sosciencity-start-clockwork-points", 0},
         {"sosciencity-start-clockwork-points", 100000},
@@ -114,6 +115,37 @@ Tirislib.Testing.add_test_case(
         Assert.does_not_throw(function()
             Communication.say_random_variant("roadkill")
         end)
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "tiriscef doesn't banter while banter is disabled",
+    "integration|integration.settings",
+    function()
+        set_setting("sosciencity-allow-tiriscef-banter", false)
+        storage.past_banter = {}
+        storage.past_banter_index = 1
+
+        Communication.useless_banter()
+
+        Assert.is_table_empty(storage.past_banter)
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "tiriscef banters while banter is enabled",
+    "integration|integration.settings",
+    function()
+        storage.past_banter = {}
+        storage.past_banter_index = 1
+
+        Communication.useless_banter()
+
+        Assert.equals(#storage.past_banter, 1)
     end,
     setup,
     teardown

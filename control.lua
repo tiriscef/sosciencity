@@ -305,6 +305,7 @@ local function update_settings(event)
     storage.starting_clockwork_points = settings.global["sosciencity-start-clockwork-points"].value
 
     storage.tiriscef = settings.global["sosciencity-allow-tiriscef"].value
+    storage.tiriscef_banter = settings.global["sosciencity-allow-tiriscef-banter"].value
 
     storage.auto_naming_enabled = settings.global["sosciencity-auto-naming"].value
 
@@ -567,6 +568,9 @@ local function on_configuration_change()
 
     Statistics.migrate()
     Communication.migrate()
+
+    -- settings added in an update don't fire on_runtime_mod_setting_changed, so read them all again
+    update_settings()
 end
 
 local function on_player_created(event)

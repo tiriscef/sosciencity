@@ -58,6 +58,13 @@ data:extend {
         default_value = true
     },
     {
+        type = "bool-setting",
+        name = "sosciencity-allow-tiriscef-banter",
+        order = "baab",
+        setting_type = "runtime-global",
+        default_value = true
+    },
+    {
         type = "int-setting",
         name = "sosciencity-entity-updates-per-cycle",
         order = "zaa",

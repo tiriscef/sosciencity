@@ -26,6 +26,8 @@ local Communication = {}
 
     storage.(tiriscef): bool (if they are enabled)
 
+    storage.(tiriscef)_banter: bool (if they are allowed to banter)
+
     storage.reports: table
         [name]: table
 
@@ -79,6 +81,8 @@ local Table = Tirislib.Tables
 
 local speakers
 local allowed_speakers
+--- speakers that are allowed to banter, subset of speakers
+local banter_speakers
 
 local random = math.random
 local pick_random_subtable_weighted_by_key = Table.pick_random_subtable_weighted_by_key
@@ -91,13 +95,15 @@ local sum = Table.sum
 
 local function generate_speakers_list()
     allowed_speakers = {}
+    banter_speakers = {}
+    speakers = {}
+
     if storage.tiriscef then
         allowed_speakers[#allowed_speakers + 1] = "tiriscef."
-    end
-
-    speakers = {}
-    for _, speaker_name in pairs(allowed_speakers) do
-        speakers[speaker_name] = Speakers[speaker_name]
+        speakers["tiriscef."] = Speakers["tiriscef."]
+        if storage.tiriscef_banter then
+            banter_speakers["tiriscef."] = Speakers["tiriscef."]
+        end
     end
 end
 
@@ -288,14 +294,14 @@ function Communication.say_welcome(player)
 end
 
 function Communication.useless_banter()
-    if #allowed_speakers == 0 then
+    if next(banter_speakers) == nil then
         return
     end
 
     -- pick a random speaker and line until we found a line that wasn't used recently
     local speaker_name, speaker, line, line_index
     repeat
-        speaker_name, speaker = pick_random_subtable_weighted_by_key(speakers, "b")
+        speaker_name, speaker = pick_random_subtable_weighted_by_key(banter_speakers, "b")
         line = random(speaker.b)
         line_index = line + speaker.index
     until not Table.contains(storage.past_banter, line_index)
