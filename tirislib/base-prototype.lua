@@ -247,6 +247,19 @@ local function own_locale(self, field, getter_name)
     return self[field]
 end
 
+--- Returns the prototype's own description table. If it had none, stores the getter's result (usually the
+--- default key) together with the separator in a "?" fallback: the game drops a whole localised string when a
+--- key in it is missing, and there's no way to check for that in the data stage. Without the key, the base and
+--- the separator resolve to nothing, and only what is added stays.
+local function own_description(self, separator, separator_first)
+    if not self.localised_description then
+        local base = Tirislib.Tables.recursive_copy(self:get_localised_description())
+        local present = separator_first and {"", separator, base} or {"", base, separator}
+        self.localised_description = {"", {"?", present, ""}}
+    end
+    return self.localised_description
+end
+
 --- Appends the given elements to the localised name. Stores the default name first if there was none.
 --- Needs a subclass with get_localised_name.
 --- @return BasePrototype itself
@@ -263,18 +276,37 @@ function Tirislib.BasePrototype:prepend_localised_name(...)
     return self
 end
 
---- Appends the given elements to the localised description. Stores the default description first if there was none.
+--- Appends the given elements to the localised description, after the separator. If the prototype had no
+--- description of its own, the default one might not exist: then the separator is left out as well.
 --- Needs a subclass with get_localised_description.
+--- @param separator string|locale between the description and the elements, e.g. "\n\n"
 --- @return BasePrototype itself
-function Tirislib.BasePrototype:append_localised_description(...)
-    Tirislib.Locales.append(own_locale(self, "localised_description", "get_localised_description"), ...)
+function Tirislib.BasePrototype:append_localised_description(separator, ...)
+    local had_own = self.localised_description ~= nil
+    local locale = own_description(self, separator, false)
+    if had_own then
+        Tirislib.Locales.append(locale, separator, ...)
+    else
+        Tirislib.Locales.append(locale, ...)
+    end
     return self
 end
 
---- Prepends the given elements to the localised description. Stores the default description first if there was
---- none. Needs a subclass with get_localised_description.
+--- Prepends the given elements to the localised description, before the separator. If the prototype had no
+--- description of its own, the default one might not exist: then the separator is left out as well.
+--- Needs a subclass with get_localised_description.
+--- @param separator string|locale between the elements and the description, e.g. "\n\n"
 --- @return BasePrototype itself
-function Tirislib.BasePrototype:prepend_localised_description(...)
-    Tirislib.Locales.prepend(own_locale(self, "localised_description", "get_localised_description"), ...)
+function Tirislib.BasePrototype:prepend_localised_description(separator, ...)
+    local had_own = self.localised_description ~= nil
+    local locale = own_description(self, separator, true)
+    if had_own then
+        -- the separator goes between the prepended elements and the old description
+        local elements = {...}
+        elements[#elements + 1] = separator
+        Tirislib.Locales.prepend(locale, table.unpack(elements))
+    else
+        Tirislib.Locales.prepend(locale, ...)
+    end
     return self
 end

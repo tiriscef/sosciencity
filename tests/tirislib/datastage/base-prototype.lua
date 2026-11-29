@@ -183,57 +183,114 @@ local function locale_teardown()
 end
 
 Tirislib.Testing.add_test_case(
-    "BasePrototype:append_localised_description stores the default description with the appended elements",
+    "BasePrototype:append_localised_description puts the default description and the separator in a fallback",
     "lib.base-prototype",
     function()
         local tech = create_locale_tech("test-tech-append-default")
 
         tech:append_localised_description("\n", {"extra"})
 
-        Assert.equals(tech.localised_description, {"", {"technology-description.test-tech-append-default"}, "\n", {"extra"}})
+        Assert.equals(
+            tech.localised_description,
+            {"", {"?", {"", {"technology-description.test-tech-append-default"}, "\n"}, ""}, {"extra"}}
+        )
     end,
     locale_setup,
     locale_teardown
 )
 
 Tirislib.Testing.add_test_case(
-    "BasePrototype:append_localised_description appends to an explicit description",
+    "BasePrototype:append_localised_description appends the separator and elements to an explicit description",
     "lib.base-prototype",
     function()
         local tech = create_locale_tech("test-tech-append-explicit", {localised_description = {"custom"}})
 
-        tech:append_localised_description({"extra"})
+        tech:append_localised_description("\n", {"extra"})
 
-        Assert.equals(tech.localised_description, {"", {"custom"}, {"extra"}})
+        Assert.equals(tech.localised_description, {"", {"custom"}, "\n", {"extra"}})
     end,
     locale_setup,
     locale_teardown
 )
 
 Tirislib.Testing.add_test_case(
-    "BasePrototype:append_localised_description appends repeatedly",
+    "BasePrototype:append_localised_description keeps the separators of later appends outside the fallback",
     "lib.base-prototype",
     function()
         local tech = create_locale_tech("test-tech-append-twice")
 
-        tech:append_localised_description({"first"})
-        tech:append_localised_description({"second"})
+        tech:append_localised_description("\n", {"first"})
+        tech:append_localised_description("\n\n", {"second"})
 
-        Assert.equals(tech.localised_description, {"", {"technology-description.test-tech-append-twice"}, {"first"}, {"second"}})
+        Assert.equals(
+            tech.localised_description,
+            {"", {"?", {"", {"technology-description.test-tech-append-twice"}, "\n"}, ""}, {"first"}, "\n\n", {"second"}}
+        )
     end,
     locale_setup,
     locale_teardown
 )
 
 Tirislib.Testing.add_test_case(
-    "BasePrototype:prepend_localised_description stores the default description after the prepended elements",
+    "BasePrototype:prepend_localised_description puts the separator and the default description in a fallback",
     "lib.base-prototype",
     function()
         local tech = create_locale_tech("test-tech-prepend-default")
 
-        tech:prepend_localised_description({"before"}, "\n")
+        tech:prepend_localised_description("\n", {"before"})
 
-        Assert.equals(tech.localised_description, {"", {"before"}, "\n", {"technology-description.test-tech-prepend-default"}})
+        Assert.equals(
+            tech.localised_description,
+            {"", {"before"}, {"?", {"", "\n", {"technology-description.test-tech-prepend-default"}}, ""}}
+        )
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:prepend_localised_description puts the separator before an explicit description",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-prepend-explicit", {localised_description = {"custom"}})
+
+        tech:prepend_localised_description("\n", {"before"}, {"also-before"})
+
+        Assert.equals(tech.localised_description, {"", {"before"}, {"also-before"}, "\n", {"custom"}})
+    end,
+    locale_setup,
+    locale_teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "BasePrototype:append_localised_description stays within the parameter limit",
+    "lib.base-prototype",
+    function()
+        local tech = create_locale_tech("test-tech-append-many")
+
+        for i = 1, 30 do
+            tech:append_localised_description("\n", {"line-" .. i})
+        end
+
+        Assert.less_than(#tech.localised_description, 22)
+
+        -- shortening moves the elements into "" subtables, the fallback as a whole
+        local function find_fallback(locale)
+            if locale[1] == "?" then
+                return locale
+            end
+            for _, element in pairs(locale) do
+                local found = type(element) == "table" and find_fallback(element)
+                if found then
+                    return found
+                end
+            end
+        end
+        Assert.equals(
+            find_fallback(tech.localised_description),
+            {"?", {"", {"technology-description.test-tech-append-many"}, "\n"}, ""},
+            "the fallback stays intact"
+        )
     end,
     locale_setup,
     locale_teardown
@@ -260,7 +317,7 @@ Tirislib.Testing.add_test_case(
     function()
         local tech = create_locale_tech("test-tech-append-chain")
 
-        Assert.equals(tech:append_localised_description({"extra"}), tech)
+        Assert.equals(tech:append_localised_description("\n", {"extra"}), tech)
     end,
     locale_setup,
     locale_teardown
@@ -284,9 +341,9 @@ Tirislib.Testing.add_test_case(
             place_result = "test-locale-entity"
         }
 
-        item:append_localised_description({"extra"})
+        item:append_localised_description("\n", {"extra"})
 
-        Assert.equals(item.localised_description, {"", {"custom-entity-description"}, {"extra"}})
+        Assert.equals(item.localised_description, {"", {"?", {"", {"custom-entity-description"}, "\n"}, ""}, {"extra"}})
         Assert.equals(data.raw["simple-entity"]["test-locale-entity"].localised_description, {"custom-entity-description"})
     end,
     locale_setup,
