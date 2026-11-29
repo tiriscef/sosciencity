@@ -39,8 +39,7 @@ Tirislib.Entity.create {
     open_sound = {filename = "__base__/sound/machine-open.ogg", volume = 0.85},
     close_sound = {filename = "__base__/sound/machine-close.ogg", volume = 0.75},
     picture = Tirislib.Entity.create_picture_from_sprite_data(sprites.static),
-    circuit_wire_connection_point = circuit_connector_definitions["chest"].points, -- TODO think about something for them
-    circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
+    circuit_connector = Tirislib.Entity.create_circuit_connector(3.55, 2.9),
     circuit_wire_max_distance = 13
 }:set_size(9, 7):copy_icon_from_item()
 Sosciencity.configure_building("psych-ward")

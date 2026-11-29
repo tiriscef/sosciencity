@@ -80,8 +80,7 @@ Tirislib.Entity.create {
     },
     flow_length_in_ticks = 360,
     window_bounding_box = Tirislib.Entity.get_selection_box(0, 0),
-    circuit_wire_connection_points = circuit_connector_definitions["storage-tank"].points,
-    circuit_connector_sprites = circuit_connector_definitions["storage-tank"].sprites,
+    circuit_connector = Tirislib.Entity.create_circuit_connector(1.0, 0.6, 4),
     circuit_wire_max_distance = 13
 }:set_size(size_x, size_y)
 

@@ -547,6 +547,30 @@ function Tirislib.Entity.create_smoke_visualisations(sources, defaults)
     return visualisations
 end
 
+--- Creates the circuit_connector field for a building: the universal connector that vanilla chests use, mounted
+--- on a south facing wall, at the given offset from the entity's center (in tiles).
+--- @param x number
+--- @param y number
+--- @param direction_count integer? number of identical definitions; containers need 1 (default), storage tanks 4
+--- @return CircuitConnectorDefinition[]
+function Tirislib.Entity.create_circuit_connector(x, y, direction_count)
+    local definition = circuit_connector_definitions.create_single(
+        universal_connector_template,
+        {
+            variation = 26,
+            main_offset = {x, y},
+            shadow_offset = {x + 4.5 / 32, y + 2 / 32},
+            show_shadow = true
+        }
+    )
+
+    local result = {}
+    for i = 1, direction_count or 1 do
+        result[i] = i == 1 and definition or Tirislib.Tables.recursive_copy(definition)
+    end
+    return result
+end
+
 --- Creates a picture from the static part of a sprite-data.lua, for entities that take a Sprite
 --- instead of an Animation (e.g. containers). Uses the first frame of every map.
 --- @param part table

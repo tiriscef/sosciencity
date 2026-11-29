@@ -81,8 +81,7 @@ local function create_entity(name, tint, fields)
             lightmap = true,
             mask_tint = tint
         },
-        circuit_wire_connection_point = circuit_connector_definitions["chest"].points, -- TODO think about something for them
-        circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
+        circuit_connector = Tirislib.Entity.create_circuit_connector(2.05, 2.4),
         circuit_wire_max_distance = 13
     }
     for key, value in pairs(fields or {}) do

@@ -43,8 +43,7 @@ Tirislib.Entity.create {
         shift = {1.0, 0.0},
         shadowmap = true
     },
-    circuit_wire_connection_point = circuit_connector_definitions["chest"].points, -- TODO think about something for them
-    circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
+    circuit_connector = Tirislib.Entity.create_circuit_connector(0.95, 0.75),
     circuit_wire_max_distance = 13
 }:set_size(3, 3)
 Sosciencity.configure_building("composting-silo-output")

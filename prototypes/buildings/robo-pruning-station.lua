@@ -44,8 +44,7 @@ Tirislib.Entity.create {
         shadowmap = true,
         glow = true
     },
-    circuit_wire_connection_point = circuit_connector_definitions["chest"].points, -- TODO think about something for them
-    circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
+    circuit_connector = Tirislib.Entity.create_circuit_connector(1.55, 0.9),
     circuit_wire_max_distance = 13,
     working_sound = { -- the one of the vanilla roboports
         sound = {filename = "__base__/sound/roboport-working.ogg", volume = 0.4, audible_distance_modifier = 0.75},

@@ -55,8 +55,7 @@ Tirislib.Entity.create {
             }
         }
     },
-    circuit_wire_connection_point = circuit_connector_definitions["chest"].points, -- TODO think about something for them
-    circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
+    circuit_connector = Tirislib.Entity.create_circuit_connector(1.05, 1.4),
     circuit_wire_max_distance = 13
 }:set_size(4, 4)
 

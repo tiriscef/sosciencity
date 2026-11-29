@@ -45,8 +45,7 @@ Tirislib.Entity.create {
         shadowmap = true,
         glow = true
     },
-    circuit_wire_connection_point = circuit_connector_definitions["chest"].points,
-    circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
+    circuit_connector = Tirislib.Entity.create_circuit_connector(0.55, 0.9),
     circuit_wire_max_distance = 13
 }:set_size(3, 3):copy_icon_from_item()
 Sosciencity.configure_building("tree-tapper")

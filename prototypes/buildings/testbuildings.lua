@@ -37,8 +37,7 @@ local function create_test_container(name)
             height = 192,
             scale = 0.5
         },
-        circuit_wire_connection_point = circuit_connector_definitions["chest"].points,
-        circuit_connector_sprites = circuit_connector_definitions["chest"].sprites,
+        circuit_connector = circuit_connector_definitions["chest"],
         circuit_wire_max_distance = 13,
         localised_name = full_name
     }:set_size(3, 3)
