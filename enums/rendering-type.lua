@@ -19,5 +19,8 @@ RenderingType.no_workers_map = 13
 RenderingType.breakdown_warning_map = 14
 RenderingType.strike_warning_map = 15
 RenderingType.full_strike_warning_map = 16
+RenderingType.daytime_visualisation = 17
+RenderingType.daytime_visualisation_glow = 18
+RenderingType.daytime_visualisation_light = 19
 
 return RenderingType

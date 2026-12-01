@@ -24,6 +24,7 @@ local Building = {}
 --- @field taps integer? how many taps a tree tapper works at full performance
 --- @field forage_needed number? forage an apiary needs to work at full speed
 --- @field forage number? forage a farm offers to the apiaries in range while it grows something, shared by all of them; absent means bees find nothing there
+--- @field daytime_visualisation DaytimeVisualisationDefinition? a sprite or animation on top of the building that changes with the daytime
 
 --- Definition table for a building's workforce
 --- @class WorkforceDefinition
@@ -41,6 +42,15 @@ local Building = {}
 --- @class RecipeVisualisationDefinition
 --- @field default string variant shown when no recipe is set or the recipe has no variant of its own
 --- @field by_recipe table<string, string> recipe name -> variant
+
+--- A sprite or animation on top of the building that changes with the daytime of its surface. The day is split into
+--- equal slices, one variant each. The prototypes come from Sosciencity.create_daytime_visualisation.
+--- @class DaytimeVisualisationDefinition
+--- @field variants integer number of variants; variant 0 starts at noon (daytime 0)
+--- @field interval integer ticks between two checks for a new variant (a script.on_nth_tick, so not 10: the update cycle has it)
+--- @field count_down boolean? the variants follow each other in descending order
+--- @field animation_speed number? frames per tick: animations if set, otherwise sprites
+--- @field half_cycle_offset integer? the variants cover half a cycle: each time they wrap around, the animation jumps by this many frames
 
 --- The standard range for connections where the huwans are supposed to walk to the entity.
 local range_by_foot = 50
@@ -437,7 +447,15 @@ Building.values = {
             disease_frequency_fully_staffed = 0.01 * Unit.per_minute,
             happiness_weight = 1
         },
-        result_caste = Type.foundry
+        result_caste = Type.foundry,
+        -- the Foucault pendulum: the bob passes the centre every 120 ticks, at the same frame in every variant
+        daytime_visualisation = {
+            variants = 16,
+            interval = 120,
+            count_down = true,
+            animation_speed = 0.4,
+            half_cycle_offset = 48
+        }
     },
     ["nightclub"] = {
         type = Type.nightclub,
@@ -617,6 +635,15 @@ Building.values = {
         type = Type.dumpster,
         range = 42,
         eei = true
+    },
+    -- only variant 0 has a lightmap
+    ["test-daytime-sprite"] = {
+        type = Type.dumpster,
+        range = 42,
+        daytime_visualisation = {
+            variants = 4,
+            interval = 60
+        }
     },
     ["test-market"] = {
         type = Type.market,
@@ -945,6 +972,15 @@ function Building.get_recipe_visualisation_variants(visualisation)
         variants[variant] = true
     end
     return variants
+end
+
+--- Name of the sprite or animation prototype that shows the given map of a daytime visualisation variant.
+--- @param building string entity name
+--- @param variant integer 0-based
+--- @param map string key of Building.recipe_visualisation_maps
+--- @return string
+function Building.get_daytime_visualisation_name(building, variant, map)
+    return string.format("%s-daytime-%02d%s", building, variant, Building.recipe_visualisation_maps[map].suffix)
 end
 
 --- Returns the Custom Building specification of this entry or an empty table if this entry isn't an actual Custom Building.

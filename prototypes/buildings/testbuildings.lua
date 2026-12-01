@@ -62,6 +62,24 @@ create_test_container("general-ward-no-workforce")
 create_test_container("upbringing-station")
 create_test_container("egg-collector")
 create_test_container("dumpster")
+
+create_test_container("daytime-sprite")
+do
+    local function placeholder_sheet()
+        return {
+            filenames = {"__sosciencity-graphics__/graphics/entity/placeholder.png"},
+            width = 192,
+            height = 192,
+            shift = {0, 0}
+        }
+    end
+    local parts = {}
+    for variant = 1, 4 do
+        parts[variant] = {maps = {diffuse = placeholder_sheet()}}
+    end
+    parts[1].maps.lightmap = placeholder_sheet()
+    Sosciencity.create_daytime_visualisation("test-daytime-sprite", parts)
+end
 create_test_container("fertilization-station")
 create_test_container("pruning-station")
 create_test_container("tree-tapper")

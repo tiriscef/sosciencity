@@ -168,3 +168,58 @@ function Sosciencity.configure_building(name, def)
         Sosciencity.Config.add_eei(name)
     end
 end
+
+--- Creates the sprite or animation prototypes of a building's daytime visualisation, one per variant and map.
+--- @param name string entity name with a daytime_visualisation in constants/buildings.lua
+--- @param parts table[] one sprite-data part per variant, variant 0 first
+function Sosciencity.create_daytime_visualisation(name, parts)
+    local visualisation = Building.values[name].daytime_visualisation
+    local animated = visualisation.animation_speed ~= nil
+    local function fail(message)
+        error("Sosciencity.create_daytime_visualisation: " .. name .. ": " .. message)
+    end
+
+    if not visualisation.interval then
+        fail("no interval")
+    end
+    if #parts ~= visualisation.variants then
+        fail(#parts .. " parts for " .. visualisation.variants .. " variants")
+    end
+
+    for index, part in pairs(parts) do
+        if animated then
+            if math.abs(part.animation_speed - visualisation.animation_speed) > 1e-9 then
+                fail("the sprites' animation_speed doesn't match the definition's")
+            end
+            local loop = part.frame_sequence and #part.frame_sequence or part.frame_count
+            if visualisation.half_cycle_offset and loop ~= 2 * visualisation.half_cycle_offset then
+                fail("half_cycle_offset isn't half the loop")
+            end
+        end
+
+        for map, sheet in pairs(part.maps) do
+            if Building.recipe_visualisation_maps[map] then
+                local prototype
+                if animated then
+                    -- the render object sets the speed and how the map is drawn
+                    prototype = Tirislib.Entity.create_animation_from_sprite_data(part, {map}).layers[1]
+                    prototype.draw_as_light = nil
+                    prototype.draw_as_glow = nil
+                    prototype.animation_speed = nil
+                    prototype.type = "animation"
+                else
+                    prototype = {
+                        type = "sprite",
+                        filename = sheet.filenames[1],
+                        width = sheet.width,
+                        height = sheet.height,
+                        shift = sheet.shift,
+                        scale = 0.5
+                    }
+                end
+                prototype.name = Building.get_daytime_visualisation_name(name, index - 1, map)
+                Tirislib.Prototype.create(prototype)
+            end
+        end
+    end
+end

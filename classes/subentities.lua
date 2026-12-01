@@ -27,6 +27,7 @@ local Buildings = require("constants.buildings")
 local get_building_details = Buildings.get
 local get_recipe_visualisation_sprite = Buildings.get_recipe_visualisation_sprite
 local recipe_visualisation_maps = Buildings.recipe_visualisation_maps
+local get_daytime_visualisation_name = Buildings.get_daytime_visualisation_name
 
 local max = math.max
 local get_subtbl = Tirislib.Tables.get_subtbl
@@ -257,6 +258,77 @@ function Subentities.update_recipe_visualisation(entry, visualisation)
                 renders[render_type] =
                     rendering.draw_sprite {
                     sprite = sprite,
+                    target = entity,
+                    surface = entity.surface,
+                    render_layer = "object",
+                    light_mode = recipe_visualisation_maps[map].light_mode
+                }
+            end
+        elseif render then
+            if render.valid then
+                render.destroy()
+            end
+            renders[render_type] = nil
+        end
+    end
+end
+
+local daytime_visualisation_renderings = {
+    diffuse = RenderingType.daytime_visualisation,
+    glow = RenderingType.daytime_visualisation_glow,
+    lightmap = RenderingType.daytime_visualisation_light
+}
+
+--- Animation path -> whether the animation exists. Variants don't need every map.
+local animation_exists = {}
+
+local function has_animation(path)
+    local exists = animation_exists[path]
+    if exists == nil then
+        exists = helpers.is_valid_animation_path(path)
+        animation_exists[path] = exists
+    end
+    return exists
+end
+
+--- Draws the given variant of the building's daytime visualisation, one render object per map the variant has.
+--- Existing render objects only swap their sprite or animation.
+--- @param entry Entry
+--- @param visualisation DaytimeVisualisationDefinition
+--- @param variant integer
+--- @param offset integer animation offset in frames (ignored for sprites)
+function Subentities.update_daytime_visualisation(entry, visualisation, variant, offset)
+    local entity = entry[EK.entity]
+    local renders = get_subtbl(entry, EK.attached_renderings)
+    local animated = visualisation.animation_speed ~= nil
+
+    for map, render_type in pairs(daytime_visualisation_renderings) do
+        local name = get_daytime_visualisation_name(entry[EK.name], variant, map)
+        local render = renders[render_type]
+
+        if animated and has_animation(name) then
+            if render and render.valid then
+                render.animation = name
+                render.animation_offset = offset
+            else
+                renders[render_type] =
+                    rendering.draw_animation {
+                    animation = name,
+                    animation_speed = visualisation.animation_speed,
+                    animation_offset = offset,
+                    target = entity,
+                    surface = entity.surface,
+                    render_layer = "object",
+                    light_mode = recipe_visualisation_maps[map].light_mode
+                }
+            end
+        elseif not animated and has_sprite(name) then
+            if render and render.valid then
+                render.sprite = name
+            else
+                renders[render_type] =
+                    rendering.draw_sprite {
+                    sprite = name,
                     target = entity,
                     surface = entity.surface,
                     render_layer = "object",

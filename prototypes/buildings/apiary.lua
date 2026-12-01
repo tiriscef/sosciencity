@@ -1,9 +1,6 @@
 local sprites = require("__sosciencity-graphics__.graphics.entity.apiary.sprite-data")
 
--- one loop of the rig in displayed frames: visual state durations count animation frames, like vanilla's
--- electromagnetic plant (duration = frame_count); the engine stores them in 8 bits
 local carousel_loop_frames = #sprites.carousel.frame_sequence
-assert(carousel_loop_frames <= 255, "the apiary rig's loop is too long for a visual state duration")
 
 Tirislib.Item.create {
     type = "item",

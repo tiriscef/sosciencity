@@ -34,6 +34,7 @@ local Neighborhood = require("classes.neighborhood")
 local Statistics = require("classes.statistics")
 local Communication = require("classes.communication")
 local Visualisation = require("classes.visualisation")
+local DaytimeVisualisation = require("classes.daytime-visualisation")
 local Consumption = require("classes.consumption")
 local Inhabitants = require("classes.inhabitants")
 -- parts of the Inhabitants class; they add their functions to it
@@ -334,6 +335,7 @@ local function on_load()
     Statistics.load()
     Communication.load()
     Visualisation.load()
+    DaytimeVisualisation.load()
     Entity.load()
 end
 
@@ -354,6 +356,7 @@ local function init()
     Statistics.init()
     Communication.init()
     Visualisation.init()
+    DaytimeVisualisation.init()
     Entity.init()
     Handcrafting.init()
 
@@ -534,6 +537,8 @@ local function on_configuration_change()
                 :to_table()
         end
         Register.load()
+        -- refilled by the rebuild below
+        DaytimeVisualisation.init()
         Inhabitants.migrate_immunities()
 
         Register.rebuild_all()
@@ -679,6 +684,7 @@ script.on_event(defines.events.on_runtime_mod_setting_changed, update_settings)
 
 -- update function
 script.on_nth_tick(10, update_cycle)
+script.on_nth_tick(DaytimeVisualisation.intervals, DaytimeVisualisation.update)
 
 -- placement
 -- on_built_entity handles both real entities and house ghosts (tag injection)
