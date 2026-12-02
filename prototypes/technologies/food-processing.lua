@@ -79,3 +79,19 @@ Tirislib.Technology.create {
         time = 30
     }
 }
+
+Tirislib.Technology.create {
+    name = "food-chemistry",
+    icon = Tirislib.Prototype.placeholder_icon,
+    icon_size = 64,
+    prerequisites = {"fermentation", "sulfur-processing", "chemical-science-pack"},
+    unit = {
+        count = 144,
+        ingredients = {
+            {"automation-science-pack", 1},
+            {"logistic-science-pack", 1},
+            {"chemical-science-pack", 1}
+        },
+        time = 30
+    }
+}

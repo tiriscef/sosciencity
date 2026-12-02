@@ -30,6 +30,10 @@ local biology_items = {
         sprite_variations = {name = "sugar", count = 3, include_icon = true}
     },
     {
+        name = "spice-mix",
+        use_placeholder_icon = true
+    },
+    {
         name = "molasses",
         sprite_variations = {name = "molasses", count = 3, include_icon = true}
     },
@@ -356,6 +360,19 @@ Tirislib.RecipeGenerator.create {
     unlock = "ovosynthesis",
     auto_recycle = false
 }:add_ingredient_layer("insect-meat")
+
+Tirislib.RecipeGenerator.create {
+    name = "proteins-from-scp-gruel",
+    results = {
+        {type = "item", name = "proteins", amount = 1}
+    },
+    ingredients = {
+        {type = "item", name = "scp-gruel", amount = 5},
+        {type = "fluid", name = "ethanol", amount = 10}
+    },
+    unlock = "basic-biotechnology",
+    auto_recycle = false
+}:add_ingredient_layer("scp-gruel")
 
 Tirislib.RecipeGenerator.create {
     results = {

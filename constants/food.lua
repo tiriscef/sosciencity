@@ -838,6 +838,66 @@ Food.values = {
         item_weight = 1,
         group = "fish-meat"
     },
+    ["scp-gruel"] = {
+        fat = 2,
+        carbohydrates = 6,
+        proteins = 10,
+        healthiness = 5,
+        food_category = "processed",
+        taste_category = Taste.neutral,
+        appeal = 2,
+        nutrition_tags = {[NutritionTag.protein_rich] = true},
+        item_weight = 1,
+        group = "scp-gruel"
+    },
+    ["ersatz-loaf"] = {
+        fat = 3,
+        carbohydrates = 40,
+        proteins = 12,
+        healthiness = 3,
+        food_category = "processed",
+        taste_category = Taste.weirdly_chemical,
+        appeal = 5,
+        nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fiber_rich] = true},
+        item_weight = 1,
+        group = "ersatz-loaf"
+    },
+    ["instant-noodles"] = {
+        fat = 20,
+        carbohydrates = 60,
+        proteins = 9,
+        healthiness = 3,
+        food_category = "processed",
+        taste_category = Taste.spicy,
+        appeal = 7,
+        nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.fat_rich] = true},
+        item_weight = 1,
+        group = "instant-noodles"
+    },
+    ["fruit-gummies"] = {
+        fat = 0,
+        carbohydrates = 77,
+        proteins = 1,
+        healthiness = 2,
+        food_category = "processed",
+        taste_category = Taste.fruity,
+        appeal = 8,
+        nutrition_tags = {[NutritionTag.carb_rich] = true},
+        item_weight = 1,
+        group = "fruit-gummies"
+    },
+    ["meat-analogue"] = {
+        fat = 10,
+        carbohydrates = 8,
+        proteins = 25,
+        healthiness = 4,
+        food_category = "processed",
+        taste_category = Taste.umami,
+        appeal = 6,
+        nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
+        item_weight = 1,
+        group = "meat-analogue"
+    },
     ["honey"] = {
         fat = 0,
         carbohydrates = 82,

@@ -389,6 +389,36 @@ local foods = {
         spoil_result = "expired-food"
     },
     {
+        name = "scp-gruel",
+        use_placeholder_icon = true,
+        spoil_ticks = 30 * Time.minute,
+        spoil_result = "expired-food"
+    },
+    {
+        name = "ersatz-loaf",
+        use_placeholder_icon = true,
+        spoil_ticks = 8 * Time.hour,
+        spoil_result = "expired-food"
+    },
+    {
+        name = "instant-noodles",
+        use_placeholder_icon = true,
+        spoil_ticks = 8 * Time.hour,
+        spoil_result = "expired-food"
+    },
+    {
+        name = "fruit-gummies",
+        use_placeholder_icon = true,
+        spoil_ticks = 8 * Time.hour,
+        spoil_result = "expired-food"
+    },
+    {
+        name = "meat-analogue",
+        use_placeholder_icon = true,
+        spoil_ticks = 2 * Time.hour,
+        spoil_result = "expired-food"
+    },
+    {
         -- no spoil time: honey keeps
         name = "honey",
         sprite_variations = {name = "honey", count = 3, include_icon = true}
@@ -501,6 +531,22 @@ Tirislib.RecipeGenerator.create {
     },
     energy_required = 2,
     category = "sosciencity-orchid-food-processing",
+    unlock_with_item = "flour",
+    auto_recycle = false
+}
+
+Tirislib.RecipeGenerator.create {
+    name = "sourdough-bread",
+    localised_name = {"recipe-name.sourdough-bread"},
+    results = {
+        {type = "item", name = "bread", amount = 10}
+    },
+    ingredients = {
+        {type = "item", name = "flour",       amount = 10},
+        {type = "item", name = "blue-grapes", amount = 2}
+    },
+    category = "sosciencity-kitchen-for-all",
+    energy_required = 6,
     unlock_with_item = "flour",
     auto_recycle = false
 }
@@ -807,6 +853,104 @@ Tirislib.RecipeGenerator.create {
     category = "sosciencity-drying-unit",
     energy_required = 10,
     unlock = "fermentation",
+    auto_recycle = false
+}
+
+---------------------------------------------------------------------------------------------------
+-- << foods from sawdust >>
+
+Tirislib.RecipeGenerator.create {
+    results = {
+        {type = "item", name = "scp-gruel", amount = 20}
+    },
+    ingredients = {
+        {type = "item",  name = "sawdust", amount = 10},
+        {type = "item",  name = "leafage", amount = 10},
+        {type = "item",  name = "mold",    amount = 1},
+        {type = "fluid", name = "water",   amount = 100}
+    },
+    category = "sosciencity-fermentation-tank",
+    energy_required = 20,
+    unlock = "fermentation",
+    auto_recycle = false
+}
+
+Tirislib.RecipeGenerator.create {
+    results = {
+        {type = "item", name = "ersatz-loaf", amount = 10}
+    },
+    ingredients = {
+        {type = "item",  name = "sawdust",       amount = 10},
+        {type = "item",  name = "scp-gruel",     amount = 5},
+        {type = "fluid", name = "sulfuric-acid", amount = 20}
+    },
+    category = "chemistry",
+    energy_required = 10,
+    unlock = "food-chemistry",
+    auto_recycle = false
+}
+
+---------------------------------------------------------------------------------------------------
+-- << food chemistry >>
+
+for _, spicy_plant in pairs({"red-hatty", "ignivern", "bell-pepper"}) do
+    Tirislib.RecipeGenerator.create {
+        name = "spice-mix-from-" .. spicy_plant,
+        results = {
+            {type = "item", name = "spice-mix", amount = 1}
+        },
+        ingredients = {
+            {type = "item", name = spicy_plant, amount = 5}
+        },
+        category = "sosciencity-drying-unit",
+        energy_required = 5,
+        unlock = "food-chemistry",
+        auto_recycle = false
+    }:add_ingredient_layer(spicy_plant)
+end
+
+Tirislib.RecipeGenerator.create {
+    results = {
+        {type = "item", name = "instant-noodles", amount = 10}
+    },
+    ingredients = {
+        {type = "item",  name = "flour",     amount = 10},
+        {type = "item",  name = "spice-mix", amount = 2},
+        {type = "fluid", name = "fatty-oil", amount = 20}
+    },
+    category = "chemistry",
+    energy_required = 8,
+    unlock = "food-chemistry",
+    auto_recycle = false
+}
+
+Tirislib.RecipeGenerator.create {
+    results = {
+        {type = "item", name = "fruit-gummies", amount = 10}
+    },
+    ingredients = {
+        {type = "item", name = "sugar",   amount = 10},
+        {type = "item", name = "agarose", amount = 2},
+        {type = "item", name = "dye",     amount = 1}
+    },
+    category = "chemistry",
+    energy_required = 8,
+    unlock = "food-chemistry",
+    auto_recycle = false
+}
+
+Tirislib.RecipeGenerator.create {
+    results = {
+        {type = "item", name = "meat-analogue", amount = 10}
+    },
+    ingredients = {
+        {type = "item",  name = "proteins",  amount = 5},
+        {type = "item",  name = "salt",      amount = 1},
+        {type = "fluid", name = "fatty-oil", amount = 20}
+    },
+    category = "chemistry",
+    energy_required = 8,
+    unlock = "food-chemistry",
     auto_recycle = false
 }
 
