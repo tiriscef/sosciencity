@@ -25,4 +25,6 @@ Upon graduation the small huwans will join a caste and move into a home with fre
 
 You can get your first eggs at the cost of some food calories via [recipe=lay-egg].
 
-The reproductive biology of huwans is more complex than that of humans. You, the engineer, are some kind of queen gender that can reproduce asexually. I guess that get's tyring over time. Later on you might find better ways to get Eggs with less of your involvement.\n*(Don't quote me too hard on all that, I'm not a biologist.)*
+The reproductive biology of huwans is more complex than that of humans. You, the engineer, are some kind of queen gender that can reproduce asexually. I guess that get's tyring over time. Later on you might find better ways to get Eggs with less of your involvement.
+
+-# (Don't quote me too hard on all that, I'm not a biologist.)

@@ -14,4 +14,4 @@ In Sosciencity you need mechanics that maintain your machines. That's the job of
 
 - On the other hand: Surplus points will even increase the speed of your machines. That's the normal Clockwork bonus.
 
-*There are free 'startup' points, configurable in the Map settings. You might want to adjust these if you're playing Sosciencity together with a complex mod. (Alternatively you can disable this mechanic entirely in the settings - in case you don't like it.)*
+**Note:** There are free 'startup' points, configurable in the Map settings. You might want to adjust these if you're playing Sosciencity together with a complex mod. (Alternatively you can disable this mechanic entirely in the settings - in case you don't like it.)

@@ -21,6 +21,9 @@ Collapsible sections use the HTML syntax that Markdown viewers also show as coll
     </details>
 
 They become a collapsed Elements.CollapsibleSection.heading_3 in the GUI. No nesting.
+
+Emphasis: **bold** is bold white, *text* is semibold light yellow (game terms, light emphasis).
+A line starting with "-# " (like Discord's subtext) is a small grey side remark.
 """
 
 import argparse
@@ -50,6 +53,7 @@ class LineType(Enum):
     DetailsStart = auto()
     Summary = auto()
     DetailsEnd = auto()
+    SideRemark = auto()
 
 
 def find_file_with_marker(directory, glob, marker):
@@ -74,7 +78,7 @@ def apply_markup(s):
     s = re.sub(r'\[caste=(?P<content>.*?)\]',
                lambda m: f'[font=default-bold][color=#80CC33] [virtual-signal=signal-{m.group("content")}] {m.group("content").capitalize()}[/color][/font]', s)
     s = re.sub(r'\*\*(?P<content>.*?)\*\*', r'[font=default-bold]\g<content>[/font]', s)
-    s = re.sub(r'\*(?P<content>.*?)\*', r'[color=#CCCCCC]\g<content>[/color]', s)
+    s = re.sub(r'\*(?P<content>.*?)\*', r'[font=default-semibold][color=1,0.9,0.75]\g<content>[/color][/font]', s)
     return s
 
 
@@ -86,6 +90,8 @@ def classify(s):
         return LineType.Summary, m.group(1).strip()
     if s == "</details>":
         return LineType.DetailsEnd, ""
+    if s.startswith("-# "):
+        return LineType.SideRemark, f"[font=default-small][color=#B2B2B2]{s[3:].strip()}[/color][/font]"
     if s.startswith("###"):
         return LineType.H3, s[3:].lstrip()
     if s.startswith("##"):
@@ -189,7 +195,7 @@ def build_code(elements):
 
         t, k = el["type"], el["locale_key"]
 
-        if t == LineType.Paragraph:
+        if t in (LineType.Paragraph, LineType.SideRemark):
             lines.append(f'{indent}Elements.Label.paragraph({parent}, {{"city-view.{k}"}})')
         elif t == LineType.H1:
             lines.append(f'{indent}Elements.Label.heading_1({parent}, {{"city-view.{k}"}})')

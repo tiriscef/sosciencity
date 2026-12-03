@@ -88,7 +88,7 @@ The normal water you get with a offshore pump is really unsafe to drink. You'll 
 
 If a house has access to multiple water towers with different kinds of drinking water, the huwans will consume water from the tower with the highest quality water first.
 
-*Unfortunately you cannot mix different water qualities. That's a hard limitation of Factorio's engine. Instead you'll need to place pipings and water towers for every kind of drinking water that you want to supply.*
+**Note:** Unfortunately you cannot mix different water qualities. That's a hard limitation of Factorio's engine. Instead you'll need to place pipings and water towers for every kind of drinking water that you want to supply.
 
 
 ##Garbage Collection

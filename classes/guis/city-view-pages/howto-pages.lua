@@ -29,6 +29,7 @@ CityView.add_page {
         Elements.Label.paragraph(container, {"city-view.introduction-text13"})
         Elements.Label.paragraph(container, {"city-view.introduction-text14"})
         Elements.Label.paragraph(container, {"city-view.introduction-text15"})
+        Elements.Label.paragraph(container, {"city-view.introduction-text16"})
         -- END GENERATED: introduction
     end
 }
