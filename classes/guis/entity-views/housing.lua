@@ -1191,6 +1191,8 @@ local function add_housing_diet_tab(tabbed_pane, entry, caste_id)
     -- static: eating style info
     local info_list = Datalist.create(flow, "diet-caste-info")
     Datalist.add_kv_pair(info_list, "eating-behavior", {"sosciencity.eating-behavior"}, Locale.eating_behavior(caste.eating_behavior))
+    Datalist.get_kv_value_element(info_list, "eating-behavior").tooltip =
+        Locale.eating_behavior_description(caste.eating_behavior)
     Datalist.add_kv_pair(info_list, "favored-taste", {"sosciencity.diet-favored-taste"}, Locale.taste_category(caste.favored_taste))
     Datalist.get_kv_value_element(info_list, "favored-taste").style.font_color = Color.green
     Datalist.add_kv_pair(info_list, "disliked-taste", {"sosciencity.diet-disliked-taste"}, Locale.taste_category(caste.least_favored_taste))

@@ -19,33 +19,6 @@ local function add_caste_infos(container, caste_id)
     local caste_data = Elements.Datalist.create(container, "caste-infos")
     Elements.Datalist.add_kv_pair(
         caste_data,
-        "taste",
-        {"sosciencity.taste"},
-        {
-            "sosciencity.show-taste",
-            Locale.taste_category(caste.favored_taste),
-            Locale.taste_category(caste.least_favored_taste)
-        }
-    )
-    Elements.Datalist.add_kv_pair(
-        caste_data,
-        "food-count",
-        {"sosciencity.food-count"},
-        {"sosciencity.show-food-count", caste.minimum_food_count}
-    )
-    Elements.Datalist.add_kv_pair(
-        caste_data,
-        "eating-behavior",
-        {"sosciencity.eating-behavior"},
-        {
-            "sosciencity.show-eating-behavior",
-            Locale.eating_behavior(caste.eating_behavior),
-            caste.happiness_per_favored_food,
-            caste.happiness_per_disliked_food
-        }
-    )
-    Elements.Datalist.add_kv_pair(
-        caste_data,
         "room-count",
         {"sosciencity.room-needs"},
         {"sosciencity.show-room-needs", caste.required_room_count}
@@ -101,6 +74,49 @@ local function add_caste_infos(container, caste_id)
             tooltip = Locale.housing_trait_description(trait)
         }
     end
+
+    Elements.Utils.separator_line(container)
+    Elements.Label.heading_2(container, {"sosciencity.diet"})
+
+    local diet_data = Elements.Datalist.create(container, "diet-infos")
+    Elements.Datalist.add_kv_pair(
+        diet_data,
+        "eating-behavior",
+        {"sosciencity.eating-behavior"},
+        {
+            "sosciencity.show-eating-behavior",
+            Locale.eating_behavior(caste.eating_behavior),
+            Locale.eating_behavior_description(caste.eating_behavior)
+        }
+    )
+    Elements.Datalist.add_kv_pair(
+        diet_data,
+        "taste",
+        {"sosciencity.taste"},
+        {
+            "sosciencity.show-taste",
+            Locale.taste_category(caste.favored_taste),
+            Locale.taste_category(caste.least_favored_taste)
+        }
+    )
+    Elements.Datalist.add_kv_pair(
+        diet_data,
+        "taste-effects",
+        {"sosciencity.taste-effects"},
+        {"sosciencity.show-taste-effects", caste.happiness_per_favored_food, caste.happiness_per_disliked_food}
+    )
+    Elements.Datalist.add_kv_pair(
+        diet_data,
+        "food-count",
+        {"sosciencity.food-count"},
+        {"sosciencity.show-food-count", caste.minimum_food_count}
+    )
+    Elements.Datalist.add_kv_pair(
+        diet_data,
+        "essential-nutrients",
+        {"sosciencity.essential-nutrients"},
+        Locale.nutrition_tags_string(Tirislib.Tables.to_lookup(caste.essential_nutrition_tags))
+    )
 
     Elements.Utils.separator_line(container)
     Elements.Label.heading_2(container, {"sosciencity.strike"})
