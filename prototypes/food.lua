@@ -390,31 +390,31 @@ local foods = {
     },
     {
         name = "scp-gruel",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "scp-gruel", count = 3, include_icon = true},
         spoil_ticks = 30 * Time.minute,
         spoil_result = "expired-food"
     },
     {
         name = "ersatz-loaf",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "ersatz-loaf", count = 3, include_icon = true},
         spoil_ticks = 8 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "instant-noodles",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "instant-noodles", count = 3, include_icon = true},
         spoil_ticks = 8 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "fruit-gummies",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "fruit-gummies", count = 3, include_icon = true},
         spoil_ticks = 8 * Time.hour,
         spoil_result = "expired-food"
     },
     {
         name = "meat-analogue",
-        use_placeholder_icon = true,
+        sprite_variations = {name = "meat-analogue", count = 3, include_icon = true},
         spoil_ticks = 2 * Time.hour,
         spoil_result = "expired-food"
     },

@@ -82,8 +82,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "food-chemistry",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/food-chemistry.png",
+    icon_size = 256,
     prerequisites = {"fermentation", "sulfur-processing", "chemical-science-pack"},
     unit = {
         count = 144,

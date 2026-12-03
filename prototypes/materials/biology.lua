@@ -31,7 +31,7 @@ local biology_items = {
     },
     {
         name = "spice-mix",
-        use_placeholder_icon = true
+        sprite_variations = {name = "spice-mix", count = 3, include_icon = true}
     },
     {
         name = "molasses",
