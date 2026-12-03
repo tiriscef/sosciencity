@@ -251,7 +251,7 @@ Building.values = {
     },
     ["general-ward"] = {
         type = Type.general_ward,
-        range = 7,
+        range = 15,
         slots = 5,
         speed = 1 / Time.minute,
         workforce = {
@@ -266,7 +266,7 @@ Building.values = {
     },
     ["gene-clinic"] = {
         type = Type.gene_clinic,
-        range = 7,
+        range = 15,
         slots = 2,
         speed = 1 / Time.minute,
         workforce = {
@@ -369,7 +369,7 @@ Building.values = {
     },
     ["intensive-care-unit"] = {
         type = Type.intensive_care_unit,
-        range = 7,
+        range = 15,
         slots = 3,
         speed = 1 / Time.minute,
         workforce = {
@@ -509,7 +509,7 @@ Building.values = {
     },
     ["psych-ward"] = {
         type = Type.psych_ward,
-        range = 7,
+        range = 15,
         slots = 5,
         speed = 1 / Time.minute,
         workforce = {
