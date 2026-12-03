@@ -10,6 +10,17 @@ Defaults to locale/en/guis.cfg and classes/guis/city-view-pages/howto-pages.lua 
 appending new sentinel blocks for a page that doesn't have them yet.
 For the Lua file the generated add_page wrapper uses 'how-tos' as category and
 {name}-text1 as localised_name.
+
+Collapsible sections use the HTML syntax that Markdown viewers also show as collapsible:
+
+    <details>
+    <summary>Heading of the section</summary>
+
+    Content (paragraphs, lists, ...)
+
+    </details>
+
+They become a collapsed Elements.CollapsibleSection.heading_3 in the GUI. No nesting.
 """
 
 import argparse
@@ -36,6 +47,9 @@ class LineType(Enum):
     List = auto()
     PageLink = auto()
     Separator = auto()
+    DetailsStart = auto()
+    Summary = auto()
+    DetailsEnd = auto()
 
 
 def find_file_with_marker(directory, glob, marker):
@@ -65,6 +79,13 @@ def apply_markup(s):
 
 
 def classify(s):
+    if s == "<details>":
+        return LineType.DetailsStart, ""
+    m = re.fullmatch(r"<summary>(.*)</summary>", s)
+    if m:
+        return LineType.Summary, m.group(1).strip()
+    if s == "</details>":
+        return LineType.DetailsEnd, ""
     if s.startswith("###"):
         return LineType.H3, s[3:].lstrip()
     if s.startswith("##"):
@@ -135,7 +156,7 @@ def build_locale(elements):
     lines = [
         f"{el['locale_key']}={el['text']}"
         for el in elements
-        if el["type"] not in (LineType.PageLink, LineType.Separator)
+        if el["type"] not in (LineType.PageLink, LineType.Separator, LineType.DetailsStart, LineType.DetailsEnd)
     ]
     return "\n".join(lines) + "\n"
 
@@ -144,18 +165,21 @@ def build_code(elements):
     lines = []
     list_buffer = []
     in_list = False
+    # inside a collapsible section the elements go into its content flow, one level deeper
+    indent = CODE_INDENT
+    parent = "container"
 
     def flush_list():
         nonlocal in_list
         in_list = False
-        items = f",\n{CODE_INDENT}        ".join(list_buffer)
+        items = f",\n{indent}        ".join(list_buffer)
         lines.append(
-            f"{CODE_INDENT}Elements.Label.list(\n"
-            f"{CODE_INDENT}    container,\n"
-            f"{CODE_INDENT}    {{\n"
-            f"{CODE_INDENT}        {items}\n"
-            f"{CODE_INDENT}    }}\n"
-            f"{CODE_INDENT})"
+            f"{indent}Elements.Label.list(\n"
+            f"{indent}    {parent},\n"
+            f"{indent}    {{\n"
+            f"{indent}        {items}\n"
+            f"{indent}    }}\n"
+            f"{indent})"
         )
         list_buffer.clear()
 
@@ -166,21 +190,36 @@ def build_code(elements):
         t, k = el["type"], el["locale_key"]
 
         if t == LineType.Paragraph:
-            lines.append(f'{CODE_INDENT}Elements.Label.paragraph(container, {{"city-view.{k}"}})')
+            lines.append(f'{indent}Elements.Label.paragraph({parent}, {{"city-view.{k}"}})')
         elif t == LineType.H1:
-            lines.append(f'{CODE_INDENT}Elements.Label.heading_1(container, {{"city-view.{k}"}})')
+            lines.append(f'{indent}Elements.Label.heading_1({parent}, {{"city-view.{k}"}})')
         elif t == LineType.H2:
-            lines.append(f'{CODE_INDENT}Elements.Label.heading_2(container, {{"city-view.{k}"}})')
+            lines.append(f'{indent}Elements.Label.heading_2({parent}, {{"city-view.{k}"}})')
         elif t == LineType.H3:
-            lines.append(f'{CODE_INDENT}Elements.Label.heading_3(container, {{"city-view.{k}"}})')
+            lines.append(f'{indent}Elements.Label.heading_3({parent}, {{"city-view.{k}"}})')
         elif t == LineType.PageLink:
             m = re.match(r'\[linked-page=(?P<category>[\w-]+)/(?P<page>[\w-]+)\]', el["text"])
             if m:
-                lines.append(f'{CODE_INDENT}Elements.Button.page_link(container, "{m.group("category")}", "{m.group("page")}")')
+                lines.append(f'{indent}Elements.Button.page_link({parent}, "{m.group("category")}", "{m.group("page")}")')
             else:
                 print(f"  Warning: malformed page link: {el['text']}")
         elif t == LineType.Separator:
-            lines.append(f'{CODE_INDENT}Elements.Utils.separator_line(container)')
+            lines.append(f'{indent}Elements.Utils.separator_line({parent})')
+        elif t == LineType.DetailsStart:
+            if parent != "container":
+                print("  Warning: nested <details> aren't supported")
+        elif t == LineType.Summary:
+            lines.append(f"{CODE_INDENT}do")
+            lines.append(
+                f'{CODE_INDENT}    local section = Elements.CollapsibleSection.heading_3('
+                f'container, {{"city-view.{k}"}}, {{collapsed = true}})'
+            )
+            indent = CODE_INDENT + "    "
+            parent = "section"
+        elif t == LineType.DetailsEnd:
+            lines.append(f"{CODE_INDENT}end")
+            indent = CODE_INDENT
+            parent = "container"
         elif t == LineType.List:
             in_list = True
             list_buffer.append(f'{{"city-view.{k}"}}')
