@@ -17,8 +17,8 @@ local InhabitantsConstants = require("constants.inhabitants")
 local Diet = require("domain.diet")
 
 -- Unit tests for the pure diet logic. Foods and castes are defined here instead of taken from
--- the constants, so balancing changes don't break them. Only the nutrition tag effects and the
--- starvation factors come from the constants.
+-- the constants, so balancing changes don't break them. Only the nutrition tag effects, the
+-- starvation factors and the diet constants (InhabitantsConstants.diet) come from the constants.
 
 local PROTEIN = NutritionTag.protein_rich
 local FAT = NutritionTag.fat_rich
@@ -31,7 +31,8 @@ local function food(taste, tags, appeal, group, extra)
         appeal = appeal,
         group = group,
         healthiness = 5,
-        poisoning_risk = 0
+        poisoning_risk = 0,
+        density = 100
     }
     for key, value in pairs(extra or {}) do
         definition[key] = value
@@ -57,8 +58,22 @@ local foods = {
     neutral_high_appeal = food(Taste.neutral, {}, 9, "l"),
     neutral_low_appeal = food(Taste.neutral, {}, 3, "n"),
     spicy_notag = food(Taste.spicy, {}, 4, "o"),
-    salty_fat = food(Taste.salty, {FAT}, 4, "p")
+    salty_fat = food(Taste.salty, {FAT}, 4, "p"),
+    umami_carb_healthy = food(Taste.umami, {CARB}, 4, "q", {healthiness = 8}),
+    neutral_protein_plain = food(Taste.neutral, {PROTEIN}, 4, "r"),
+    neutral_protein_appealing = food(Taste.neutral, {PROTEIN}, 8, "s")
 }
+
+local diet_constants = InhabitantsConstants.diet
+
+--- Returns the test foods plus the given extra ones.
+local function with_foods(extra)
+    local result = Tirislib.Tables.copy(foods)
+    for name, definition in pairs(extra) do
+        result[name] = definition
+    end
+    return result
+end
 
 -- health-conscious: umami favored, spicy disliked
 local health_conscious = {
@@ -71,6 +86,7 @@ local health_conscious = {
     essential_nutrition_tags = {PROTEIN, FAT, CARB},
     happiness_per_nutrition_tag = 1,
     happiness_per_missing_food = -1,
+    happiness_per_extra_food_group = 0,
     food_distress_factor = 0.8
 }
 
@@ -85,6 +101,7 @@ local mixed = {
     essential_nutrition_tags = {PROTEIN, FAT, CARB},
     happiness_per_nutrition_tag = 0.5,
     happiness_per_missing_food = -2,
+    happiness_per_extra_food_group = 0.5,
     food_distress_factor = 0.75
 }
 
@@ -99,6 +116,7 @@ local foodie = {
     essential_nutrition_tags = {PROTEIN, FAT, CARB},
     happiness_per_nutrition_tag = 0,
     happiness_per_missing_food = -3,
+    happiness_per_extra_food_group = 0.5,
     food_distress_factor = 0.7
 }
 
@@ -200,12 +218,13 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
-    "Diet mixed eater gets happiness_per_favored_food per favored food",
+    "Diet mixed eater gets happiness_per_favored_food per favored food, with a soft ceiling",
     GROUP,
     function()
         local target = evaluate(mixed, {"fruity_carb"})
 
-        Assert.equals(target[EK.happiness_summands][HappinessSummand.taste], mixed.happiness_per_favored_food)
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.taste],
+            Diet.soft_ceiling(1, mixed.happiness_per_favored_food))
     end
 )
 
@@ -236,11 +255,11 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
-    "Diet mixed fill step adds the most appealing neutral foods up to minimum_food_count",
+    "Diet mixed eater adds the neutral foods that improve its top 3 appeal",
     GROUP,
     function()
-        -- fruity_carb + neutral_protein_fat cover all tags, two of three slots are filled.
-        -- neutral_high_appeal (9) beats neutral_carb (5) for the last slot.
+        -- fruity_carb (6) + neutral_protein_fat (7) cover all tags. neutral_high_appeal (9) improves the top 3,
+        -- neutral_carb (5) doesn't beat the third best (6).
         local target, choice = evaluate(mixed, {"fruity_carb", "neutral_protein_fat", "neutral_carb", "neutral_high_appeal"})
 
         Assert.equals(choice.diet, {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal"})
@@ -249,15 +268,62 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+Tirislib.Testing.add_parameterized_test_case(
+    "Diet mixed fill step with minimum_food_count %s adds the most appealing remaining neutral foods",
+    GROUP,
+    {
+        -- after the tag and quality steps the diet is fruity_carb, fruity_fat, neutral_protein_fat, neutral_high_appeal
+        {5, {"neutral_carb"}, name = "5 takes neutral_carb (5) over neutral_low_appeal (3)"},
+        {6, {"neutral_carb", "neutral_low_appeal"}, name = "6 takes both in order of appeal"},
+    },
+    function(minimum_food_count, filled)
+        local choice = Diet.choose(with(mixed, {minimum_food_count = minimum_food_count}),
+            {"neutral_low_appeal", "fruity_fat", "neutral_carb", "neutral_high_appeal", "fruity_carb", "neutral_protein_fat"},
+            foods)
+
+        local expected = {"fruity_carb", "fruity_fat", "neutral_protein_fat", "neutral_high_appeal"}
+        Tirislib.Arrays.merge(expected, filled)
+        Assert.equals(choice.diet, expected)
+    end
+)
+
 Tirislib.Testing.add_test_case(
-    "Diet mixed fill step takes several neutral foods in order of appeal",
+    "Diet mixed eater covers a missing tag with the most appealing neutral food",
     GROUP,
     function()
-        -- two of four slots are filled by the tag step; the most appealing candidate comes last
-        local choice = Diet.choose(with(mixed, {minimum_food_count = 4}),
-            {"fruity_carb", "neutral_protein_fat", "neutral_carb", "neutral_low_appeal", "neutral_high_appeal"}, foods)
+        local choice = Diet.choose(mixed,
+            {"neutral_protein_plain", "fruity_carb", "neutral_protein_appealing", "fruity_fat"}, foods)
 
-        Assert.equals(choice.diet, {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal", "neutral_carb"})
+        Assert.equals(choice.diet, {"fruity_carb", "fruity_fat", "neutral_protein_appealing"},
+            "the plain protein food adds no tag and doesn't improve the top 3 appeal")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet mixed eater adds the densest filling neutral foods, but no disliked or light ones",
+    GROUP,
+    function()
+        local threshold = diet_constants.staple_density
+        local extra = {
+            light = food(Taste.neutral, {}, 2, "light", {density = threshold - 1}),
+            disliked_dense = food(Taste.salty, {}, 2, "disliked", {density = threshold + 1000})
+        }
+        local available = {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal", "light", "disliked_dense"}
+        local expected = {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal"}
+        -- one more filling food than the caste picks, the least dense one is left out
+        for i = 1, diet_constants.staple_picks + 1 do
+            local name = "dense_" .. i
+            extra[name] = food(Taste.neutral, {}, 2, name, {density = threshold + 100 * (10 - i)})
+            available[#available + 1] = name
+            if i <= diet_constants.staple_picks then
+                expected[#expected + 1] = name
+            end
+        end
+
+        local choice = Diet.choose(mixed, available, with_foods(extra))
+
+        Assert.equals(choice.diet, expected)
+        Assert.equals(choice.disliked_count, 0)
     end
 )
 
@@ -287,8 +353,10 @@ Tirislib.Testing.add_parameterized_test_case(
     {
         {4, foodie.happiness_per_missing_food, name = "one group missing gives one malus"},
         {3, nil, name = "exactly minimum_food_count groups set no variety summand"},
-        {2, 0.5, name = "one group above minimum_food_count gives one bonus"},
-        {1, 1.0, name = "two groups above minimum_food_count give two bonuses"},
+        {2, Diet.soft_ceiling(1, foodie.happiness_per_extra_food_group),
+            name = "one group above minimum_food_count gives one bonus"},
+        {1, Diet.soft_ceiling(2, foodie.happiness_per_extra_food_group),
+            name = "two groups above minimum_food_count give two bonuses"},
     },
     function(minimum_food_count, expected)
         local target = evaluate(with(foodie, {minimum_food_count = minimum_food_count}),
@@ -339,6 +407,78 @@ Tirislib.Testing.add_test_case(
         Assert.equals(target[EK.health_summands][HealthSummand.nutrients], full_tag_bonus)
         Assert.equals(target[EK.happiness_summands][HappinessSummand.nutrition_tags],
             3 * health_conscious.happiness_per_nutrition_tag)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater covers a tag with the healthiest food",
+    GROUP,
+    function()
+        local choice = Diet.choose(health_conscious, {"umami_carb", "umami_carb_healthy"}, foods)
+
+        Assert.equals(choice.diet, {"umami_carb_healthy"}, "umami_carb adds no tag and isn't healthier")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater adds foods that are healthier than the diet's average",
+    GROUP,
+    function()
+        local extra = {
+            healthiness_9 = food(Taste.neutral, {}, 5, "h9", {healthiness = 9}),
+            healthiness_8 = food(Taste.neutral, {}, 5, "h8", {healthiness = 8}),
+            healthiness_7 = food(Taste.neutral, {}, 5, "h7", {healthiness = 7}),
+            disliked_healthy = food(Taste.spicy, {}, 5, "dh", {healthiness = 10})
+        }
+        local choice = Diet.choose(health_conscious,
+            {"healthiness_7", "disliked_healthy", "umami_carb", "healthiness_8", "healthiness_9"}, with_foods(extra))
+
+        -- average 5 -> 7 -> 7.33, so the food with healthiness 7 doesn't make it better anymore
+        Assert.equals(choice.diet, {"umami_carb", "healthiness_9", "healthiness_8"})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater adds at most quality_picks healthier foods",
+    GROUP,
+    function()
+        local extra = {}
+        local available = {"umami_carb"}
+        for i = 1, diet_constants.quality_picks + 1 do
+            local name = "healthy_" .. i
+            extra[name] = food(Taste.neutral, {}, 5, name, {healthiness = 9})
+            available[#available + 1] = name
+        end
+
+        local choice = Diet.choose(health_conscious, available, with_foods(extra))
+
+        Assert.equals(#choice.diet, 1 + diet_constants.quality_picks)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater skips filling foods that would lower the diet's healthiness",
+    GROUP,
+    function()
+        local dense = diet_constants.staple_density + 100
+        local extra = {
+            dense_unhealthy = food(Taste.neutral, {}, 5, "du", {density = dense + 100, healthiness = 2}),
+            dense_healthy = food(Taste.neutral, {}, 5, "dh", {density = dense, healthiness = 5})
+        }
+        local choice = Diet.choose(health_conscious, {"dense_unhealthy", "umami_carb", "dense_healthy"}, with_foods(extra))
+
+        Assert.equals(choice.diet, {"umami_carb", "dense_healthy"}, "a filling food as healthy as the average is fine")
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Diet health-conscious eater gets no variety bonus",
+    GROUP,
+    function()
+        local target, choice = evaluate(health_conscious, {"umami_carb", "neutral_protein_fat"})
+
+        Assert.equals(#choice.diet, 2, "two food groups, one more than minimum_food_count")
+        Assert.is_nil(target[EK.happiness_summands][HappinessSummand.food_variety])
     end
 )
 
@@ -417,7 +557,28 @@ Tirislib.Testing.add_test_case(
         local target, choice = evaluate(foodie, {"fruity_carb", "neutral_carb", "fruity_fat"})
 
         Assert.equals(choice.diet, {"fruity_carb", "fruity_fat", "neutral_carb"}, "favored foods come first")
-        Assert.equals(target[EK.happiness_summands][HappinessSummand.taste], 2 * foodie.happiness_per_favored_food)
+        Assert.equals(target[EK.happiness_summands][HappinessSummand.taste],
+            Diet.soft_ceiling(2, foodie.happiness_per_favored_food))
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << soft ceiling >>
+
+Tirislib.Testing.add_test_case(
+    "Diet.soft_ceiling counts the first items nearly fully and every further one a bit less",
+    GROUP,
+    function()
+        Assert.equals(Diet.soft_ceiling(0, 1), 0)
+        Assert.is_true(Diet.soft_ceiling(1, 1) > 0.9 and Diet.soft_ceiling(1, 1) < 1, "the first item counts nearly fully")
+        local previous_increment = math.huge
+        for count = 1, 50 do
+            local increment = Diet.soft_ceiling(count, 1) - Diet.soft_ceiling(count - 1, 1)
+            Assert.is_true(increment > 0, "every item adds something")
+            Assert.is_true(increment < previous_increment, "every item adds less than the one before")
+            previous_increment = increment
+        end
+        Assert.is_number_close(Diet.soft_ceiling(5, 2), 2 * Diet.soft_ceiling(5, 1), 1e-9)
     end
 )
 

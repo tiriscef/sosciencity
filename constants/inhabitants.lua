@@ -22,6 +22,20 @@ InhabitantsConstants.dehydration = {
     health_factor = 0.5
 }
 
+--- Diet construction (domain/diet.lua). Mirrored in balancing-scripts/food_happiness.py.
+InhabitantsConstants.diet = {
+    --- health-conscious and mixed eaters add up to this many foods that improve their diet besides the tag foods:
+    --- healthier than the diet's average (health-conscious) or better than the worst of its top 3 appeals (mixed)
+    quality_picks = 3,
+    --- health-conscious and mixed eaters add up to this many filling foods (densest first)
+    staple_picks = 2,
+    --- foods with at least this many kcal per 100g are filling
+    staple_density = 250,
+    --- the favored-taste and variety bonuses have a soft ceiling: n items are worth per_item * S * ln(1 + n / S),
+    --- so the first ones count nearly fully and every further one a bit less
+    soft_ceiling_scale = 16
+}
+
 --- @class NutritionTagEffect
 --- @field health_bonus number health summand when the tag is covered by the diet
 --- @field health_malus number health summand when the tag is one of the caste's essential_nutrition_tags and missing

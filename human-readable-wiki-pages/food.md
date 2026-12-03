@@ -5,26 +5,60 @@ Food keeps your inhabitants alive and in good spirits. What they eat affects the
 
 ##Eating Behaviors
 
-Every caste is either health-conscious, a foodie or a mixed eater. This governs which foods end up in their diet.
+Every caste is either health-conscious, a foodie or a mixed eater. This decides which of the available foods end up in their diet.
 
 ###Health-conscious
 
-Health-conscious eaters don't eat for pleasure. Every food they pick has to add a nutrition tag they don't have yet - favored-tasting foods first, then neutral ones. They only touch disliked foods as a last resort, and only to cover an **essential** tag (one whose absence makes them sick). They enjoy every nutrition tag they cover, essential or not. Taste perks like appeal still apply, but they won't eat extra foods just for variety.
+Health-conscious eaters eat for their health, not for pleasure. They look for the nutrients they are missing, prefer healthy food and like to have a few filling foods. Variety means nothing to them.
+
+<details>
+<summary>How health-conscious eaters choose</summary>
+
+- For every nutrition tag they don't have yet, they take the healthiest food that covers it. Foods of their favored taste come first, then neutral ones.
+- They eat disliked food only as a last resort, and only to cover an **essential** tag.
+- Then they add up to three foods that are healthier than their diet so far.
+- Then they add up to two filling foods, as long as those don't make the diet less healthy.
+- If no food brings a nutrition tag, they go into food distress.
+
+</details>
 
 ###Foodie
 
-Foodies value variety over healthiness. They eat every favored and neutral food they can get - but refuse disliked foods outright. If no suitable food is available they go into food distress rather than compromise their standards.
+Foodies eat for pleasure. They eat everything they don't dislike, and the more variety, the happier they are. They don't care how healthy their food is - that part is up to you.
+
+<details>
+<summary>How foodies choose</summary>
+
+- They eat every available food of their favored and neutral tastes.
+- They refuse disliked food. Only when there is nothing else do they eat it, in food distress.
+
+</details>
 
 ###Mixed
 
-Mixed eaters balance variety with nutritional coverage. They pick all their favored foods, then fill missing nutrition tags from neutral foods, and finally pull in more neutral foods until they hit their minimum variety count.
+Mixed eaters love their favored taste, but make sure to get their essential nutrients. They also like appealing and filling food.
+
+<details>
+<summary>How mixed eaters choose</summary>
+
+- They eat every available food of their favored taste.
+- For every missing **essential** tag they take the most appealing neutral food that covers it. Disliked food only as a last resort.
+- Then they add neutral foods that are more appealing than the third best food of their diet so far.
+- Then they add up to two filling neutral foods.
+- If they still have fewer foods than their minimum food count, they add the most appealing remaining neutral foods.
+
+</details>
+
+###Filling foods
+
+Foods with a high calorie density (at least 250 kcal per 100 g) are **filling** - the food tooltip marks them. Inhabitants get more of their calories from dense foods, so filling foods carry a large part of the calorie load.
 
 
 ##Taste
 
 Each caste has one taste they **favor** and one they **dislike**. The remaining tastes are neutral filler.
 
-- Each favored-tasting food in the diet gives a happiness bonus.
+- Each favored-tasting food in the diet gives a happiness bonus. Every further one adds a bit less than the one before.
 - Each disliked-tasting food gives a happiness malus.
 - Having at least one favored food in the diet gives a flat sanity bonus - a small comfort from eating something you enjoy.
 - If the disliked taste becomes the plurality of the diet, that monotony of bad food deals a sanity malus.
@@ -58,7 +92,7 @@ When building a diet, the eating behavior tries to cover all essential tags befo
 Each caste has a **minimum food count** - the number of different foods they expect in their diet.
 
 - Going below the minimum causes a happiness malus per missing food.
-- Going above the minimum gives a small happiness bonus per extra food.
+- Going above the minimum gives a small happiness bonus per extra food - every further one a bit less than the one before. Health-conscious castes don't care for variety and get no bonus.
 - The malus scales linearly: a shortfall of two foods costs twice as much as a shortfall of one.
 
 

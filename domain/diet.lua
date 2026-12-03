@@ -17,6 +17,7 @@ local InhabitantsConstants = require("constants.inhabitants")
 local Diet = {}
 
 local nutrition_tag_effects = InhabitantsConstants.nutrition_tag_effects
+local diet_constants = InhabitantsConstants.diet
 local all_nutrition_tags = Tirislib.Tables.values(NutritionTag)
 
 ---------------------------------------------------------------------------------------------------
@@ -85,59 +86,154 @@ local function add_tag_covering_foods(food_list, diet, covered_tags, wanted_tags
     return added
 end
 
---- Returns a copy of the given food names, sorted by descending appeal.
-local function sorted_by_appeal(food_list, foods)
-    local sorted = {}
-    for _, item_name in pairs(food_list) do
-        sorted[#sorted + 1] = item_name
-    end
+--- Returns a copy of the given food names, sorted by the given numeric food field (descending).
+--- Ties are sorted by name, so the order doesn't depend on the order of the inventories.
+local function sorted_by(food_list, foods, field)
+    local sorted = Tirislib.Tables.copy(food_list)
     table.sort(sorted, function(a, b)
-        return foods[a].appeal > foods[b].appeal
+        local value_a = foods[a][field]
+        local value_b = foods[b][field]
+        if value_a ~= value_b then
+            return value_a > value_b
+        end
+        return a < b
     end)
     return sorted
 end
 
---- Health-conscious: covers every nutrition tag it can get from favored foods first, then neutral.
---- Disliked foods are only eaten as a last resort to cover essential tags. No fill step - every
---- food has to bring a tag.
+local function sorted_by_appeal(food_list, foods)
+    return sorted_by(food_list, foods, "appeal")
+end
+
+local function sorted_by_healthiness(food_list, foods)
+    return sorted_by(food_list, foods, "healthiness")
+end
+
+local function average_healthiness(diet, foods)
+    local sum = 0
+    for _, item_name in pairs(diet) do
+        sum = sum + foods[item_name].healthiness
+    end
+    return sum / #diet
+end
+
+--- Returns the lowest of the three highest appeals in the diet, or nil if the diet has less than 3 foods.
+local function third_best_appeal(diet, foods)
+    if #diet < 3 then return nil end
+    local appeals = {}
+    for _, item_name in pairs(diet) do
+        appeals[#appeals + 1] = foods[item_name].appeal
+    end
+    table.sort(appeals, function(a, b) return a > b end)
+    return appeals[3]
+end
+
+--- Adds the food to the diet and marks its nutrition tags as covered.
+local function add_to_diet(item_name, diet, diet_set, covered_tags, foods)
+    diet[#diet + 1] = item_name
+    diet_set[item_name] = true
+    for tag in pairs(foods[item_name].nutrition_tags) do
+        covered_tags[tag] = true
+    end
+end
+
+--- Quality step of health-conscious and mixed eaters: adds up to `quality_picks` foods that improve the diet,
+--- healthier than its average (health-conscious) or more appealing than the third best food (mixed).
+local function add_quality_foods(caste, candidates, diet, covered_tags, foods)
+    local diet_set = Tirislib.Tables.to_lookup(diet)
+    local health_conscious = (caste.eating_behavior == EatingBehavior.health_conscious)
+    local sorted = health_conscious and sorted_by_healthiness(candidates, foods) or sorted_by_appeal(candidates, foods)
+    local added = 0
+
+    for _, item_name in pairs(sorted) do
+        if added >= diet_constants.quality_picks then break end
+        if not diet_set[item_name] then
+            local better
+            if health_conscious then
+                better = foods[item_name].healthiness > average_healthiness(diet, foods)
+            else
+                local threshold = third_best_appeal(diet, foods)
+                better = (threshold == nil) or foods[item_name].appeal > threshold
+            end
+            -- the candidates are sorted, so no later one can be better
+            if not better then break end
+
+            add_to_diet(item_name, diet, diet_set, covered_tags, foods)
+            added = added + 1
+        end
+    end
+end
+
+--- Staple step of health-conscious and mixed eaters: adds up to `staple_picks` filling foods, densest first.
+--- Health-conscious eaters skip a filling food that would lower the diet's average healthiness.
+local function add_staple_foods(caste, candidates, diet, covered_tags, foods)
+    local diet_set = Tirislib.Tables.to_lookup(diet)
+    local health_conscious = (caste.eating_behavior == EatingBehavior.health_conscious)
+    local added = 0
+
+    for _, item_name in pairs(sorted_by(candidates, foods, "density")) do
+        if added >= diet_constants.staple_picks then break end
+        local food = foods[item_name]
+        -- the candidates are sorted, so no later one is filling
+        if food.density < diet_constants.staple_density then break end
+
+        if not diet_set[item_name]
+            and not (health_conscious and food.healthiness < average_healthiness(diet, foods)) then
+            add_to_diet(item_name, diet, diet_set, covered_tags, foods)
+            added = added + 1
+        end
+    end
+end
+
+--- Health-conscious: for every nutrition tag the healthiest food that covers it, favored foods first, then neutral.
+--- Disliked foods are only eaten as a last resort to cover essential tags. Then a few healthier and filling foods,
+--- but only on top of a diet that covers something - they don't save the caste from food distress.
 --- @return string[] diet, integer disliked_count, table covered_tags
-local function build_diet_health_conscious(favored, neutral, disliked, essential_tags, foods)
+local function build_diet_health_conscious(caste, favored, neutral, disliked, foods)
     local diet = {}
     local covered_tags = {}
 
-    add_tag_covering_foods(favored, diet, covered_tags, all_nutrition_tags, foods)
-    add_tag_covering_foods(neutral, diet, covered_tags, all_nutrition_tags, foods)
-    local disliked_count = add_tag_covering_foods(disliked, diet, covered_tags, essential_tags, foods)
+    add_tag_covering_foods(sorted_by_healthiness(favored, foods), diet, covered_tags, all_nutrition_tags, foods)
+    add_tag_covering_foods(sorted_by_healthiness(neutral, foods), diet, covered_tags, all_nutrition_tags, foods)
+    local disliked_count = add_tag_covering_foods(
+        sorted_by_healthiness(disliked, foods), diet, covered_tags, caste.essential_nutrition_tags, foods
+    )
+
+    if #diet > 0 then
+        local tolerable = Tirislib.Arrays.merge(Tirislib.Tables.copy(favored), neutral)
+        add_quality_foods(caste, tolerable, diet, covered_tags, foods)
+        add_staple_foods(caste, tolerable, diet, covered_tags, foods)
+    end
 
     return diet, disliked_count, covered_tags
 end
 
---- Mixed: includes all favored foods, covers missing tags from neutral then disliked,
---- then fills to minimum_food_count with the most appealing neutral foods not yet in the diet.
+--- Mixed: includes all favored foods, covers missing essential tags with the most appealing neutral foods, then
+--- disliked ones. Then a few more appealing and filling neutral foods, and finally fills to minimum_food_count with
+--- the most appealing neutral foods not yet in the diet.
 --- @return string[] diet, integer disliked_count, table covered_tags
-local function build_diet_mixed(favored, neutral, disliked, minimum_food_count, essential_tags, foods)
-    local diet = {}
+local function build_diet_mixed(caste, favored, neutral, disliked, foods)
+    local diet = sorted_by_appeal(favored, foods)
     local covered_tags = {}
-
-    for _, item_name in pairs(favored) do
-        diet[#diet + 1] = item_name
-    end
+    local essential_tags = caste.essential_nutrition_tags
     update_covered_tags(diet, covered_tags, foods)
 
-    add_tag_covering_foods(neutral, diet, covered_tags, essential_tags, foods)
-    local disliked_count = add_tag_covering_foods(disliked, diet, covered_tags, essential_tags, foods)
+    local neutral_by_appeal = sorted_by_appeal(neutral, foods)
+    add_tag_covering_foods(neutral_by_appeal, diet, covered_tags, essential_tags, foods)
+    local disliked_count = add_tag_covering_foods(
+        sorted_by_appeal(disliked, foods), diet, covered_tags, essential_tags, foods
+    )
 
-    if #diet < minimum_food_count then
+    add_quality_foods(caste, neutral, diet, covered_tags, foods)
+    add_staple_foods(caste, neutral, diet, covered_tags, foods)
+
+    if #diet < caste.minimum_food_count then
         local diet_set = Tirislib.Tables.to_lookup(diet)
-        local candidates = {}
-        for _, item_name in pairs(neutral) do
+        for _, item_name in pairs(neutral_by_appeal) do
+            if #diet >= caste.minimum_food_count then break end
             if not diet_set[item_name] then
-                candidates[#candidates + 1] = item_name
+                add_to_diet(item_name, diet, diet_set, covered_tags, foods)
             end
-        end
-        for _, item_name in pairs(sorted_by_appeal(candidates, foods)) do
-            if #diet >= minimum_food_count then break end
-            diet[#diet + 1] = item_name
         end
     end
 
@@ -166,11 +262,9 @@ end
 local function build_diet(caste, favored, neutral, disliked, foods)
     local behavior = caste.eating_behavior
     if behavior == EatingBehavior.health_conscious then
-        return build_diet_health_conscious(favored, neutral, disliked, caste.essential_nutrition_tags, foods)
+        return build_diet_health_conscious(caste, favored, neutral, disliked, foods)
     elseif behavior == EatingBehavior.mixed then
-        return build_diet_mixed(
-            favored, neutral, disliked, caste.minimum_food_count, caste.essential_nutrition_tags, foods
-        )
+        return build_diet_mixed(caste, favored, neutral, disliked, foods)
     elseif behavior == EatingBehavior.foodie then
         return build_diet_foodie(favored, neutral, foods)
     else
@@ -244,6 +338,17 @@ end
 
 ---------------------------------------------------------------------------------------------------
 -- << diet effects >>
+
+--- Bonus for `count` items worth `per_item` each, with a soft ceiling: the first ones count nearly fully, every
+--- further one a bit less, but the bonus keeps growing (see `InhabitantsConstants.diet.soft_ceiling_scale`).
+--- @param count integer
+--- @param per_item number
+--- @return number
+function Diet.soft_ceiling(count, per_item)
+    if count <= 0 then return 0 end
+    local scale = diet_constants.soft_ceiling_scale
+    return per_item * scale * math.log(1 + count / scale)
+end
 
 --- Applies the happiness, health and sanity effects of the chosen diet to the target's summand
 --- and factor tables (`EK.happiness_summands`, `EK.happiness_factors`, `EK.health_summands`,
@@ -332,13 +437,13 @@ function Diet.apply_effects(target, choice, caste, foods)
         warning = WarningType.food_distress
     else
         if favored_food_count > 0 and caste.happiness_per_favored_food ~= 0 then
-            happiness[HappinessSummand.taste] = favored_food_count * caste.happiness_per_favored_food
+            happiness[HappinessSummand.taste] = Diet.soft_ceiling(favored_food_count, caste.happiness_per_favored_food)
         end
         if disliked_count > 0 and caste.happiness_per_disliked_food ~= 0 then
             happiness[HappinessSummand.disliked_food] = disliked_count * caste.happiness_per_disliked_food
         end
-        if variety > 0 then
-            happiness[HappinessSummand.food_variety] = variety * 0.5
+        if variety > 0 and caste.happiness_per_extra_food_group ~= 0 then
+            happiness[HappinessSummand.food_variety] = Diet.soft_ceiling(variety, caste.happiness_per_extra_food_group)
         elseif variety < 0 then
             happiness[HappinessSummand.food_variety] = (-variety) * caste.happiness_per_missing_food
         end

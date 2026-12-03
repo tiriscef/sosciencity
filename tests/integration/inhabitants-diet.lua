@@ -10,6 +10,8 @@ local Castes = require("constants.castes")
 local InhabitantsConstants = require("constants.inhabitants")
 local Time = require("constants.time")
 
+local Diet = require("domain.diet")
+
 local Helpers = require("tests.integration.helpers")
 local Inventories = require("classes.inventories")
 local Inhabitants = require("classes.inhabitants")
@@ -106,8 +108,8 @@ Tirislib.Testing.add_test_case(
         Assert.is_nil(hf[HappinessFactor.hunger], "a fed house should not starve")
         Assert.equals(ths[HealthSummand.nutrients], full_tag_bonus,
             "nutrients health should equal the sum of all tag bonuses when all three tags are covered")
-        Assert.equals(hs[HappinessSummand.taste], ember.happiness_per_favored_food,
-            "one favored food should give happiness_per_favored_food happiness")
+        Assert.equals(hs[HappinessSummand.taste], Diet.soft_ceiling(1, ember.happiness_per_favored_food),
+            "one favored food should give the taste bonus for one food")
     end,
     setup,
     teardown

@@ -257,74 +257,112 @@ CityView.add_page {
         Elements.Label.paragraph(container, {"city-view.food-text4"})
         Elements.Label.heading_3(container, {"city-view.food-text5"})
         Elements.Label.paragraph(container, {"city-view.food-text6"})
-        Elements.Label.heading_3(container, {"city-view.food-text7"})
-        Elements.Label.paragraph(container, {"city-view.food-text8"})
-        Elements.Label.heading_3(container, {"city-view.food-text9"})
-        Elements.Label.paragraph(container, {"city-view.food-text10"})
-        Elements.Label.heading_2(container, {"city-view.food-text11"})
-        Elements.Label.paragraph(container, {"city-view.food-text12"})
-        Elements.Label.list(
-            container,
-            {
-                {"city-view.food-text13"},
-                {"city-view.food-text14"},
-                {"city-view.food-text15"},
-                {"city-view.food-text16"}
-            }
-        )
-        Elements.Label.heading_2(container, {"city-view.food-text17"})
-        Elements.Label.paragraph(container, {"city-view.food-text18"})
-        Elements.Label.heading_2(container, {"city-view.food-text19"})
-        Elements.Label.paragraph(container, {"city-view.food-text20"})
-        Elements.Label.list(
-            container,
-            {
-                {"city-view.food-text21"},
-                {"city-view.food-text22"}
-            }
-        )
+        do
+            local section = Elements.CollapsibleSection.heading_3(container, {"city-view.food-text8"}, {collapsed = true})
+            Elements.Label.list(
+                section,
+                {
+                    {"city-view.food-text9"},
+                    {"city-view.food-text10"},
+                    {"city-view.food-text11"},
+                    {"city-view.food-text12"},
+                    {"city-view.food-text13"}
+                }
+            )
+        end
+        Elements.Label.heading_3(container, {"city-view.food-text15"})
+        Elements.Label.paragraph(container, {"city-view.food-text16"})
+        do
+            local section = Elements.CollapsibleSection.heading_3(container, {"city-view.food-text18"}, {collapsed = true})
+            Elements.Label.list(
+                section,
+                {
+                    {"city-view.food-text19"},
+                    {"city-view.food-text20"}
+                }
+            )
+        end
+        Elements.Label.heading_3(container, {"city-view.food-text22"})
         Elements.Label.paragraph(container, {"city-view.food-text23"})
-        Elements.Label.paragraph(container, {"city-view.food-text24"})
-        Elements.Label.list(
-            container,
-            {
-                {"city-view.food-text25"},
-                {"city-view.food-text26"},
-                {"city-view.food-text27"}
-            }
-        )
-        Elements.Label.paragraph(container, {"city-view.food-text28"})
-        Elements.Label.heading_2(container, {"city-view.food-text29"})
-        Elements.Label.paragraph(container, {"city-view.food-text30"})
-        Elements.Label.list(
-            container,
-            {
-                {"city-view.food-text31"},
-                {"city-view.food-text32"},
-                {"city-view.food-text33"}
-            }
-        )
+        do
+            local section = Elements.CollapsibleSection.heading_3(container, {"city-view.food-text25"}, {collapsed = true})
+            Elements.Label.list(
+                section,
+                {
+                    {"city-view.food-text26"},
+                    {"city-view.food-text27"},
+                    {"city-view.food-text28"},
+                    {"city-view.food-text29"},
+                    {"city-view.food-text30"}
+                }
+            )
+        end
+        Elements.Label.heading_3(container, {"city-view.food-text32"})
+        Elements.Label.paragraph(container, {"city-view.food-text33"})
         Elements.Label.heading_2(container, {"city-view.food-text34"})
         Elements.Label.paragraph(container, {"city-view.food-text35"})
         Elements.Label.list(
             container,
             {
                 {"city-view.food-text36"},
-                {"city-view.food-text37"}
+                {"city-view.food-text37"},
+                {"city-view.food-text38"},
+                {"city-view.food-text39"}
             }
         )
-        Elements.Label.paragraph(container, {"city-view.food-text38"})
-        Elements.Label.paragraph(container, {"city-view.food-text39"})
         Elements.Label.heading_2(container, {"city-view.food-text40"})
         Elements.Label.paragraph(container, {"city-view.food-text41"})
+        Elements.Label.heading_2(container, {"city-view.food-text42"})
+        Elements.Label.paragraph(container, {"city-view.food-text43"})
         Elements.Label.list(
             container,
             {
-                {"city-view.food-text42"},
-                {"city-view.food-text43"}
+                {"city-view.food-text44"},
+                {"city-view.food-text45"}
             }
         )
-        Elements.Label.paragraph(container, {"city-view.food-text44"})
+        Elements.Label.paragraph(container, {"city-view.food-text46"})
+        Elements.Label.paragraph(container, {"city-view.food-text47"})
+        Elements.Label.list(
+            container,
+            {
+                {"city-view.food-text48"},
+                {"city-view.food-text49"},
+                {"city-view.food-text50"}
+            }
+        )
+        Elements.Label.paragraph(container, {"city-view.food-text51"})
+        Elements.Label.heading_2(container, {"city-view.food-text52"})
+        Elements.Label.paragraph(container, {"city-view.food-text53"})
+        Elements.Label.list(
+            container,
+            {
+                {"city-view.food-text54"},
+                {"city-view.food-text55"},
+                {"city-view.food-text56"}
+            }
+        )
+        Elements.Label.heading_2(container, {"city-view.food-text57"})
+        Elements.Label.paragraph(container, {"city-view.food-text58"})
+        Elements.Label.list(
+            container,
+            {
+                {"city-view.food-text59"},
+                {"city-view.food-text60"}
+            }
+        )
+        Elements.Label.paragraph(container, {"city-view.food-text61"})
+        Elements.Label.paragraph(container, {"city-view.food-text62"})
+        Elements.Label.heading_2(container, {"city-view.food-text63"})
+        Elements.Label.paragraph(container, {"city-view.food-text64"})
+        Elements.Label.list(
+            container,
+            {
+                {"city-view.food-text65"},
+                {"city-view.food-text66"}
+            }
+        )
+        Elements.Label.paragraph(container, {"city-view.food-text67"})
         -- END GENERATED: food
     end
 }

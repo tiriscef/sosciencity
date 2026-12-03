@@ -12,7 +12,7 @@ local Food = {}
 --- @field carbohydrates number kcal per 100g from carbohydrates (converted from g/100g in postprocessing)
 --- @field proteins number kcal per 100g from proteins (converted from g/100g in postprocessing)
 --- @field calories number total kcal per item (fat + carbohydrates + proteins) * 10 * item_weight
---- @field density number kcal per 100g independent of item_weight; used to weight item consumption rate
+--- @field density number kcal per 100g independent of item_weight; weights the item consumption rate, foods with at least InhabitantsConstants.diet.staple_density are filling
 --- @field healthiness number intrinsic health quality of this food (1–10)
 --- @field poisoning_risk number multiplier on the food poisoning disease rate (0–1); absent means 0
 --- @field food_category string broad category (meat, egg, fruit, vegetable, legume, processed, alien-*, seed, etc.)
