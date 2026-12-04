@@ -11,9 +11,9 @@ Inputs:
 Diet rules (see domain/diet.lua):
 - health-conscious: per tag the healthiest food that covers it (favored, then neutral; disliked only for
   essential tags), then up to QUALITY_PICKS foods healthier than the diet's average and up to STAPLE_PICKS
-  calorie-dense foods (>= STAPLE_DENSITY kcal/100g) that don't lower it
+  filling foods (serving_size >= FILLING_SERVING_SIZE), healthiest first, that don't lower it
 - mixed: all favored foods, the most appealing food per missing essential tag, then up to QUALITY_PICKS
-  foods that improve the top-3 appeal and up to STAPLE_PICKS calorie-dense neutral foods, then the
+  foods that improve the top-3 appeal and up to STAPLE_PICKS filling neutral foods (most appealing first), then the
   most appealing neutral foods up to minimum_food_count
 - foodie: all favored and neutral foods
 - the favored-taste and variety bonuses have a soft ceiling (SOFT_CEILING_SCALE)
@@ -46,7 +46,7 @@ BASIC_FOOD_COUNT = {"clockwork": 3, "orchid": 5, "ember": 3, "gunfire": 4, "plas
 
 
 def parse_diet_constants():
-    """InhabitantsConstants.diet from constants/inhabitants.lua (extra picks, filling threshold, soft ceiling)."""
+    """InhabitantsConstants.diet from constants/inhabitants.lua (extra picks, serving size thresholds, soft ceiling)."""
     src = (MOD / "constants" / "inhabitants.lua").read_text()
     block = re.search(r"InhabitantsConstants\.diet = \{(.*?)\n\}", src, re.S).group(1)
     return {key: float(value) for key, value in re.findall(r"\n\s+(\w+) = ([\d.]+)", block)}
@@ -55,7 +55,7 @@ def parse_diet_constants():
 _diet = parse_diet_constants()
 QUALITY_PICKS = int(_diet["quality_picks"])
 STAPLE_PICKS = int(_diet["staple_picks"])
-STAPLE_DENSITY = _diet["staple_density"]  # kcal per 100g
+FILLING_SERVING_SIZE = _diet["filling_serving_size"]
 SOFT_CEILING_SCALE = _diet["soft_ceiling_scale"]
 SAMPLES = 4000
 
@@ -84,6 +84,7 @@ def parse_foods():
             "healthiness": number("healthiness"),
             # kcal per 100g, like the postprocessing in constants/food.lua
             "density": number("fat") * 9 + number("carbohydrates") * 4 + number("proteins") * 3.7,
+            "serving_size": float(serving.group(1)) if (serving := re.search(r"\bserving_size = ([\d.]+)", body)) else 1,
             "group": re.search(r'group = "([\w-]+)"', body).group(1),
             "tags": set(re.findall(r"NutritionTag\.(\w+)_rich", body)),
         }
@@ -174,17 +175,18 @@ def add_quality_foods(foods, caste, candidates, diet, covered):
 
 
 def add_staple_foods(foods, caste, candidates, diet, covered):
-    """Up to STAPLE_PICKS calorie-dense foods, densest first. Health-conscious eaters skip
-    staples that would lower the diet's average healthiness."""
+    """Up to STAPLE_PICKS filling foods, healthiest (health-conscious) or most appealing (mixed) first.
+    Health-conscious eaters don't add one that would lower the diet's average healthiness."""
+    health_conscious = caste["behavior"] == "health_conscious"
+    filling = [f for f in candidates if foods[f]["serving_size"] >= FILLING_SERVING_SIZE]
     added = 0
-    for name in sorted_by(foods, candidates, "density"):
-        if added >= STAPLE_PICKS or foods[name]["density"] < STAPLE_DENSITY:
+    for name in sorted_by(foods, filling, "healthiness" if health_conscious else "appeal"):
+        if added >= STAPLE_PICKS:
             break
         if name in diet:
             continue
-        if caste["behavior"] == "health_conscious" and \
-                foods[name]["healthiness"] < average_healthiness(foods, diet):
-            continue
+        if health_conscious and foods[name]["healthiness"] < average_healthiness(foods, diet):
+            break  # sorted, nothing further is healthy enough
         diet.append(name)
         covered |= foods[name]["tags"]
         added += 1
@@ -321,7 +323,7 @@ def apply_overrides(castes, overrides):
 
 
 def main():
-    global SOFT_CEILING_SCALE, QUALITY_PICKS, STAPLE_PICKS, STAPLE_DENSITY
+    global SOFT_CEILING_SCALE, QUALITY_PICKS, STAPLE_PICKS, FILLING_SERVING_SIZE
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-s", "--set", action="append", default=[], metavar="[CASTE.]FIELD=VALUE",
                         help=f"what-if value; fields: {', '.join(CASTE_FIELDS)}")
@@ -335,12 +337,12 @@ def main():
     parser.add_argument("--quality-picks", type=int, default=QUALITY_PICKS, metavar="N",
                         help=f"extra healthy/appealing foods of health-conscious and mixed eaters (default {QUALITY_PICKS})")
     parser.add_argument("--staple-picks", type=int, default=STAPLE_PICKS, metavar="N",
-                        help=f"extra calorie-dense foods of health-conscious and mixed eaters (default {STAPLE_PICKS})")
-    parser.add_argument("--staple-density", type=float, default=STAPLE_DENSITY, metavar="KCAL",
-                        help=f"minimum kcal per 100g of a staple food (default {STAPLE_DENSITY})")
+                        help=f"extra filling foods of health-conscious and mixed eaters (default {STAPLE_PICKS})")
+    parser.add_argument("--filling-serving-size", type=float, default=FILLING_SERVING_SIZE, metavar="X",
+                        help=f"minimum serving_size of a filling food (default {FILLING_SERVING_SIZE})")
     args = parser.parse_args()
     SOFT_CEILING_SCALE = args.soft_ceiling
-    QUALITY_PICKS, STAPLE_PICKS, STAPLE_DENSITY = args.quality_picks, args.staple_picks, args.staple_density
+    QUALITY_PICKS, STAPLE_PICKS, FILLING_SERVING_SIZE = args.quality_picks, args.staple_picks, args.filling_serving_size
 
     castes = parse_castes()
     apply_overrides(castes, args.set)

@@ -282,10 +282,10 @@ local function consume_specific_food(entry, inventories, amount, item_name)
 end
 
 --- Tries to consume the given amount of calories. Returns the percentage of the amount that was consumed.
---- One food is chosen at random, weighted by caloric density (kcal per 100g), and all needed calories
---- are drawn from it. If it runs out, another food is picked from those remaining, again weighted by
---- density. This averages to density-proportional consumption across updates while making only one
---- API call in the common case.
+--- One food is chosen at random, weighted by its consumption_weight (calorie density * serving size), and all
+--- needed calories are drawn from it. If it runs out, another food is picked from those remaining, again
+--- weighted. This averages to calorie shares proportional to consumption_weight across updates - so the shares
+--- by mass are proportional to the serving sizes - while making only one API call in the common case.
 --- @param entry Entry housing entry (used for garbage production side-effect)
 --- @param inventories table[] array of inventories to consume from
 --- @param amount number calories to consume
@@ -300,7 +300,7 @@ function Consumption.consume_food(entry, inventories, amount, diet)
     local remaining = amount
 
     while remaining > 0.001 and next(diet_foods) ~= nil do
-        local item_name, food = Table.pick_random_subtable_weighted_by_key(diet_foods, "density")
+        local item_name, food = Table.pick_random_subtable_weighted_by_key(diet_foods, "consumption_weight")
         local to_request = remaining
         local consumed = consume_specific_food(entry, inventories, to_request, food.name)
         remaining = remaining - consumed

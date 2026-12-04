@@ -1,11 +1,16 @@
 local Food = require("constants.food")
-local InhabitantsConstants = require("constants.inhabitants")
+local Diet = require("domain.diet")
 local Locale = require("classes.locale")
 
 local function apply_food_fields(prototype, food_def)
     local appeal = food_def.appeal
     local health = food_def.healthiness
-    local is_filling = food_def.density >= InhabitantsConstants.diet.staple_density
+    local servings = ""
+    if Diet.is_filling(food_def) then
+        servings = {"sosciencity-util.food-servings-big"}
+    elseif Diet.is_small_serving(food_def) then
+        servings = {"sosciencity-util.food-servings-small"}
+    end
 
     prototype.type = "tool"
     prototype.durability = food_def.calories
@@ -26,8 +31,7 @@ local function apply_food_fields(prototype, food_def)
         tostring(Tirislib.Utils.round_to_step(food_def.fat / Food.energy_density_fat, 0.1)), -- 10: fat g/100g
         tostring(Tirislib.Utils.round_to_step(food_def.carbohydrates / Food.energy_density_carbohydrates, 0.1)), -- 11: carbs g/100g
         tostring(Tirislib.Utils.round_to_step(food_def.proteins / Food.energy_density_proteins, 0.1)), -- 12: protein g/100g
-        tostring(Tirislib.Utils.round_to_step(food_def.density, 1)), -- 13: kcal/100g
-        is_filling and {"sosciencity-util.food-filling"} or "" -- 14: filling marker
+        servings -- 13: servings line, empty for regular servings
     }
 end
 

@@ -27,10 +27,12 @@ InhabitantsConstants.diet = {
     --- health-conscious and mixed eaters add up to this many foods that improve their diet besides the tag foods:
     --- healthier than the diet's average (health-conscious) or better than the worst of its top 3 appeals (mixed)
     quality_picks = 3,
-    --- health-conscious and mixed eaters add up to this many filling foods (densest first)
+    --- health-conscious and mixed eaters add up to this many filling foods (healthiest or most appealing first)
     staple_picks = 2,
-    --- foods with at least this many kcal per 100g are filling
-    staple_density = 250,
+    --- foods with at least this serving_size are filling: huwans eat big servings of them
+    filling_serving_size = 3,
+    --- foods with at most this serving_size are eaten in small servings (sweets, condiments)
+    small_serving_size = 0.5,
     --- the favored-taste and variety bonuses have a soft ceiling: n items are worth per_item * S * ln(1 + n / S),
     --- so the first ones count nearly fully and every further one a bit less
     soft_ceiling_scale = 16

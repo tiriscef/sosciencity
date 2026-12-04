@@ -17,7 +17,7 @@ local ProgressionGraph = require("classes.progression-graph")
 local ProductionDataExport = {}
 
 --- Version of the file format, raise it on changes that break readers.
-ProductionDataExport.format_version = 2
+ProductionDataExport.format_version = 3
 
 local type_names = {}
 for name, id in pairs(Type) do
@@ -324,7 +324,7 @@ local function export_upkeep()
     local foods = {}
     for name, food in pairs(Food.values) do
         if prototypes.item[name] then
-            foods[name] = {calories = food.calories, density = food.density}
+            foods[name] = {calories = food.calories, consumption_weight = food.consumption_weight}
         end
     end
 

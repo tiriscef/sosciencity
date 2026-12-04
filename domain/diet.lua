@@ -21,6 +21,23 @@ local diet_constants = InhabitantsConstants.diet
 local all_nutrition_tags = Tirislib.Tables.values(NutritionTag)
 
 ---------------------------------------------------------------------------------------------------
+-- << serving sizes >>
+
+--- Filling foods are eaten in big servings and carry a large part of the calories.
+--- @param food FoodDefinition
+--- @return boolean
+function Diet.is_filling(food)
+    return food.serving_size >= diet_constants.filling_serving_size
+end
+
+--- Sweets and condiments are eaten in small servings.
+--- @param food FoodDefinition
+--- @return boolean
+function Diet.is_small_serving(food)
+    return food.serving_size <= diet_constants.small_serving_size
+end
+
+---------------------------------------------------------------------------------------------------
 -- << diet choice >>
 
 --- Classifies available food names into three lists by taste relation to the caste.
@@ -164,21 +181,28 @@ local function add_quality_foods(caste, candidates, diet, covered_tags, foods)
     end
 end
 
---- Staple step of health-conscious and mixed eaters: adds up to `staple_picks` filling foods, densest first.
---- Health-conscious eaters skip a filling food that would lower the diet's average healthiness.
+--- Staple step of health-conscious and mixed eaters: adds up to `staple_picks` filling foods, the healthiest
+--- (health-conscious) or most appealing (mixed) first.
+--- Health-conscious eaters don't add a filling food that would lower the diet's average healthiness.
 local function add_staple_foods(caste, candidates, diet, covered_tags, foods)
     local diet_set = Tirislib.Tables.to_lookup(diet)
     local health_conscious = (caste.eating_behavior == EatingBehavior.health_conscious)
+    local filling = {}
+    for _, item_name in pairs(candidates) do
+        if Diet.is_filling(foods[item_name]) then
+            filling[#filling + 1] = item_name
+        end
+    end
+    local sorted = health_conscious and sorted_by_healthiness(filling, foods) or sorted_by_appeal(filling, foods)
     local added = 0
 
-    for _, item_name in pairs(sorted_by(candidates, foods, "density")) do
+    for _, item_name in pairs(sorted) do
         if added >= diet_constants.staple_picks then break end
-        local food = foods[item_name]
-        -- the candidates are sorted, so no later one is filling
-        if food.density < diet_constants.staple_density then break end
 
-        if not diet_set[item_name]
-            and not (health_conscious and food.healthiness < average_healthiness(diet, foods)) then
+        if not diet_set[item_name] then
+            -- sorted by healthiness, so no later one is healthy enough either
+            if health_conscious and foods[item_name].healthiness < average_healthiness(diet, foods) then break end
+
             add_to_diet(item_name, diet, diet_set, covered_tags, foods)
             added = added + 1
         end

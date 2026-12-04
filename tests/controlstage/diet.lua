@@ -32,7 +32,7 @@ local function food(taste, tags, appeal, group, extra)
         group = group,
         healthiness = 5,
         poisoning_risk = 0,
-        density = 100
+        serving_size = 1
     }
     for key, value in pairs(extra or {}) do
         definition[key] = value
@@ -153,6 +153,29 @@ local fat_malus = tag_effects[FAT].health_malus
 local full_tag_bonus = carb_bonus + protein_bonus + fat_bonus
 
 local GROUP = "inhabitants|inhabitants.diet"
+
+---------------------------------------------------------------------------------------------------
+-- << serving sizes >>
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Diet serving size %s is filling: %s, small: %s",
+    GROUP,
+    {
+        {diet_constants.filling_serving_size + 1, true, false, name = "above the filling threshold"},
+        {diet_constants.filling_serving_size, true, false, name = "at the filling threshold"},
+        {diet_constants.filling_serving_size - 0.01, false, false, name = "just below the filling threshold"},
+        {1, false, false, name = "default serving size"},
+        {diet_constants.small_serving_size + 0.01, false, false, name = "just above the small threshold"},
+        {diet_constants.small_serving_size, false, true, name = "at the small threshold"},
+        {0, false, true, name = "zero"}
+    },
+    function(serving_size, filling, small)
+        local definition = food(Taste.neutral, {}, 5, "x", {serving_size = serving_size})
+
+        Assert.equals(Diet.is_filling(definition), filling)
+        Assert.equals(Diet.is_small_serving(definition), small)
+    end
+)
 
 ---------------------------------------------------------------------------------------------------
 -- << no food >>
@@ -300,20 +323,21 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
-    "Diet mixed eater adds the densest filling neutral foods, but no disliked or light ones",
+    "Diet mixed eater adds the most appealing filling neutral foods, but no disliked or regular ones",
     GROUP,
     function()
-        local threshold = diet_constants.staple_density
+        local threshold = diet_constants.filling_serving_size
         local extra = {
-            light = food(Taste.neutral, {}, 2, "light", {density = threshold - 1}),
-            disliked_dense = food(Taste.salty, {}, 2, "disliked", {density = threshold + 1000})
+            regular = food(Taste.neutral, {}, 2, "regular", {serving_size = threshold - 0.5}),
+            disliked_filling = food(Taste.salty, {}, 2, "disliked", {serving_size = threshold})
         }
-        local available = {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal", "light", "disliked_dense"}
+        local available = {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal", "regular", "disliked_filling"}
         local expected = {"fruity_carb", "neutral_protein_fat", "neutral_high_appeal"}
-        -- one more filling food than the caste picks, the least dense one is left out
+        -- one more filling food than the caste picks, the least appealing one is left out
+        -- (appeal 2 to 4, too low for the quality step)
         for i = 1, diet_constants.staple_picks + 1 do
-            local name = "dense_" .. i
-            extra[name] = food(Taste.neutral, {}, 2, name, {density = threshold + 100 * (10 - i)})
+            local name = "filling_" .. i
+            extra[name] = food(Taste.neutral, {}, 5 - i, name, {serving_size = threshold})
             available[#available + 1] = name
             if i <= diet_constants.staple_picks then
                 expected[#expected + 1] = name
@@ -460,14 +484,16 @@ Tirislib.Testing.add_test_case(
     "Diet health-conscious eater skips filling foods that would lower the diet's healthiness",
     GROUP,
     function()
-        local dense = diet_constants.staple_density + 100
+        local filling = diet_constants.filling_serving_size
         local extra = {
-            dense_unhealthy = food(Taste.neutral, {}, 5, "du", {density = dense + 100, healthiness = 2}),
-            dense_healthy = food(Taste.neutral, {}, 5, "dh", {density = dense, healthiness = 5})
+            filling_unhealthy = food(Taste.neutral, {}, 5, "fu", {serving_size = filling, healthiness = 2}),
+            filling_healthy = food(Taste.neutral, {}, 5, "fh", {serving_size = filling, healthiness = 5})
         }
-        local choice = Diet.choose(health_conscious, {"dense_unhealthy", "umami_carb", "dense_healthy"}, with_foods(extra))
+        local choice = Diet.choose(
+            health_conscious, {"filling_unhealthy", "umami_carb", "filling_healthy"}, with_foods(extra)
+        )
 
-        Assert.equals(choice.diet, {"umami_carb", "dense_healthy"}, "a filling food as healthy as the average is fine")
+        Assert.equals(choice.diet, {"umami_carb", "filling_healthy"}, "a filling food as healthy as the average is fine")
     end
 )
 

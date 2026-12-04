@@ -35,7 +35,7 @@ Model:
 - Upkeep (off with --no-upkeep): workers are inhabitants, and only healthy ones work (--healthy). Every
   building with a workforce needs a pseudo item worker:<caste> (or worker:<a/b> when several castes may work
   there, the cheapest caste fills it), which an upkeep pseudo recipe per caste supplies. Per inhabitant it eats
-  its daily calories from its diet, each food weighted by caloric density (Consumption.consume_food), drinks
+  its daily calories from its diet, each food weighted by density * serving size (Consumption.consume_food), drinks
   (the cheapest obtainable drinking water, or --water) and takes a share of a house (the obtainable one with
   the most room, or --house). Workers balance exactly, so there are no inhabitants beyond what the workplaces
   need, and drinking water also balances exactly. Garbage and food leftovers are reported, not used as supply:
@@ -110,7 +110,7 @@ import food_happiness
 
 MOD = Path(__file__).resolve().parent.parent
 DATA_FILE = MOD / "0snapshot" / "production-data.json"
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 
 EXCLUDED_CATEGORIES = {"recycling", "parameters"}
 HAND = "hand"
@@ -585,7 +585,7 @@ def cheapest_complete_offer(foods, caste, obtainable, food_costs, calories):
 def build_upkeep(data, settings, candidates, food_costs):
     """The upkeep pseudo candidates of every caste reachable in the tier (housing-update.lua, consumption.lua):
     one inhabitant gives `healthy` workers (only healthy ones work, Workforce.get_employable_count) and eats its
-    calories from its diet, each food weighted by caloric density (Consumption.consume_food), drinks, leaves
+    calories from its diet, each food weighted by density * serving size (Consumption.consume_food), drinks, leaves
     garbage and food leftovers (reported, not part of the balance) and takes a share of a house."""
     upkeep = data.upkeep
     foods = food_happiness.parse_foods()
@@ -613,10 +613,10 @@ def build_upkeep(data, settings, candidates, food_costs):
         items_per_second = {}
         if diet:
             calories_per_second = needs["calories_per_tick"] * TICKS_PER_SECOND
-            total_density = sum(upkeep["foods"][name]["density"] for name in diet)
+            total_weight = sum(upkeep["foods"][name]["consumption_weight"] for name in diet)
             for name in diet:
                 food = upkeep["foods"][name]
-                eaten = calories_per_second * food["density"] / total_density / food["calories"]
+                eaten = calories_per_second * food["consumption_weight"] / total_weight / food["calories"]
                 items_per_second[name] = eaten
                 net[name] = -eaten
             byproducts[upkeep["food_leftovers_item"]] = upkeep["food_leftovers_chance"] * sum(items_per_second.values())

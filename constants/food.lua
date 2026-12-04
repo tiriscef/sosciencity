@@ -12,7 +12,9 @@ local Food = {}
 --- @field carbohydrates number kcal per 100g from carbohydrates (converted from g/100g in postprocessing)
 --- @field proteins number kcal per 100g from proteins (converted from g/100g in postprocessing)
 --- @field calories number total kcal per item (fat + carbohydrates + proteins) * 10 * item_weight
---- @field density number kcal per 100g independent of item_weight; weights the item consumption rate, foods with at least InhabitantsConstants.diet.staple_density are filling
+--- @field density number kcal per 100g independent of item_weight
+--- @field serving_size number relative serving size by mass, default 1: big for staples (3), small for sweets and condiments (0.25); see InhabitantsConstants.diet for the filling and small serving thresholds
+--- @field consumption_weight number density * serving_size; a food's share of the eaten calories is proportional to it, so its share by mass is proportional to serving_size
 --- @field healthiness number intrinsic health quality of this food (1–10)
 --- @field poisoning_risk number multiplier on the food poisoning disease rate (0–1); absent means 0
 --- @field food_category string broad category (meat, egg, fruit, vegetable, legume, processed, alien-*, seed, etc.)
@@ -25,6 +27,7 @@ local Food = {}
 
 -- fat, carbohydrates and proteins are in g per 100g
 -- item_weight is in kg
+-- serving_size is relative to the default 1: how much (by mass) of the food a huwan puts on the plate
 Food.values = {
     ["mammal-meat"] = {
         fat = 15,
@@ -35,6 +38,7 @@ Food.values = {
         food_category = "meat",
         taste_category = Taste.umami,
         appeal = 7,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "meat"
@@ -48,6 +52,7 @@ Food.values = {
         food_category = "meat",
         taste_category = Taste.neutral,
         appeal = 6,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "bird-meat"
@@ -61,6 +66,7 @@ Food.values = {
         food_category = "meat",
         taste_category = Taste.salty,
         appeal = 4,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "biter-meat"
@@ -74,6 +80,7 @@ Food.values = {
         food_category = "meat",
         taste_category = Taste.acidic,
         appeal = 5,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.vitamin_rich] = true},
         item_weight = 1,
         group = "biter-meat"
@@ -87,6 +94,7 @@ Food.values = {
         food_category = "meat",
         taste_category = Taste.soily,
         appeal = 4,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "insect-meat"
@@ -100,6 +108,7 @@ Food.values = {
         food_category = "meat",
         taste_category = Taste.salty,
         appeal = 6,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 1,
         group = "fish-meat"
@@ -113,6 +122,7 @@ Food.values = {
         food_category = "meat",
         taste_category = Taste.umami,
         appeal = 5,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.purpurin_rich] = true},
         item_weight = 1,
         group = "offal"
@@ -126,6 +136,7 @@ Food.values = {
         food_category = "egg",
         taste_category = Taste.sulfuric,
         appeal = 6,
+        serving_size = 2,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "egg"
@@ -139,6 +150,7 @@ Food.values = {
         food_category = "egg",
         taste_category = Taste.sulfuric,
         appeal = 4,
+        serving_size = 2,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.ovolin_rich] = true},
         item_weight = 1,
         group = "egg"
@@ -152,6 +164,7 @@ Food.values = {
         food_category = "egg",
         taste_category = Taste.sulfuric,
         appeal = 4,
+        serving_size = 2,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 1,
         group = "egg"
@@ -227,6 +240,7 @@ Food.values = {
         food_category = "alien-vegetable",
         taste_category = Taste.umami,
         appeal = 3,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.vitamin_rich] = true},
         item_weight = 5,
         group = "brutal-pumpkin"
@@ -287,6 +301,7 @@ Food.values = {
         food_category = "fruit",
         taste_category = Taste.acidic,
         appeal = 7,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.vitamin_rich] = true},
         item_weight = 1,
         group = "lemon"
@@ -323,6 +338,7 @@ Food.values = {
         food_category = "fruit",
         taste_category = Taste.salty,
         appeal = 7,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "olive"
@@ -347,6 +363,7 @@ Food.values = {
         food_category = "vegetable",
         taste_category = Taste.umami,
         appeal = 3,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.carb_rich] = true},
         item_weight = 1,
         group = "potato"
@@ -359,6 +376,7 @@ Food.values = {
         food_category = "seed",
         taste_category = Taste.umami,
         appeal = 7,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.fat_rich] = true},
         item_weight = 0.2,
         group = "sesame"
@@ -407,6 +425,7 @@ Food.values = {
         food_category = "vegetable",
         taste_category = Taste.neutral,
         appeal = 8,
+        serving_size = 1.5,
         nutrition_tags = {[NutritionTag.fat_rich] = true, [NutritionTag.fiber_rich] = true},
         item_weight = 1,
         group = "avocado"
@@ -419,6 +438,7 @@ Food.values = {
         food_category = "legume",
         taste_category = Taste.umami,
         appeal = 5,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.protein_rich] = true},
         item_weight = 1,
         group = "chickpea"
@@ -443,6 +463,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.spicy,
         appeal = 8,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true, [NutritionTag.carb_rich] = true},
         item_weight = 1,
         group = "hummus"
@@ -467,6 +488,7 @@ Food.values = {
         food_category = "alien-legume",
         taste_category = Taste.umami,
         appeal = 4,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fiber_rich] = true},
         item_weight = 1,
         group = "razha-bean"
@@ -479,6 +501,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.neutral,
         appeal = 6,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 1,
         group = "processed-razha"
@@ -491,6 +514,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 5,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 0.2,
         group = "processed-razha"
@@ -515,6 +539,7 @@ Food.values = {
         food_category = "alien-vegetable",
         taste_category = Taste.umami,
         appeal = 5,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.carb_rich] = true},
         item_weight = 1,
         group = "manok"
@@ -551,6 +576,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.fruity,
         appeal = 6,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.fiber_rich] = true},
         item_weight = 1,
         group = "bread"
@@ -636,6 +662,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 7,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true, [NutritionTag.carb_rich] = true},
         item_weight = 4,
         group = "potluck"
@@ -661,6 +688,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.salty,
         appeal = 7,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 2,
         group = "stew"
@@ -674,6 +702,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 8,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 2,
         group = "roast"
@@ -686,6 +715,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 7,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fiber_rich] = true},
         item_weight = 2,
         group = "mushroom-roast"
@@ -699,6 +729,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 8,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "meat"
@@ -712,6 +743,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.salty,
         appeal = 7,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 1,
         group = "fish-meat"
@@ -736,6 +768,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 7,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 1,
         group = "processed-razha"
@@ -748,6 +781,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.spicy,
         appeal = 8,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.lucidin_rich] = true, [NutritionTag.vitamin_rich] = true},
         item_weight = 1,
         group = "curry-paste"
@@ -761,6 +795,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 7,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.purpurin_rich] = true},
         item_weight = 1,
         group = "pate"
@@ -773,6 +808,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.salty,
         appeal = 8,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "fries"
@@ -785,6 +821,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.fruity,
         appeal = 8,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.ovolin_rich] = true},
         item_weight = 1,
         group = "custard-tart"
@@ -797,6 +834,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.spicy,
         appeal = 6,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.purpurin_rich] = true, [NutritionTag.vitamin_rich] = true},
         item_weight = 1,
         group = "liontooth"
@@ -809,6 +847,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.salty,
         appeal = 6,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "razha-bean"
@@ -821,6 +860,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.fruity,
         appeal = 6,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.fiber_rich] = true},
         item_weight = 1,
         group = "grapes"
@@ -834,6 +874,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.salty,
         appeal = 5,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 1,
         group = "fish-meat"
@@ -846,6 +887,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.neutral,
         appeal = 2,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true},
         item_weight = 1,
         group = "scp-gruel"
@@ -858,6 +900,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.weirdly_chemical,
         appeal = 5,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fiber_rich] = true},
         item_weight = 1,
         group = "ersatz-loaf"
@@ -870,6 +913,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.spicy,
         appeal = 7,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "instant-noodles"
@@ -882,6 +926,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.fruity,
         appeal = 8,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.carb_rich] = true},
         item_weight = 1,
         group = "fruit-gummies"
@@ -894,6 +939,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.umami,
         appeal = 6,
+        serving_size = 3,
         nutrition_tags = {[NutritionTag.protein_rich] = true, [NutritionTag.fat_rich] = true},
         item_weight = 1,
         group = "meat-analogue"
@@ -906,6 +952,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.fruity,
         appeal = 7,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.carb_rich] = true},
         item_weight = 1,
         group = "honey"
@@ -918,6 +965,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.weirdly_chemical,
         appeal = 4,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.mineral_rich] = true},
         item_weight = 1,
         group = "ortrot-syrup"
@@ -930,6 +978,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.bitter,
         appeal = 5,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.carb_rich] = true},
         item_weight = 1,
         group = "tiriscefing-willow-syrup"
@@ -942,6 +991,7 @@ Food.values = {
         food_category = "processed",
         taste_category = Taste.fruity,
         appeal = 6,
+        serving_size = 0.25,
         nutrition_tags = {[NutritionTag.carb_rich] = true, [NutritionTag.lucidin_rich] = true},
         item_weight = 1,
         group = "zetorn-syrup"
@@ -1040,8 +1090,11 @@ for name, food_definition in pairs(Food.values) do
     food_definition.calories = (food_definition.fat + food_definition.carbohydrates + food_definition.proteins) * 10 * food_definition.item_weight
 
     -- density is kcal per 100g, independent of item_weight
-    -- used to weight consumption so that item consumption rate is inversely proportional to item_weight
-    food_definition.density = food_definition.calories / food_definition.item_weight
+    food_definition.density = food_definition.fat + food_definition.carbohydrates + food_definition.proteins
+
+    -- huwans eat the foods of their diet in portions proportional to serving_size by mass
+    food_definition.serving_size = food_definition.serving_size or 1
+    food_definition.consumption_weight = food_definition.density * food_definition.serving_size
 end
 
 Food.emergency_ration_calories = 1000

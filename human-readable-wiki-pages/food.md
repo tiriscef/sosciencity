@@ -17,7 +17,7 @@ Health-conscious eaters eat for their health, not for pleasure. They look for th
 - For every nutrition tag they don't have yet, they take the healthiest food that covers it. Foods of their favored taste come first, then neutral ones.
 - They eat disliked food only as a last resort, and only to cover an **essential** tag.
 - Then they add up to three foods that are healthier than their diet so far.
-- Then they add up to two filling foods, as long as those don't make the diet less healthy.
+- Then they add up to two filling foods, the healthiest first, as long as those don't make the diet less healthy.
 - If no food brings a nutrition tag, they go into food distress.
 
 </details>
@@ -44,14 +44,14 @@ Mixed eaters love their favored taste, but make sure to get their essential nutr
 - They eat every available food of their favored taste.
 - For every missing **essential** tag they take the most appealing neutral food that covers it. Disliked food only as a last resort.
 - Then they add neutral foods that are more appealing than the third best food of their diet so far.
-- Then they add up to two filling neutral foods.
+- Then they add up to two filling neutral foods, the most appealing first.
 - If they still have fewer foods than their minimum food count, they add the most appealing remaining neutral foods.
 
 </details>
 
-###Filling foods
+###Serving sizes
 
-Foods with a high calorie density (at least 250 kcal per 100 g) are **filling** - the food tooltip marks them. Inhabitants get more of their calories from dense foods, so filling foods carry a large part of the calorie load.
+Like us, huwans don't eat the same amount of everything: a big serving of potatoes, a spoonful of honey. Staples like bread, potatoes, meat and hearty dishes are **filling**. Inhabitants eat big servings of them, so filling foods carry a large part of the calorie load and are used up faster than other foods. Sweets and condiments are the opposite: they only get **small servings**, so a little of them goes a long way.
 
 
 ##Taste
