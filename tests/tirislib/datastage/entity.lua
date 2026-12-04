@@ -533,6 +533,78 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+-- << still maps >>
+
+local function part_with_still_lightmap(frame_sequence)
+    local lightmap = sprite_data_sheet("lightmap")
+    lightmap.frame_count = 1
+    lightmap.line_length = nil
+    lightmap.lines_per_file = nil
+    lightmap.scale = 1
+    local diffuse = sprite_data_sheet("diffuse")
+    diffuse.filenames = {"__test__/diffuse-1.png", "__test__/diffuse-2.png"}
+    return {
+        frame_count = 12,
+        animation_speed = 0.5,
+        frame_sequence = frame_sequence,
+        maps = {diffuse = diffuse, lightmap = lightmap}
+    }
+end
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Entity.create_animation_from_sprite_data repeats a still map %s times for %s",
+    "lib.entity",
+    {
+        {12, nil, name = "the frames"},
+        {5, {1, 2, 2, 3, 12}, name = "the frame_sequence"}
+    },
+    function(repeat_count, frame_sequence)
+        local layers =
+            Tirislib.Entity.create_animation_from_sprite_data(part_with_still_lightmap(frame_sequence)).layers
+
+        Assert.equals(layers[1].frame_count, 12, "the animated map keeps its frames")
+        Assert.equals(layers[1].frame_sequence, frame_sequence)
+        Assert.is_nil(layers[1].repeat_count)
+
+        local still = layers[2]
+        Assert.is_true(still.draw_as_light)
+        Assert.equals(still.frame_count, 1)
+        Assert.equals(still.repeat_count, repeat_count)
+        Assert.is_nil(still.frame_sequence)
+        Assert.equals(still.lines_per_file, 1)
+        Assert.equals(still.scale, 1, "the map's own scale")
+        Assert.equals(still.animation_speed, 0.5)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.create_animation_from_sprite_data treats a map's frame_count of 1 in a static part as a normal frame",
+    "lib.entity",
+    function()
+        local diffuse = sprite_data_sheet("static")
+        diffuse.frame_count = 1
+        local layer = Tirislib.Entity.create_animation_from_sprite_data({maps = {diffuse = diffuse}}).layers[1]
+
+        Assert.equals(layer.frame_count, 1)
+        Assert.is_nil(layer.repeat_count)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.create_frame_from_sprite_data shows a still map's one frame for every frame",
+    "lib.entity",
+    function()
+        local layers = Tirislib.Entity.create_frame_from_sprite_data(part_with_still_lightmap(), 10).layers
+
+        Assert.equals(layers[1].filename, "__test__/diffuse-2.png", "the animated map moves on")
+        Assert.equals(layers[1].x, 30)
+        Assert.equals(layers[2].filename, "__test__/lightmap.png")
+        Assert.equals(layers[2].x, 0)
+        Assert.equals(layers[2].y, 0)
+        Assert.is_nil(layers[2].repeat_count)
+    end
+)
+
 -- << scale_sprite_data >>
 
 Tirislib.Testing.add_test_case(

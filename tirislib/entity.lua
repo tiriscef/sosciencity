@@ -376,6 +376,12 @@ local function map_filter(maps)
     return filter
 end
 
+--- Whether a map of a sprite-data part is one still frame in an animated part (e.g. a lightmap averaged over the
+--- part's frames).
+local function is_still_map(part, sheet)
+    return sheet.frame_count == 1 and (part.frame_count or 1) > 1
+end
+
 --- Animation of one direction of a sprite-data part.
 --- @param part table
 --- @param filter table|nil set of map names to use, nil for all
@@ -399,6 +405,12 @@ local function animation_from_sprite_data(part, filter)
                 shift = sheet.shift,
                 scale = sheet.scale or 0.5
             }
+            if is_still_map(part, sheet) then
+                -- one frame shown for the whole cycle of the other layers
+                layer.frame_count = 1
+                layer.frame_sequence = nil
+                layer.repeat_count = part.frame_sequence and #part.frame_sequence or part.frame_count
+            end
             for key, value in pairs(map[2]) do
                 layer[key] = value
             end
@@ -443,7 +455,9 @@ end
 --- export writes next to the sprites.\
 --- A part has **frame_count**, **animation_speed** and **frame_sequence** (all optional) and
 --- **maps**: one entry per map (diffuse, shadowmap, lightmap, glow) with its own **width**,
---- **height**, **shift**, **filenames**, **line_length** and **lines_per_file** in px at 64 px/tile.\
+--- **height**, **shift**, **filenames**, **line_length** and **lines_per_file** in px at 64 px/tile.
+--- A map may give its own **scale** (lightmaps are exported at half resolution) and **frame_count = 1** for one
+--- still frame shown during the whole animation.\
 --- Parts of rotatable entities hold one such entry per direction (**north**, **east**, **south**,
 --- **west**) and become an Animation4Way.\
 --- **maps** limits the animation to some maps, e.g. everything but the glow, when the glow is drawn
@@ -489,6 +503,7 @@ end
 --- Creates a single-frame animation showing one frame of a sprite-data part, e.g. a parked state of an
 --- animated part for a working visualisation drawn only while the machine is idle.\
 --- **frame** counts the frames of the sheets (1-based, before any frame_sequence), row by row and file by file.
+--- Still maps show their one frame.
 --- Not for parts of rotatable entities.
 --- @param part table
 --- @param frame integer frame of the sheets, 1 to the part's frame_count
@@ -503,11 +518,12 @@ function Tirislib.Entity.create_frame_from_sprite_data(part, frame, maps)
     for _, map in pairs(SPRITE_DATA_MAPS) do
         local sheet = part.maps[map[1]]
         if sheet and (not filter or filter[map[1]]) then
+            local sheet_frame = is_still_map(part, sheet) and 1 or frame
             local line_length = sheet.line_length or 1
             local per_file = line_length * (sheet.lines_per_file or 1)
-            local index_in_file = (frame - 1) % per_file
+            local index_in_file = (sheet_frame - 1) % per_file
             local layer = {
-                filename = sheet.filenames[math.floor((frame - 1) / per_file) + 1],
+                filename = sheet.filenames[math.floor((sheet_frame - 1) / per_file) + 1],
                 x = (index_in_file % line_length) * sheet.width,
                 y = math.floor(index_in_file / line_length) * sheet.height,
                 frame_count = 1,
