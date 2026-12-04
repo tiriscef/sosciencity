@@ -218,7 +218,7 @@ function Sosciencity.create_daytime_visualisation(name, parts)
                         width = sheet.width,
                         height = sheet.height,
                         shift = sheet.shift,
-                        scale = 0.5
+                        scale = sheet.scale or 0.5
                     }
                 end
                 prototype.name = Building.get_daytime_visualisation_name(name, index - 1, map)

@@ -397,7 +397,7 @@ local function animation_from_sprite_data(part, filter)
                 width = sheet.width,
                 height = sheet.height,
                 shift = sheet.shift,
-                scale = 0.5
+                scale = sheet.scale or 0.5
             }
             for key, value in pairs(map[2]) do
                 layer[key] = value
@@ -410,6 +410,34 @@ local function animation_from_sprite_data(part, filter)
 end
 
 local SPRITE_DATA_DIRECTIONS = {"north", "east", "south", "west"}
+
+--- Returns a copy of a sprite-data.lua table (all its parts) drawn **factor** times bigger: every map gets a
+--- **scale** and its shift grows by the same factor, so the picture grows around the entity's centre.
+--- @param sprites table the sprite-data table
+--- @param factor number
+--- @return table
+function Tirislib.Entity.scale_sprite_data(sprites, factor)
+    local scaled = Tirislib.Tables.recursive_copy(sprites)
+
+    local function scale_maps(part)
+        for _, sheet in pairs(part.maps) do
+            sheet.scale = (sheet.scale or 0.5) * factor
+            sheet.shift = {sheet.shift[1] * factor, sheet.shift[2] * factor}
+        end
+    end
+
+    for _, part in pairs(scaled) do
+        if part.north then
+            for _, direction in pairs(SPRITE_DATA_DIRECTIONS) do
+                scale_maps(part[direction])
+            end
+        else
+            scale_maps(part)
+        end
+    end
+
+    return scaled
+end
 
 --- Creates an animation from one part of a sprite-data.lua, which the sosciencity-blender-tools
 --- export writes next to the sprites.\
@@ -487,7 +515,7 @@ function Tirislib.Entity.create_frame_from_sprite_data(part, frame, maps)
                 width = sheet.width,
                 height = sheet.height,
                 shift = sheet.shift,
-                scale = 0.5
+                scale = sheet.scale or 0.5
             }
             for key, value in pairs(map[2]) do
                 layer[key] = value
@@ -601,7 +629,7 @@ function Tirislib.Entity.create_picture_from_sprite_data(part)
                 width = sheet.width,
                 height = sheet.height,
                 shift = sheet.shift,
-                scale = 0.5
+                scale = sheet.scale or 0.5
             }
             for key, value in pairs(map[2]) do
                 layer[key] = value

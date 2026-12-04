@@ -533,6 +533,100 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+-- << scale_sprite_data >>
+
+Tirislib.Testing.add_test_case(
+    "Entity.scale_sprite_data scales every map's scale and shift and keeps the rest",
+    "lib.entity",
+    function()
+        local shadow = sprite_data_sheet("shadowmap")
+        shadow.shift = {2, 1}
+        local sprites = {
+            static = {maps = {diffuse = sprite_data_sheet("diffuse"), shadowmap = shadow}},
+            flow = {frame_count = 8, animation_speed = 0.5, maps = {diffuse = sprite_data_sheet("flow")}}
+        }
+
+        local scaled = Tirislib.Entity.scale_sprite_data(sprites, 3)
+
+        Assert.equals(scaled.static.maps.diffuse.scale, 1.5)
+        Assert.equals(scaled.static.maps.diffuse.shift, {1.5, -0.75})
+        Assert.equals(scaled.static.maps.shadowmap.scale, 1.5)
+        Assert.equals(scaled.static.maps.shadowmap.shift, {6, 3})
+        Assert.equals(scaled.flow.maps.diffuse.scale, 1.5)
+        Assert.equals(scaled.flow.maps.diffuse.shift, {1.5, -0.75})
+
+        local diffuse = scaled.static.maps.diffuse
+        Assert.equals(diffuse.width, 30, "the frame size in px stays")
+        Assert.equals(diffuse.height, 20)
+        Assert.equals(diffuse.line_length, 4)
+        Assert.equals(diffuse.filenames, {"__test__/diffuse.png"})
+        Assert.equals(scaled.flow.frame_count, 8)
+        Assert.equals(scaled.flow.animation_speed, 0.5)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.scale_sprite_data leaves the given table untouched",
+    "lib.entity",
+    function()
+        local sprites = {static = {maps = {diffuse = sprite_data_sheet("diffuse")}}}
+
+        Tirislib.Entity.scale_sprite_data(sprites, 3)
+
+        Assert.is_nil(sprites.static.maps.diffuse.scale)
+        Assert.equals(sprites.static.maps.diffuse.shift, {0.5, -0.25})
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.scale_sprite_data multiplies a scale that is already there",
+    "lib.entity",
+    function()
+        local diffuse = sprite_data_sheet("diffuse")
+        diffuse.scale = 0.25
+        local scaled = Tirislib.Entity.scale_sprite_data({static = {maps = {diffuse = diffuse}}}, 3)
+
+        Assert.equals(scaled.static.maps.diffuse.scale, 0.75)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity.scale_sprite_data scales every direction of a rotatable entity's part",
+    "lib.entity",
+    function()
+        local scaled = Tirislib.Entity.scale_sprite_data({flow = directional_sprite_data()}, 3)
+
+        for _, direction in pairs({"north", "east", "south", "west"}) do
+            Assert.equals(scaled.flow[direction].maps.diffuse.scale, 1.5, direction)
+            Assert.equals(scaled.flow[direction].maps.diffuse.shift, {1.5, -0.75}, direction)
+        end
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Entity sprite-data builders draw scaled sprite data at its scale",
+    "lib.entity",
+    function()
+        local part = {frame_count = 12, maps = {diffuse = sprite_data_sheet("diffuse")}}
+        local scaled = Tirislib.Entity.scale_sprite_data({flow = part, rotatable = directional_sprite_data()}, 3)
+
+        local animation = Tirislib.Entity.create_animation_from_sprite_data(scaled.flow)
+        Assert.equals(animation.layers[1].scale, 1.5)
+        Assert.equals(animation.layers[1].shift, {1.5, -0.75})
+
+        local rotatable = Tirislib.Entity.create_animation_from_sprite_data(scaled.rotatable)
+        Assert.equals(rotatable.east.layers[1].scale, 1.5)
+
+        local frame = Tirislib.Entity.create_frame_from_sprite_data(scaled.flow, 2)
+        Assert.equals(frame.layers[1].scale, 1.5)
+        Assert.equals(frame.layers[1].shift, {1.5, -0.75})
+
+        local picture = Tirislib.Entity.create_picture_from_sprite_data(scaled.flow)
+        Assert.equals(picture.layers[1].scale, 1.5)
+        Assert.equals(picture.layers[1].shift, {1.5, -0.75})
+    end
+)
+
 Tirislib.Testing.add_test_case(
     "Entity.create_smoke_visualisations makes an outer and an inner plume per source",
     "lib.entity",
