@@ -30,7 +30,7 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "natural-sciences-faculty",
-    circuit_connector = Tirislib.Entity.create_circuit_connector(3.3, 4.35, 4),
+    circuit_connector = Tirislib.Entity.create_circuit_connector(3.96, 5.22, 4),
     circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "natural-sciences-faculty"},
@@ -83,7 +83,7 @@ Tirislib.Entity.create {
         emissions_per_minute = {pollution = 0.15},
         drain = "0W"
     }
-}:set_size(10, 10):copy_icon_from_item()
+}:set_size(12, 12):copy_icon_from_item()
 Sosciencity.configure_building("natural-sciences-faculty")
 
 -- the pendulum: one part per swing plane

@@ -27,7 +27,7 @@ Tirislib.RecipeGenerator.create {
 Tirislib.Entity.create {
     type = "assembling-machine",
     name = "huwanities-faculty",
-    circuit_connector = Tirislib.Entity.create_circuit_connector(4.05, 4.4, 4),
+    circuit_connector = Tirislib.Entity.create_circuit_connector(4.86, 5.28, 4),
     circuit_wire_max_distance = 13,
     flags = {"placeable-neutral", "player-creation"},
     minable = {mining_time = 0.5, result = "huwanities-faculty"},
@@ -50,5 +50,5 @@ Tirislib.Entity.create {
         emissions_per_minute = {pollution = 0.15},
         drain = "0W"
     }
-}:set_size(10, 10):copy_icon_from_item()
+}:set_size(12, 12):copy_icon_from_item()
 Sosciencity.configure_building("huwanities-faculty")
