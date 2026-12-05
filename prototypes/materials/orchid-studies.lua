@@ -139,6 +139,7 @@ Tirislib.RecipeGenerator.create {
 }
 
 Tirislib.RecipeGenerator.create {
+    name = "microorganism-study",
     results = {
         {type = "item", name = "microorganism-study", amount = 1}
     },
@@ -146,7 +147,9 @@ Tirislib.RecipeGenerator.create {
     energy_required = 8,
     ingredients = {
         {type = "item", name = "paper", amount = 2},
-        {type = "item", name = "mixed-culture", amount = 1}
+        {type = "item", name = "mixed-culture", amount = 1},
+        {type = "item", name = "mold", amount = 1},
+        {type = "item", name = "glass-instruments", amount = 1}
     },
     unlock = "microbial-ecology",
     auto_recycle = false
