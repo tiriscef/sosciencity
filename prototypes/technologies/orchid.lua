@@ -29,11 +29,10 @@ Tirislib.Technology.create {
     }
 }
 
--- gated behind the orchid population (Unlocks.gated_technologies): the more efficient environmental study recipes
 Tirislib.Technology.create {
     name = "field-ecology",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/field-ecology.png",
+    icon_size = 128,
     prerequisites = {"orchid-caste", "chemical-science-pack"},
     unit = {
         count = 150,
@@ -50,8 +49,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "microbial-ecology",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/microbial-ecology.png",
+    icon_size = 128,
     prerequisites = {"field-ecology", "production-science-pack", "genetic-neogenesis"},
     unit = {
         count = 250,

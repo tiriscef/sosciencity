@@ -170,11 +170,10 @@ create_pure_culture_recipe {
     unlock = "genetic-neogenesis"
 }
 
--- several native microorganisms on one gel, for the microorganism study of the Orchid Paradise (it has no fluid input)
 Tirislib.Item.create {
     type = "item",
     name = "mixed-culture",
-    use_placeholder_icon = true,
+    sprite_variations = {name = "mixed-culture", count = 3},
     subgroup = "sosciencity-microorganisms",
     stack_size = 100
 }
