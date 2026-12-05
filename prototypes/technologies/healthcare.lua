@@ -31,7 +31,7 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "hospital",
-    icon = "__sosciencity-graphics__/graphics/technology/placeholder.png",
+    icon = "__sosciencity-graphics__/graphics/technology/hospital.png",
     icon_size = 128,
     prerequisites = {"plasma-caste"},
     unit = {
@@ -106,7 +106,7 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "psychiatry",
-    icon = "__sosciencity-graphics__/graphics/technology/placeholder.png",
+    icon = "__sosciencity-graphics__/graphics/technology/psychiatry.png",
     icon_size = 128,
     prerequisites = {"hospital"},
     unit = {
@@ -121,7 +121,7 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "intensive-care",
-    icon = "__sosciencity-graphics__/graphics/technology/placeholder.png",
+    icon = "__sosciencity-graphics__/graphics/technology/intensive-care.png",
     icon_size = 128,
     prerequisites = {"infrastructure-3", "hospital"},
     unit = {
