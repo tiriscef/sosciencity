@@ -1,7 +1,7 @@
 Tirislib.Technology.create {
     name = "clockwork-quarry",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/clockwork-quarry.png",
+    icon_size = 128,
     prerequisites = {"upbringing"},
     unit = {
         count = 36,
@@ -14,8 +14,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "tinkering-workshop",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/tinkering-workshop.png",
+    icon_size = 128,
     prerequisites = {"clockwork-quarry"},
     unit = {
         count = 56,
@@ -28,8 +28,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "clockwork-mine",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/clockwork-mine.png",
+    icon_size = 128,
     prerequisites = {"clockwork-caste", "chemical-science-pack"},
     unit = {
         count = 179,

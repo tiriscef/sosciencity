@@ -1,7 +1,7 @@
 Tirislib.Technology.create {
     name = "atelier",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/atelier.png",
+    icon_size = 128,
     prerequisites = {"ember-caste"},
     unit = {
         count = 67,
