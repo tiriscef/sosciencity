@@ -51,6 +51,25 @@ Tirislib.Testing.add_test_case(
     clean_up
 )
 
+Tirislib.Testing.add_test_case(
+    "Nightclub culture bonus grows with the mixtapes produced",
+    "integration|integration.nightclub",
+    function()
+        game.forces["player"].get_item_production_statistics("nauvis").set_input_count("mixtape", 10000)
+        local entry = Helpers.create_and_register(test_surface, "test-night-club", {0, 0})
+
+        Helpers.update_entry(entry)
+
+        -- 1 + 0.1 * 10000 ^ 0.25 = 2
+        Assert.is_number_close(entry[EK.performance], 2, 0.0001)
+    end,
+    setup,
+    function()
+        game.forces["player"].get_item_production_statistics("nauvis").set_input_count("mixtape", 0)
+        clean_up()
+    end
+)
+
 ---------------------------------------------------------------------------------------------------
 -- << performance report >>
 
