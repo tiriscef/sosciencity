@@ -86,9 +86,6 @@ create_test_container("tree-tapper")
 create_test_container("staffed-tree-tapper")
 create_test_container("waste-dump")
 create_test_container("immigration-port")
-create_test_container("ember-manufactory")
-create_test_container("orchid-manufactory")
-create_test_container("mining-manufactory")
 
 -- test-water-distributer must be a storage-tank so it can hold fluid for entity.remove_fluid
 Tirislib.Item.create {
@@ -287,6 +284,14 @@ Sosciencity.configure_building("test-apiary")
 
 create_test_assembling_machine("animal-farm", {"sosciencity-animal-farming"}, {type = "void"})
 Sosciencity.configure_building("test-animal-farm")
+
+-- Manufactories are crafting machines, like the real ones. The orchid one runs the orchid paradise's recipes.
+create_test_assembling_machine("ember-manufactory", {"crafting"})
+Sosciencity.configure_building("test-ember-manufactory")
+create_test_assembling_machine("orchid-manufactory", {"sosciencity-orchid-paradise"})
+Sosciencity.configure_building("test-orchid-manufactory")
+create_test_assembling_machine("mining-manufactory", {"crafting"})
+Sosciencity.configure_building("test-mining-manufactory")
 
 -- No ingredients so the machine is always working once the recipe is set.
 Tirislib.RecipeGenerator.create {

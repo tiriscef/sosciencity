@@ -51,10 +51,11 @@ Model:
   minimum, all essential nutrition tags). Cheapest means the cost per kcal of each food in this plan without
   upkeep (dual values of a first solve). The food happiness of the diet is shown, it doesn't change
   --happiness.
-- Not modelled: modules, beacons, productivity (also the mining productivity of some buildings), caste
-  bonuses, power, building costs, spoilage, fluid temperatures, the health effect of the drinking water,
-  population growth (eggs, hatching), the producers of eggs, medical reports and blood bags, tree tapping
-  (its products are raw inputs), the player's time for mining necrofall circles.
+- Not modelled: modules, beacons, productivity (also the mining productivity of some buildings), the
+  recipe experience of constants/recipe-experience.lua, caste bonuses, power, building costs, spoilage,
+  fluid temperatures, the health effect of the drinking water, population growth (eggs, hatching), the
+  producers of eggs, medical reports and blood bags, tree tapping (its products are raw inputs), the
+  player's time for mining necrofall circles.
 
 Objectives (--objective, a name or weighted names like raw=1,workers=2): the weights are exchange rates, all
 per minute. raw=1,workers=2 means one worker counts like 2 raw items per minute.

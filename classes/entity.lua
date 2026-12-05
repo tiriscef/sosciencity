@@ -4,6 +4,7 @@ local Type = require("enums.type")
 
 local Buildings = require("constants.buildings")
 local Food = require("constants.food")
+local RecipeExperience = require("constants.recipe-experience")
 local Time = require("constants.time")
 
 local Effects = require("classes.effects")
@@ -143,6 +144,29 @@ function Entity.get_missing_module_status(module_name)
         diode = defines.entity_status_diode.red,
         label = {"sosciencity-custom-status.missing-module", prototypes.item[module_name].localised_name}
     }
+end
+
+local experience_definitions = RecipeExperience.values
+
+--- Returns the experience bonus of the recipe the entry's crafting machine is running, or nil when the recipe
+--- doesn't profit from experience (constants/recipe-experience.lua).
+--- @param entry Entry
+--- @return RecipeExperienceDefinition? definition
+--- @return number count total production of the definition's item (the statistics show new production a tick later)
+--- @return integer bonus in percent, rounded down
+function Entity.get_recipe_experience(entry)
+    local recipe = entry[EK.entity].get_recipe()
+    if not recipe then
+        return nil, 0, 0
+    end
+
+    local definition = experience_definitions[recipe.name]
+    if not definition then
+        return nil, 0, 0
+    end
+
+    local count = game.forces.player.get_item_production_statistics("nauvis").get_input_count(definition.item)
+    return definition, count, floor(definition.bonus(count))
 end
 
 --- Sets the performance of a crafting machine entry, updating its active status and effects.

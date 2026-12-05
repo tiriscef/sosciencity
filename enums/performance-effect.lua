@@ -45,5 +45,7 @@ PE.power = 19
 PE.culture_bonus = 20
 PE.forage = 21
 PE.pollination = 22
+--- experience bonus of the running recipe from the city's total production of an item
+PE.experience = 23
 
 return PE
