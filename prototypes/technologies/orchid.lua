@@ -2,8 +2,8 @@
 
 Tirislib.Technology.create {
     name = "orchid-paradise",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/orchid-paradise.png",
+    icon_size = 128,
     prerequisites = {"open-environment-farming"},
     unit = {
         count = 36,
