@@ -216,12 +216,13 @@ function Tirislib.Item:add_icon_to_sprite_variations()
         self.pictures = {}
     end
 
+    local size = self.icon_size or 64 -- Factorio's default icon size
     table.insert(
         self.pictures,
         {
-            size = self.icon_size,
+            size = size,
             filename = self.icon,
-            scale = 32. / self.icon_size
+            scale = 32. / size
         }
     )
 
