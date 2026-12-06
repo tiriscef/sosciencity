@@ -49,8 +49,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "smoking",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/smoking.png",
+    icon_size = 128,
     prerequisites = {"kitchen-for-all", "salt-pond"},
     unit = {
         count = 27,

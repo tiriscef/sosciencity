@@ -44,8 +44,8 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "precious-metalworking",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/precious-metalworking.png",
+    icon_size = 128,
     prerequisites = {"clockwork-mine", "foundry-caste"},
     unit = {
         count = 150,

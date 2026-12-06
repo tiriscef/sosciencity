@@ -47,7 +47,7 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "ovosynthesis",
-    icon = "__sosciencity-graphics__/graphics/technology/placeholder.png",
+    icon = "__sosciencity-graphics__/graphics/technology/ovosynthesis.png",
     icon_size = 128,
     prerequisites = {"fermentation", "explore-local-ecosystem"},
     unit = {
