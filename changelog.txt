@@ -1,4 +1,52 @@
 ---------------------------------------------------------------------------------------------------
+Version: 0.3.0
+Date: 2026.12.06
+  Info:
+    - The food update: more than 20 new foods with a focus on processed foods.
+    - Diets change a bit with this update: houses may pick different foods, and food happiness shifts. Health-conscious castes end up a bit lower, foodies with very large diets noticeably lower. Houses also use up their foods at different rates than before.
+    - Factory-breaking: The natural sciences and huwanities faculties grew from 10x10 to 12x12 tiles.
+
+  Major Features:
+    - Added more than 20 new foods, made in the kitchen for all, the orchid food factory, the fermentation tank, the drying unit and the new smokehouse.
+    - Added the tree tapper, which taps the alien trees of arboretums and orangeries for syrup.
+    - Added the apiary, which makes honeycomb from the forage of nearby farms and pollinates them.
+
+  Features:
+    - Small rework of the eating behaviors: health-conscious and mixed castes also pick healthy, appealing and filling foods, and foodies get a little less happy with every further food.
+    - Inhabitants eat their foods in serving sizes, the way we do: big servings of filling staples like bread, meat and stews, small ones of sweets and condiments.
+    - Recipes can get more productive with experience, starting with the anatomical study which benefits from produced medical reports.
+    - Reworked the orchid environmental studies.
+
+  Minor Features:
+    - Sosciencity's crafting machines can be connected to the circuit network.
+    - The tallest buildings work with the "hide tall entities" control, with a setting for their opacity.
+    - Added a map setting to turn off tiriscef's useless banter.
+    - Buildings with workforce that stand still name the reason in their status.
+    - Added a range description to hospital wards.
+
+  Changes:
+    - The disliked taste sanity malus only applies when the disliked taste is dominant. Before it also applied on ties.
+
+  Balancing:
+    - The biomass bonus of perennial farms is much stronger: +40 % after about 5 hours of growing, slowly growing further after that.
+    - Hospital wards have a bigger range.
+    - HEHE is cheaper.
+
+  Graphics:
+    - The natural sciences faculty emerged from its placeholder cocoon and now has actual graphics.
+    - Added actual graphics for most technologies that had placeholders.
+
+  Bugfixes:
+    - Fixed a possible crash when updating the mod.
+    - Fixed improvised huts being blueprintable.
+    - Fixed the unlock conditions of gated technologies missing from their descriptions.
+    - Fixed the healthcare report swapping treated and naturally recovered cases.
+    - Fixed missing names for the malnutrition, dehydration, food poisoning and waterborne disease death causes.
+    - Fixed the nightclub culture bonus counting consumed instead of produced mixtapes.
+    - Fixed the workforce, happiness, health and sanity icons being cropped and stretched.
+    - Fixed the handcrafting note missing on recipes without a description of their own.
+
+---------------------------------------------------------------------------------------------------
 Version: 0.2.11
 Date: 2026.11.17
   Minor Features:
