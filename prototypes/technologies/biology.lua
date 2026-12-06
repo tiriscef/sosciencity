@@ -171,7 +171,7 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "improved-reproductive-healthcare",
-    icon = "__sosciencity-graphics__/graphics/technology/placeholder.png",
+    icon = "__sosciencity-graphics__/graphics/technology/improved-reproductive-healthcare.png",
     icon_size = 128,
     prerequisites = {"in-situ-gene-editing"},
     effects = {
@@ -227,7 +227,7 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "synthetic-materials",
-    icon = "__sosciencity-graphics__/graphics/technology/placeholder.png",
+    icon = "__sosciencity-graphics__/graphics/technology/synthetic-materials.png",
     icon_size = 128,
     prerequisites = {"advanced-oil-processing"},
     unit = {

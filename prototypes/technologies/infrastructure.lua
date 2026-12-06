@@ -52,7 +52,7 @@ Tirislib.Technology.create {
 
 Tirislib.Technology.create {
     name = "explore-local-ecosystem",
-    icon = "__sosciencity-graphics__/graphics/technology/placeholder.png",
+    icon = "__sosciencity-graphics__/graphics/technology/explore-local-ecosystem.png",
     icon_size = 128,
     prerequisites = {"upbringing"},
     unit = {

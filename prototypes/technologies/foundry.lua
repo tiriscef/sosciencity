@@ -1,8 +1,8 @@
 
 Tirislib.Technology.create {
     name = "academic-exchange",
-    icon = Tirislib.Prototype.placeholder_icon,
-    icon_size = 64,
+    icon = "__sosciencity-graphics__/graphics/technology/academic-exchange.png",
+    icon_size = 128,
     prerequisites = {"foundry-caste", "gleam-caste"},
     unit = {
         count = 290,
