@@ -30,7 +30,10 @@ local construction_items = {
         sprite_variations = {name = "lye", count = 3, include_icon = true}
     },
     {name = "glass"},
-    {name = "glass-mixture"},
+    {
+        name = "glass-mixture",
+        sprite_variations = {name = "glass-mixture", count = 3, include_icon = true}
+    },
     {
         name = "clay-minerals",
         sprite_variations = {name = "clay-minerals", count = 3, include_icon = true}
