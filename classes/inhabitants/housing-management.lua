@@ -22,6 +22,7 @@ local try_get = Register.try_get
 local floor = math.floor
 local max = math.max
 local min = math.min
+local take_proportionally = Tirislib.Tables.take_proportionally
 local HEALTHY = DiseaseGroup.HEALTHY
 local disease_values = Diseases.values
 local transport_eligibility_threshold = InhabitantsConstants.transport_eligibility_threshold
@@ -562,14 +563,8 @@ local function pull_sick_to_sanatorium(entry)
         local to_pull = min(treatable_count, free_capacity)
 
         if to_pull < treatable_count then
-            local scale = to_pull / treatable_count
-            local adjusted_count = 0
-            for disease_id, count in pairs(treatable_diseases) do
-                local adjusted = max(1, floor(count * scale))
-                treatable_diseases[disease_id] = adjusted
-                adjusted_count = adjusted_count + adjusted
-            end
-            to_pull = adjusted_count
+            -- split the free places among the diseases, so that exactly as many patients come as fit in
+            treatable_diseases = take_proportionally(treatable_diseases, to_pull, treatable_count)
         end
 
         -- pad with HEALTHY = 0 so the resulting group has a complete DiseaseGroup

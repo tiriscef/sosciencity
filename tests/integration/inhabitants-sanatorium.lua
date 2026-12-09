@@ -7,6 +7,7 @@ local Type = require("enums.type")
 local InhabitantsConstants = require("constants.inhabitants")
 
 local Helpers = require("tests.integration.helpers")
+local HousingCore = require("classes.inhabitants.housing-core")
 local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
@@ -239,6 +240,40 @@ Tirislib.Testing.add_test_case(
 
         Assert.greater_than(sanatorium[EK.inhabitants], sanatorium_inhabitants_before, "sanatorium should have gained sick inhabitants")
         Assert.less_than(outpost[EK.diseases][TREATABLE_DISEASE] or 0, outpost_sick_before, "outpost should have fewer sick inhabitants after pull")
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "Sanatorium with little free space pulls only as many patients as fit in",
+    "integration|integration.sanatorium",
+    function()
+        local OTHER_TREATABLE_DISEASE = 99001 -- test-disease-simple
+
+        local hospital_entity = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
+        hospital_entity[EK.treatment_permissions] = {}
+        hospital_entity[EK.active] = true
+
+        -- one free place, the patients already there are sick so nobody gets evicted
+        local sanatorium = create_house({3, 0}, 0)
+        sanatorium[EK.is_sanatorium] = true
+        local capacity = HousingCore.get_capacity(sanatorium)
+        InhabitantGroup.merge(sanatorium, InhabitantGroup.new(sanatorium[EK.type], capacity - 1))
+        make_sick(sanatorium, TREATABLE_DISEASE, capacity - 1)
+        Inhabitants.update_free_space_status(sanatorium)
+
+        -- two diseases with one case each, both would be rounded up to one patient
+        local outpost = create_house({6, 0}, 10)
+        make_sick(outpost, TREATABLE_DISEASE, 1)
+        make_sick(outpost, OTHER_TREATABLE_DISEASE, 1)
+        outpost[EK.unclaimed_disease_ticks] = {[TREATABLE_DISEASE] = THRESHOLD + 1, [OTHER_TREATABLE_DISEASE] = THRESHOLD + 1}
+        storage.transport_eligible_houses[outpost[EK.type]][outpost[EK.unit_number]] = true
+
+        Inhabitants.update_sanatorium(sanatorium)
+
+        Assert.equals(sanatorium[EK.inhabitants], capacity, "the sanatorium should be full")
+        Assert.equals(outpost[EK.inhabitants], 9, "only one patient should have left the outpost")
     end,
     setup,
     teardown
