@@ -15,6 +15,7 @@ local Elements = require("classes.guis.elements")
 local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
 local GenderGroup = require("domain.groups.gender-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local DebugPins = require("classes.inhabitants.debug-pins")
 local Register = require("classes.register")
@@ -23,6 +24,7 @@ local random = math.random
 local min = math.min
 local floor = math.floor
 local dice_rolls = Tirislib.Utils.dice_rolls
+local Tables = Tirislib.Tables
 
 local DebugWidgets = {}
 
@@ -477,23 +479,24 @@ Gui.set_click_handler(
 
 local HEALTHY = DiseaseGroup.HEALTHY
 
---- Applies infection to a single disease group, up to `cap` inhabitants.
---- @param diseases DiseaseGroup
+--- Applies infection to a single housing entry, up to `cap` inhabitants. Immune inhabitants don't get sick.
+--- @param entry Entry housing entry
 --- @param cap integer upper bound on infections (caller has already minned against healthy count if needed)
 --- @param scope_idx integer 1=specific, 2=random from category, 3=any random
 --- @param target_idx integer index into disease_ids or category_ids depending on scope
 --- @return integer actually_sickened
-function DebugWidgets.apply_infection_to_entry(diseases, cap, scope_idx, target_idx)
-    local take = min(cap, diseases[HEALTHY])
+function DebugWidgets.apply_infection_to_entry(entry, cap, scope_idx, target_idx)
+    local take = min(cap, entry[EK.diseases][HEALTHY])
     if take <= 0 then return 0 end
     if scope_idx == 1 then
-        return DiseaseGroup.make_sick(diseases, DebugWidgets.disease_ids[target_idx], take, DiseasedCause.debug)
+        return InhabitantGroup.make_sick(entry, DebugWidgets.disease_ids[target_idx], take, DiseasedCause.debug)
     elseif scope_idx == 2 then
-        DiseaseGroup.make_sick_randomly(diseases, DebugWidgets.category_ids[target_idx], take, take, DiseasedCause.debug)
-        return take
+        local new_cases =
+            InhabitantGroup.make_sick_randomly(entry, DebugWidgets.category_ids[target_idx], take, take, DiseasedCause.debug)
+        return Tables.sum(new_cases)
     else
         local disease_id = DebugWidgets.disease_ids[random(#DebugWidgets.disease_ids)]
-        return DiseaseGroup.make_sick(diseases, disease_id, take, DiseasedCause.debug)
+        return InhabitantGroup.make_sick(entry, disease_id, take, DiseasedCause.debug)
     end
 end
 
@@ -536,11 +539,11 @@ function DebugWidgets.apply_cure_to_entry(entry, cap, scope_idx, target_idx)
     local disease_id = pick_disease_to_cure(diseases, scope_idx, target_idx)
     if not disease_id then return 0 end
 
-    local cured = DiseaseGroup.cure(diseases, disease_id, cap, RecoveryCause.debug)
-    if cured > 0 then
+    local cured = InhabitantGroup.cure(entry, disease_id, cap, RecoveryCause.debug)
+    if #cured > 0 then
         Inhabitants.apply_cure_side_effects(entry, disease_id, cured, true)
     end
-    return cured
+    return #cured
 end
 
 return DebugWidgets

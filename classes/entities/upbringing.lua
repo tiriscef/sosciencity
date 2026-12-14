@@ -17,7 +17,6 @@ local Locale = require("classes.locale")
 local Register = require("classes.register")
 local Subentities = require("classes.subentities")
 local Technologies = require("classes.technologies")
-local DiseaseGroup = require("domain.groups.disease-group")
 local GenderGroup = require("domain.groups.gender-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 
@@ -61,29 +60,30 @@ local function finish_class(entry, class, mode)
     local count = Table.sum(class[2])
 
     local genders = GenderGroup.new()
-    local diseases = DiseaseGroup.new(count)
+    local birth_defect_count = 0
     for egg_name, egg_count in pairs(class[2]) do
-        GenderGroup.merge(genders, Utils.dice_rolls(InhabitantsConstants.egg_data[egg_name].genders, egg_count, 5))
+        Table.add(genders, Utils.dice_rolls(InhabitantsConstants.egg_data[egg_name].genders, egg_count, 5))
 
-        local birth_defect_count =
+        birth_defect_count = birth_defect_count +
             Utils.coin_flips(
                 InhabitantsConstants.egg_data[egg_name].birth_defect_probability *
                 Technologies.get_reproductive_healthcare_factor(),
                 egg_count
             )
-        if birth_defect_count > 0 then
-            DiseaseGroup.make_sick_randomly(diseases, DiseaseCategory.birth_defect, birth_defect_count)
-        end
+    end
+
+    -- the class doesn't belong to a caste yet, the graduates are split among the castes below
+    local class_group = InhabitantGroup.new(nil, count, nil, nil, nil, nil, genders)
+    if birth_defect_count > 0 then
+        InhabitantGroup.make_sick_randomly(class_group, DiseaseCategory.birth_defect, birth_defect_count)
     end
 
     local caste_probabilities = get_expectations(mode)
     local castes = Utils.dice_rolls(caste_probabilities, count, 20, true)
 
     for caste, caste_count in pairs(castes) do
-        local caste_genders = GenderGroup.take(genders, caste_count)
-        local caste_diseases = DiseaseGroup.take(diseases, caste_count)
-
-        local graduates = InhabitantGroup.new(caste, caste_count, nil, nil, nil, caste_diseases, caste_genders)
+        local graduates = InhabitantGroup.new(caste)
+        InhabitantGroup.merge(graduates, InhabitantGroup.take(class_group, caste_count), true)
         Inhabitants.add_to_city(graduates, MoveCause.upbringing)
     end
 

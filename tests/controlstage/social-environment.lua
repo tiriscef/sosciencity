@@ -1,6 +1,5 @@
 -- [pure] Needs no game: requires only enums, constants, domain and tirislib (hooks/check_architecture.py).
 local Assert = Tirislib.Testing.Assert
-local DiseasedCause = require("enums.diseased-cause")
 local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
@@ -30,6 +29,13 @@ local function new_house(caste, agender, fale, pachin, ga)
         [EK.social_progress] = 0,
         [EK.last_update] = 0
     }
+end
+
+--- Makes the given count of healthy inhabitants of a house from new_house sick.
+local function make_sick(house, disease_id, count)
+    local diseases = house[EK.diseases]
+    diseases[HEALTHY] = diseases[HEALTHY] - count
+    diseases[disease_id] = (diseases[disease_id] or 0) + count
 end
 
 --- Returns a get_house function that looks the unit numbers up in the given table.
@@ -338,7 +344,7 @@ Tirislib.Testing.add_test_case(
         local house = new_house(Type.clockwork, 10, 10, 10, 10)
         Assert.is_nil(SocialEnvironment.spread_infections(house, {1}))
 
-        DiseaseGroup.make_sick(house[EK.diseases], find_disease(false), 20, DiseasedCause.debug)
+        make_sick(house, find_disease(false), 20)
         Assert.is_nil(SocialEnvironment.spread_infections(house, {1}))
     end
 )
@@ -351,8 +357,8 @@ Tirislib.Testing.add_test_case(
         local disease_id = find_disease(true)
         local contagiousness = Diseases.values[disease_id].contagiousness
         local house = new_house(Type.clockwork, 105, 0, 0, 0)
-        DiseaseGroup.make_sick(house[EK.diseases], disease_id, 5, DiseasedCause.debug)
-        DiseaseGroup.make_sick(house[EK.diseases], find_disease(false), 100, DiseasedCause.debug)
+        make_sick(house, disease_id, 5)
+        make_sick(house, find_disease(false), 100)
 
         local trials = 4000
         local infected = 0
@@ -383,7 +389,7 @@ Tirislib.Testing.add_test_case(
     function()
         local disease_id = find_disease(true)
         local house = new_house(Type.clockwork, 10000, 0, 0, 0)
-        DiseaseGroup.make_sick(house[EK.diseases], disease_id, 10000, DiseasedCause.debug)
+        make_sick(house, disease_id, 10000)
 
         local hits = {}
         for _ = 1, 2000 do

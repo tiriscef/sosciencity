@@ -3,6 +3,7 @@ local Type = require("enums.type")
 
 local Helpers = require("tests.integration.helpers")
 local GenderGroup = require("domain.groups.gender-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
 
@@ -24,7 +25,7 @@ local DELTA_TICKS = 10000
 --- @return Entry
 local function create_house(position, agender, fale, pachin, ga)
     local entry = Helpers.create_inhabited_house(test_surface, position, Type.clockwork, agender + fale + pachin + ga)
-    entry[EK.genders] = GenderGroup.new(agender, fale, pachin, ga)
+    InhabitantGroup.redraw(entry, nil, GenderGroup.new(agender, fale, pachin, ga))
     entry[EK.conception_rate_factor] = 1000000
     entry[EK.ga_conceptions] = 0
     entry[EK.social_progress] = 0

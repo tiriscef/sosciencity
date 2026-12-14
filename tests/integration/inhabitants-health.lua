@@ -8,6 +8,7 @@ local Diseases = require("constants.diseases")
 
 local Helpers = require("tests.integration.helpers")
 local DiseaseGroup = require("domain.groups.disease-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inventories = require("classes.inventories")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
@@ -24,7 +25,7 @@ Tirislib.Testing.add_test_case(
         local entry = Helpers.create_inhabited_house(test_surface, {0, 0}, Type.clockwork, 20)
         local diseases = entry[EK.diseases]
 
-        DiseaseGroup.make_sick(diseases, 1, 5, DiseasedCause.debug)
+        InhabitantGroup.make_sick(entry, 1, 5, DiseasedCause.debug)
 
         Assert.equals(diseases[DiseaseGroup.HEALTHY], 15, "healthy count should be 15 after sickening 5")
         Assert.equals(diseases[1], 5, "disease 1 count should be 5")
@@ -45,8 +46,8 @@ Tirislib.Testing.add_test_case(
         local entry = Helpers.create_inhabited_house(test_surface, {0, 0}, Type.clockwork, 20)
         local diseases = entry[EK.diseases]
 
-        DiseaseGroup.make_sick(diseases, 1, 5, DiseasedCause.debug)
-        DiseaseGroup.cure(diseases, 1, 3, RecoveryCause.debug)
+        InhabitantGroup.make_sick(entry, 1, 5, DiseasedCause.debug)
+        InhabitantGroup.cure(entry, 1, 3, RecoveryCause.debug)
 
         Assert.equals(diseases[DiseaseGroup.HEALTHY], 18, "healthy count should be 18 after curing 3 of 5")
         Assert.equals(diseases[1], 2, "disease 1 count should be 2 after curing 3 of 5")
@@ -89,7 +90,7 @@ Tirislib.Testing.add_test_case(
         local hospital_entry = Helpers.create_and_register(test_surface, "test-hospital-no-workforce", {0, 0})
         local house_entry = Helpers.create_inhabited_house(test_surface, {3, 0}, Type.plasma, 20)
 
-        DiseaseGroup.make_sick(house_entry[EK.diseases], 1, 3, DiseasedCause.debug)
+        InhabitantGroup.make_sick(house_entry, 1, 3, DiseasedCause.debug)
 
         -- stock the hospital with enough cure items for disease 1 so the claim can proceed
         local inventory = Inventories.get_chest_inventory(hospital_entry)
@@ -124,15 +125,15 @@ Tirislib.Testing.add_test_case(
         local diseases = entry[EK.diseases]
 
         -- make 3 sick with disease 1 and 2 sick with disease 2
-        DiseaseGroup.make_sick(diseases, 1, 3, DiseasedCause.debug)
-        DiseaseGroup.make_sick(diseases, 2, 2, DiseasedCause.debug)
+        InhabitantGroup.make_sick(entry, 1, 3, DiseasedCause.debug)
+        InhabitantGroup.make_sick(entry, 2, 2, DiseasedCause.debug)
 
         Assert.equals(diseases[DiseaseGroup.HEALTHY], 15, "healthy should be 15 after sickening 3+2")
         Assert.equals(diseases[1], 3, "disease 1 count should be 3")
         Assert.equals(diseases[2], 2, "disease 2 count should be 2")
 
         -- cure all of disease 1
-        DiseaseGroup.cure(diseases, 1, 3, RecoveryCause.debug)
+        InhabitantGroup.cure(entry, 1, 3, RecoveryCause.debug)
 
         Assert.is_nil(diseases[1], "disease 1 should be nil after full cure")
         Assert.equals(diseases[2], 2, "disease 2 should still be 2")

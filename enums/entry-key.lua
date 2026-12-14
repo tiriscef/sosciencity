@@ -118,7 +118,7 @@ EK.garbage_progress = 218
 EK.employed = 219
 --- the employments of this entry as table of (building number, count)-pairs
 EK.employments = 220
---- the illnesses of the inhabitants as a DiseaseGroup object
+--- the illnesses of the inhabitants as a DiseaseGroup count table
 EK.diseases = 222
 --- the progresses toward the next disease case as a table of (disease category, float)-pairs
 EK.disease_progress = 223
@@ -166,6 +166,8 @@ EK.food_poisoning_risk = 243
 EK.water_contamination = 244
 --- the immunities of the inhabitants as an ImmunityGroup object
 EK.immunities = 245
+--- the individual inhabitants as an array of Inhabitant records
+EK.people = 246
 
 -- water distributer
 

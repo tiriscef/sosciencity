@@ -615,7 +615,6 @@ end
 local function update_immunities_list(flow, entry)
     local immunities_list = flow.immunities
     local immunities = entry[EK.immunities]
-    local inhabitants = entry[EK.inhabitants]
 
     immunities_list.clear()
 
@@ -627,7 +626,7 @@ local function update_immunities_list(flow, entry)
     end
 
     for disease_id in pairs(disease_ids) do
-        local immune = ImmunityGroup.get_immune(immunities, disease_id, inhabitants)
+        local immune = ImmunityGroup.get_immune(immunities, disease_id)
         if immune > 0 then
             local disease = diseases[disease_id]
             local key = format("immunity-%d", disease_id)
@@ -1508,7 +1507,7 @@ Gui.set_click_handler("housing_debug_infect", function(event)
         player.print({"city-view.debug-invalid-count"})
         return
     end
-    local sickened = DebugWidgets.apply_infection_to_entry(entry[EK.diseases], count, scope_idx, target_idx)
+    local sickened = DebugWidgets.apply_infection_to_entry(entry, count, scope_idx, target_idx)
     player.print({"city-view.debug-housing-infect-done", sickened, count})
 end)
 

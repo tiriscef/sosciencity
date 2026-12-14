@@ -68,8 +68,8 @@ function CasteEducation.on_recipe_crafted(event)
         local house = try_get(unit_number)
         if house then
             -- take only healthy inhabitants
-            local students = InhabitantGroup.take_specific(house, student_count, DiseaseGroup.new(student_count))
-            InhabitantGroup.merge(converted_group, students, true, true)
+            local students = InhabitantGroup.take_with_diseases(house, DiseaseGroup.new(student_count))
+            InhabitantGroup.merge(converted_group, students, true)
         end
     end
     Workforce.unemploy_all_workers(entry)

@@ -10,7 +10,7 @@ local InhabitantsConstants = require("constants.inhabitants")
 local Helpers = require("tests.integration.helpers")
 local Hospital = require("classes.entities.hospital")
 local DiseaseGroup = require("domain.groups.disease-group")
-local ImmunityGroup = require("domain.groups.immunity-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Register = require("classes.register")
 local Assert = Tirislib.Testing.Assert
 
@@ -44,7 +44,7 @@ local function make_sick_house(position, disease_id, count)
     local entry = Helpers.create_inhabited_house(test_surface, position, Type.clockwork, count or 1)
     entry[EK.has_food] = true
     entry[EK.has_water] = true
-    DiseaseGroup.make_sick(entry[EK.diseases], disease_id, count or 1, DiseasedCause.debug)
+    InhabitantGroup.make_sick(entry, disease_id, count or 1, DiseasedCause.debug)
     return entry
 end
 
@@ -195,7 +195,7 @@ Tirislib.Testing.add_test_case(
         Assert.equals(#hospital[EK.slots], 1, "slot should exist after first update")
 
         -- cure the disease externally (simulate natural recovery or another cure)
-        DiseaseGroup.cure(house[EK.diseases], DISEASE_NO_ITEMS, 1, RecoveryCause.debug)
+        InhabitantGroup.cure(house, DISEASE_NO_ITEMS, 1, RecoveryCause.debug)
 
         Helpers.update_entry(hospital)
 
@@ -855,7 +855,7 @@ Tirislib.Testing.add_test_case(
         local hospital = make_hospital({0, 0})
         local house = make_healthy_house({5, 0}, 3)
         for _, disease_id in pairs(VACCINE_DISEASES) do
-            ImmunityGroup.grant(house[EK.immunities], "recovered", disease_id, 3, 3)
+            InhabitantGroup.grant_immunity(house, house[EK.people], disease_id)
         end
         local inv = hospital[EK.entity].get_inventory(defines.inventory.chest)
         inv.insert({name = TEST_VACCINE, count = 5})
@@ -879,7 +879,7 @@ Tirislib.Testing.add_test_case(
         local hospital = make_hospital({0, 0})
         for i = 1, 5 do
             local house = make_healthy_house({5 * i, 0}, 2)
-            DiseaseGroup.make_sick(house[EK.diseases], DISEASE_NO_ITEMS, 1, DiseasedCause.debug)
+            InhabitantGroup.make_sick(house, DISEASE_NO_ITEMS, 1, DiseasedCause.debug)
         end
         local inv = hospital[EK.entity].get_inventory(defines.inventory.chest)
         inv.insert({name = TEST_VACCINE, count = 5})
@@ -901,7 +901,7 @@ Tirislib.Testing.add_test_case(
         local house = make_healthy_house({5, 0}, 3)
         Helpers.update_entry(hospital)
         for _, disease_id in pairs(VACCINE_DISEASES) do
-            ImmunityGroup.grant(house[EK.immunities], "recovered", disease_id, 3, 3)
+            InhabitantGroup.grant_immunity(house, house[EK.people], disease_id)
         end
         hospital[EK.vaccination_slots][1] = {uid = house[EK.unit_number], vaccine = TEST_VACCINE, work_done = 0}
 

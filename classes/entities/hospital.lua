@@ -32,7 +32,7 @@ local has_power = Subentities.has_power
 local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
 local apply_cure_side_effects = Inhabitants.apply_cure_side_effects
-local cure = DiseaseGroup.cure
+local cure = InhabitantGroup.cure
 local try_get = Register.try_get
 local Table = Tirislib.Tables
 local Utils = Tirislib.Utils
@@ -307,14 +307,14 @@ local function treat_disease_slot(housing, slot, inventories, available_work, st
         return false
     end
 
-    cure(disease_group, disease_id, 1, RecoveryCause.treatment)
+    local cured = cure(housing, disease_id, 1, RecoveryCause.treatment)
 
     local reports = coin_flips_overcrit(disease.reports_per_treatment, 1, 5)
     if reports > 0 then
         Inventories.try_insert_into_inventory_range(inventories, "medical-report", reports)
     end
 
-    apply_cure_side_effects(housing, disease_id, 1, true)
+    apply_cure_side_effects(housing, disease_id, cured, true)
     statistics[disease_id] = (statistics[disease_id] or 0) + 1
 
     return true
@@ -530,8 +530,9 @@ local function admit_vaccinations(hub, inventories)
             local pending_here = pending[housing[EK.unit_number]]
 
             for _, vaccine_name in pairs(in_stock) do
-                local vaccinable = InhabitantGroup.get_vaccinable(housing, vaccine_values[vaccine_name].diseases)
                 local already_pending = pending_here and pending_here[vaccine_name] or 0
+                local vaccinable =
+                    InhabitantGroup.get_vaccinable(housing, vaccine_values[vaccine_name].diseases, already_pending + 1)
 
                 if vaccinable > already_pending and try_pay(inventories, contents, {[vaccine_name] = 1}) then
                     while free_beds[index] == 0 do

@@ -3,7 +3,7 @@ local EK = require("enums.entry-key")
 local Type = require("enums.type")
 
 local Helpers = require("tests.integration.helpers")
-local DiseaseGroup = require("domain.groups.disease-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Register = require("classes.register")
 local Assert = Tirislib.Testing.Assert
 
@@ -56,7 +56,7 @@ Tirislib.Testing.add_test_case(
         local house = Helpers.create_inhabited_house(test_surface, {5, 0}, Type.clockwork, 1)
         house[EK.has_food] = true
         house[EK.has_water] = true
-        DiseaseGroup.make_sick(house[EK.diseases], DISEASE, 1, DiseasedCause.debug)
+        InhabitantGroup.make_sick(house, DISEASE, 1, DiseasedCause.debug)
         local house_unit_number = house[EK.unit_number]
 
         Helpers.update_entry(hospital)

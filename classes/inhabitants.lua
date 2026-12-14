@@ -175,6 +175,21 @@ function Inhabitants.migrate_ages()
     end
 end
 
+--- Turns the inhabitant groups of saves from before inhabitants were individual records into groups of people,
+--- drawn from their count tables. Groups that already have people are left alone.<br>
+--- Called by the 0.4.0 migration script, so it only uses storage.
+function Inhabitants.migrate_to_people()
+    for _, entry in pairs(storage.register) do
+        if entry[EK.diseases] then
+            InhabitantGroup.migrate_to_people(entry)
+        end
+    end
+
+    for _, group in pairs(storage.homeless) do
+        InhabitantGroup.migrate_to_people(group)
+    end
+end
+
 --- Sets local references during on_load
 function Inhabitants.load()
     set_locals()

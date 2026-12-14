@@ -44,7 +44,7 @@ local function create_house(position, count)
 end
 
 local function make_sick(entry, disease_id, count)
-    DiseaseGroup.make_sick(entry[EK.diseases], disease_id, count, DiseasedCause.debug)
+    InhabitantGroup.make_sick(entry, disease_id, count, DiseasedCause.debug)
     entry[EK.inhabitants] = entry[EK.inhabitants]
 end
 
@@ -132,7 +132,7 @@ Tirislib.Testing.add_test_case(
         Inhabitants.update_unclaimed_disease_ticks(entry, THRESHOLD + 1)
 
         -- cure all disease
-        DiseaseGroup.cure(entry[EK.diseases], TREATABLE_DISEASE, 3, RecoveryCause.debug)
+        InhabitantGroup.cure(entry, TREATABLE_DISEASE, 3, RecoveryCause.debug)
         Inhabitants.update_unclaimed_disease_ticks(entry, 1)
 
         local unit_number = entry[EK.unit_number]
@@ -174,8 +174,10 @@ Tirislib.Testing.add_test_case(
     function()
         local full_house = create_house({0, 0}, 200) -- create_house uses test-house with 200 rooms, fill it
         -- fill it completely by adding more inhabitants
-        full_house[EK.inhabitants] = 200
-        full_house[EK.diseases][HEALTHY] = 200
+        local missing = 200 - full_house[EK.inhabitants]
+        if missing > 0 then
+            InhabitantGroup.merge(full_house, InhabitantGroup.new(full_house[EK.type], missing))
+        end
         Inhabitants.update_free_space_status(full_house)
 
         local sanatorium = create_house({5, 0}, 5)
@@ -294,7 +296,7 @@ Tirislib.Testing.add_test_case(
 
         local outpost = create_house({6, 0}, 10)
         local today = AgeGroup.current_day()
-        outpost[EK.ages] = {[today - 100] = 7, [today] = 3}
+        InhabitantGroup.redraw(outpost, nil, nil, {[today - 100] = 7, [today] = 3})
         make_sick(outpost, YOUNGEST_DISEASE, 3)
 
         outpost[EK.unclaimed_disease_ticks] = {[YOUNGEST_DISEASE] = THRESHOLD + 1}

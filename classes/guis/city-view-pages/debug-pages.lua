@@ -131,7 +131,7 @@ local function apply_infection(entries, total, scope_idx, target_idx)
     local sickened_total = 0
     for _, entry in pairs(entries) do
         if remaining == 0 then break end
-        local actually = DebugWidgets.apply_infection_to_entry(entry[EK.diseases], remaining, scope_idx, target_idx)
+        local actually = DebugWidgets.apply_infection_to_entry(entry, remaining, scope_idx, target_idx)
         remaining = remaining - actually
         sickened_total = sickened_total + actually
     end

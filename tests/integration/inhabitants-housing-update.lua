@@ -11,9 +11,13 @@ local Time = require("constants.time")
 
 local Helpers = require("tests.integration.helpers")
 local AgeGroup = require("domain.groups.age-group")
+local DiseaseGroup = require("domain.groups.disease-group")
+local GenderGroup = require("domain.groups.gender-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local Register = require("classes.register")
+
+local HEALTHY = DiseaseGroup.HEALTHY
 local Assert = Tirislib.Testing.Assert
 
 local test_surface
@@ -261,9 +265,15 @@ Tirislib.Testing.add_test_case(
         local homeless = storage.homeless[Type.clockwork]
         local today = AgeGroup.current_day()
 
-        -- old format: age in weeks, last shift 3 days ago
+        -- old format: only count tables, age in weeks, last shift 3 days ago
+        entry[EK.people] = nil
         entry[EK.ages] = {[0] = 4, [2] = 6}
         entry[EK.last_age_shift] = game.tick - 3 * Time.nauvis_day
+        InhabitantGroup.take(homeless, homeless[EK.inhabitants])
+        homeless[EK.people] = nil
+        homeless[EK.inhabitants] = 2
+        homeless[EK.diseases][HEALTHY] = 2
+        homeless[EK.genders] = GenderGroup.new(2)
         homeless[EK.ages] = {[5] = 2}
 
         Inhabitants.migrate_ages()
@@ -276,10 +286,18 @@ Tirislib.Testing.add_test_case(
         -- houses are marked by EK.last_age_shift, so a second call leaves them alone
         Inhabitants.migrate_ages()
         Assert.equals(entry[EK.ages][today - 17], 6, "converted houses should not be converted again")
+
+        -- the later migration to individual records keeps the converted ages
+        Inhabitants.migrate_to_people()
+        Assert.equals(#entry[EK.people], 10)
+        Assert.equals(entry[EK.ages], {[today - 3] = 4, [today - 17] = 6})
+        Assert.equals(#homeless[EK.people], 2)
     end,
     setup,
     function()
-        storage.homeless[Type.clockwork][EK.ages] = AgeGroup.new(storage.homeless[Type.clockwork][EK.inhabitants])
+        local homeless = storage.homeless[Type.clockwork]
+        InhabitantGroup.migrate_to_people(homeless)
+        InhabitantGroup.take(homeless, homeless[EK.inhabitants])
         teardown()
     end
 )

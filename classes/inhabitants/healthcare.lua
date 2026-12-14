@@ -12,8 +12,8 @@ local InhabitantsConstants = require("constants.inhabitants")
 local Inhabitants = require("classes.inhabitants")
 local late_require = require("classes.late-require")
 local DiseaseGroup = require("domain.groups.disease-group")
-local ImmunityGroup = require("domain.groups.immunity-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
+local Inhabitant = require("domain.groups.inhabitant")
 local DebugPins = require("classes.inhabitants.debug-pins")
 local Technologies = require("classes.technologies")
 local Neighborhood = require("classes.neighborhood")
@@ -24,17 +24,17 @@ local disease_values = Diseases.values
 local get_building_details = Buildings.get
 local try_get = Register.try_get
 local Arrays = Tirislib.Arrays
-local Tables = Tirislib.Tables
 local Utils = Tirislib.Utils
 local coin_flips = Utils.coin_flips
 local occurence_probability = Utils.occurrence_probability
 local update_progress = Utils.update_progress
 local HEALTHY = DiseaseGroup.HEALTHY
-local make_sick = InhabitantGroup.make_sick
+local make_people_sick = InhabitantGroup.make_people_sick
 local make_sick_randomly = InhabitantGroup.make_sick_randomly
-local grant_immunity = ImmunityGroup.grant
-local wane_immunities = ImmunityGroup.wane
-local cure = DiseaseGroup.cure
+local grant_immunity = InhabitantGroup.grant_immunity
+local wane_immunities = InhabitantGroup.wane_immunities
+local cure = InhabitantGroup.cure
+local random = math.random
 local take_deceased = InhabitantGroup.take_deceased
 local take_natural_deaths = InhabitantGroup.take_natural_deaths
 local floor = math.floor
@@ -54,44 +54,44 @@ end
 
 local special_sideeffect_fns = {
     -- 4001 = gender dysphoria
-    [4001] = function(entry, count, _)
-        local gender_group = entry[EK.genders]
-
-        for _ = 1, count do
-            local gender_before = Tables.pick_random_key_weighted(gender_group)
-            local gender_after = Utils.random_different(1, 4, gender_before)
-
-            gender_group[gender_before] = gender_group[gender_before] - 1
-            gender_group[gender_after] = gender_group[gender_after] + 1
+    [4001] = function(entry, people, _)
+        for _, inhabitant in pairs(people) do
+            local gender_before = inhabitant[Inhabitant.GENDER]
+            InhabitantGroup.change_gender(entry, inhabitant, Utils.random_different(1, 4, gender_before))
         end
     end
 }
 
-local function add_new_cases(new_diseases, cause, disease_id, count)
+local function add_new_case(new_diseases, cause, disease_id, inhabitant)
     local cases = new_diseases[cause]
     if not cases then
         cases = {}
         new_diseases[cause] = cases
     end
-    cases[disease_id] = (cases[disease_id] or 0) + count
+    local people = cases[disease_id]
+    if not people then
+        people = {}
+        cases[disease_id] = people
+    end
+    people[#people + 1] = inhabitant
 end
 
---- Makes the inhabitants sick with the cases collected by cure_side_effects.
+--- Makes the people sick with the cases collected by cure_side_effects.
 local function apply_new_cases(entry, new_diseases)
     for cause, cases in pairs(new_diseases) do
-        for disease_id, count in pairs(cases) do
-            make_sick(entry, disease_id, count, cause)
+        for disease_id, people in pairs(cases) do
+            make_people_sick(entry, people, disease_id, cause)
         end
     end
 end
 
---- Determines the side effects of a cured disease.
+--- Determines the side effects of a cured disease for the people who had it.
 --- @param entry Entry
 --- @param disease_id DiseaseID
---- @param count integer
+--- @param people Inhabitant[] the people that were cured, as InhabitantGroup.cure returns them
 --- @param cured boolean
---- @param new_diseases table<DiseasedCause, table<DiseaseID, integer>> Collects the escalation and complication diseases that are to be added.
-local function cure_side_effects(entry, disease_id, count, cured, new_diseases)
+--- @param new_diseases table<DiseasedCause, table<DiseaseID, Inhabitant[]>> Collects the escalation and complication diseases that are to be added.
+local function cure_side_effects(entry, disease_id, people, cured, new_diseases)
     local disease = disease_values[disease_id]
 
     -- no and/or idiom here: a nil complication_lethality must not fall back to the lethality
@@ -101,39 +101,38 @@ local function cure_side_effects(entry, disease_id, count, cured, new_diseases)
     else
         lethal_probability = disease.lethality
     end
-    local dead_count = 0
+    -- the following effects cannot occur when the inhabitants died
+    local survivors = people
     if lethal_probability and not get_debug_pin(entry, "population") then
-        dead_count = take_deceased(entry, count, disease_id, lethal_probability)
+        survivors = select(2, take_deceased(entry, people, disease_id, lethal_probability))
     end
 
-    -- the following effects cannot occur when the persons died
-    count = count - dead_count
+    if #survivors == 0 then
+        return
+    end
 
     -- living through the disease grants immunity, even when it escalates
-    if disease.immunity_duration and count > 0 then
-        grant_immunity(entry[EK.immunities], "recovered", disease_id, count, entry[EK.inhabitants])
+    if disease.immunity_duration then
+        grant_immunity(entry, survivors, disease_id)
     end
 
-    local escalation_disease = disease.escalation
-    local escalation_count = 0
-    if not cured and escalation_disease then
-        escalation_count = coin_flips(disease.escalation_probability, count, 5)
-        if escalation_count > 0 then
-            add_new_cases(new_diseases, DiseasedCause.escalation, escalation_disease, escalation_count)
-        end
-    end
-
+    local escalation_disease = (not cured) and disease.escalation
+    local escalation_probability = disease.escalation_probability
     local complication_disease = disease.complication
-    if complication_disease then
-        local complication_count = coin_flips(disease.complication_probability, count - escalation_count, 5)
-        if complication_count > 0 then
-            add_new_cases(new_diseases, DiseasedCause.complication, complication_disease, complication_count)
+    local complication_probability = disease.complication_probability
+    if escalation_disease or complication_disease then
+        for _, inhabitant in pairs(survivors) do
+            if escalation_disease and random() < escalation_probability then
+                add_new_case(new_diseases, DiseasedCause.escalation, escalation_disease, inhabitant)
+            elseif complication_disease and random() < complication_probability then
+                add_new_case(new_diseases, DiseasedCause.complication, complication_disease, inhabitant)
+            end
         end
     end
 
     local fn = special_sideeffect_fns[disease_id]
     if fn then
-        fn(entry, count, cured)
+        fn(entry, survivors, cured)
     end
 end
 
@@ -218,11 +217,6 @@ function Inhabitants.get_waterborne_disease_progress(entry, delta_ticks)
         InhabitantsConstants.waterborne_disease_rate
 end
 
---- Returns the disease progress from workplace accidents of the given category.
---- @param entry Entry
---- @param delta_ticks integer
---- @param disease_category DiseaseCategory
---- @return number
 --- Returns the disease progress for old age diseases.
 --- @param entry Entry
 --- @param delta_ticks integer
@@ -231,6 +225,11 @@ function Inhabitants.get_old_age_disease_progress(entry, delta_ticks)
     return InhabitantGroup.get_frailty_sum(entry) * delta_ticks * InhabitantsConstants.old_age_disease_rate
 end
 
+--- Returns the disease progress from workplace accidents of the given category.
+--- @param entry Entry
+--- @param delta_ticks integer
+--- @param disease_category DiseaseCategory
+--- @return number
 local function get_workplace_accident_progress(entry, delta_ticks, disease_category)
     local progress = 0
     for unit_number, count in pairs(entry[EK.employments]) do
@@ -312,15 +311,15 @@ local function is_recoverable(id)
     return disease_values[id].natural_recovery ~= nil
 end
 
---- Applies the side effects of cured cases (lethality, escalation, complication, special handlers)
---- for a single disease and adds any resulting new diseases to the entry's disease group.
+--- Applies the side effects of cured cases (lethality, immunity, escalation, complication, special handlers)
+--- for a single disease to the people who had it.
 --- @param entry Entry
 --- @param disease_id DiseaseID
---- @param count integer
+--- @param people Inhabitant[] the people that were cured, as InhabitantGroup.cure returns them
 --- @param cured boolean true if cured by treatment, false if naturally recovered
-function Inhabitants.apply_cure_side_effects(entry, disease_id, count, cured)
+function Inhabitants.apply_cure_side_effects(entry, disease_id, people, cured)
     local new_diseases = {}
-    cure_side_effects(entry, disease_id, count, cured, new_diseases)
+    cure_side_effects(entry, disease_id, people, cured, new_diseases)
     apply_new_cases(entry, new_diseases)
 end
 
@@ -353,10 +352,9 @@ local function update_disease_cases(entry, disease_group, delta_ticks)
             local natural_recovery = disease_values[disease_id].natural_recovery
             if natural_recovery then
                 local recovered = coin_flips(occurence_probability(natural_recovery, delta_ticks), count, 5)
-                recovered = cure(disease_group, disease_id, recovered, RecoveryCause.natural)
-
                 if recovered > 0 then
-                    cure_side_effects(entry, disease_id, recovered, false, new_diseases)
+                    local people = cure(entry, disease_id, recovered, RecoveryCause.natural)
+                    cure_side_effects(entry, disease_id, people, false, new_diseases)
                 end
             end
         end
@@ -386,7 +384,7 @@ end
 local function update_diseases(entry, delta_ticks)
     local disease_group = entry[EK.diseases]
 
-    wane_immunities(entry[EK.immunities], delta_ticks)
+    wane_immunities(entry, delta_ticks)
     if not get_debug_pin(entry, "population") then
         update_natural_deaths(entry, delta_ticks)
     end

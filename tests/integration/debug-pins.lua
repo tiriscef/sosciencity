@@ -7,6 +7,7 @@ local Helpers = require("tests.integration.helpers")
 local DevMode = require("classes.dev-mode")
 local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
+local InhabitantGroup = require("domain.groups.inhabitant-group")
 local DebugPins = require("classes.inhabitants.debug-pins")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
@@ -170,7 +171,7 @@ Tirislib.Testing.add_test_case(
     "integration|integration.debug-pins",
     function()
         local entry = create_house(10)
-        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4, DiseasedCause.debug)
+        InhabitantGroup.make_sick(entry, LETHAL_DISEASE, 4, DiseasedCause.debug)
         DebugPins.set(entry, "healthy", true)
 
         Helpers.update_entry(entry)
@@ -212,10 +213,10 @@ Tirislib.Testing.add_test_case(
     function()
         local entry = create_house(10)
         DebugPins.set(entry, "population", true)
-        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4, DiseasedCause.debug)
+        InhabitantGroup.make_sick(entry, LETHAL_DISEASE, 4, DiseasedCause.debug)
 
-        DiseaseGroup.cure(entry[EK.diseases], LETHAL_DISEASE, 4, RecoveryCause.debug)
-        Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, 4, false)
+        local cured = InhabitantGroup.cure(entry, LETHAL_DISEASE, 4, RecoveryCause.debug)
+        Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, cured, false)
 
         Assert.equals(entry[EK.inhabitants], 10)
     end,
@@ -230,7 +231,7 @@ Tirislib.Testing.add_test_case(
         local entry = create_house(10)
         DebugPins.set(entry, "population", true)
         local today = AgeGroup.current_day()
-        entry[EK.ages] = {[today - 10000] = 3, [today] = 7}
+        InhabitantGroup.redraw(entry, nil, nil, {[today - 10000] = 3, [today] = 7})
 
         Inhabitants.update_diseases(entry, 60)
 
@@ -249,7 +250,7 @@ Tirislib.Testing.add_test_case(
     function()
         local entry = create_house(10)
         entry[EK.happiness] = 1000
-        DiseaseGroup.make_sick(entry[EK.diseases], LETHAL_DISEASE, 4, DiseasedCause.debug)
+        InhabitantGroup.make_sick(entry, LETHAL_DISEASE, 4, DiseasedCause.debug)
         DebugPins.pin_all(entry, {happiness = 1000})
         turn_dev_mode_off()
 
@@ -258,9 +259,9 @@ Tirislib.Testing.add_test_case(
         Assert.less_than(entry[EK.happiness], 1000, "the value pin doesn't hold")
         Assert.greater_than(count_sick(entry), 0, "the healthy pin doesn't cure")
 
-        DiseaseGroup.cure(entry[EK.diseases], LETHAL_DISEASE, 1, RecoveryCause.debug)
+        local cured = InhabitantGroup.cure(entry, LETHAL_DISEASE, 1, RecoveryCause.debug)
         local before = entry[EK.inhabitants]
-        Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, 1, false)
+        Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, cured, false)
         Assert.equals(entry[EK.inhabitants], before - 1, "the population pin doesn't save anyone")
     end,
     setup,

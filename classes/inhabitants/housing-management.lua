@@ -196,11 +196,16 @@ end
 --- Takes inhabitants from a house, scaling moving cohorts proportionally.
 --- @param house Entry
 --- @param count integer
---- @param diseases DiseaseGroup? specific disease composition to take (nil for proportional)
+--- @param diseases DiseaseGroup? specific disease composition to take (nil for random inhabitants)
 --- @return InhabitantGroup
 local function take_from_house(house, count, diseases)
     local total_before = house[EK.inhabitants]
-    local taken_group = InhabitantGroup.take_specific(house, count, diseases)
+    local taken_group
+    if diseases then
+        taken_group = InhabitantGroup.take_with_diseases(house, diseases)
+    else
+        taken_group = InhabitantGroup.take(house, count)
+    end
     local actually_taken = total_before - house[EK.inhabitants]
     if actually_taken > 0 then
         scale_moving_cohorts(house, actually_taken, total_before)
@@ -567,9 +572,6 @@ local function pull_sick_to_sanatorium(entry)
             treatable_diseases = take_proportionally(treatable_diseases, to_pull, treatable_count)
         end
 
-        -- pad with HEALTHY = 0 so the resulting group has a complete DiseaseGroup
-        -- (add_to_house reads diseases[HEALTHY] when computing the moving cohort)
-        treatable_diseases[HEALTHY] = 0
         local taken = take_from_house(source, to_pull, treatable_diseases)
         add_to_house(entry, taken, MoveCause.sanatorium_eviction)
 

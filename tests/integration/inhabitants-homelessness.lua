@@ -6,8 +6,6 @@ local DeconstructionCause = require("enums.deconstruction-cause")
 local Housing = require("constants.housing")
 
 local Helpers = require("tests.integration.helpers")
-local AgeGroup = require("domain.groups.age-group")
-local DiseaseGroup = require("domain.groups.disease-group")
 local GenderGroup = require("domain.groups.gender-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 local HousingCore = require("classes.inhabitants.housing-core")
@@ -162,10 +160,10 @@ Tirislib.Testing.add_test_case(
         local unit_number = empty_house[EK.unit_number]
 
         -- put some homeless clockwork inhabitants
-        storage.homeless[Type.clockwork][EK.inhabitants] = 5
-        storage.homeless[Type.clockwork][EK.diseases] = DiseaseGroup.new(5)
-        storage.homeless[Type.clockwork][EK.genders] = GenderGroup.new(5, 0, 0, 0)
-        storage.homeless[Type.clockwork][EK.ages] = AgeGroup.new(5)
+        InhabitantGroup.merge(
+            storage.homeless[Type.clockwork],
+            InhabitantGroup.new(Type.clockwork, 5, nil, nil, nil, nil, GenderGroup.new(5, 0, 0, 0))
+        )
 
         Inhabitants.try_occupy_empty_housing()
 
@@ -190,10 +188,10 @@ Tirislib.Testing.add_test_case(
         local empty_house = Helpers.create_and_register(test_surface, "test-house", {0, 0})
         -- is_liveable defaults to nil/false
 
-        storage.homeless[Type.clockwork][EK.inhabitants] = 5
-        storage.homeless[Type.clockwork][EK.diseases] = DiseaseGroup.new(5)
-        storage.homeless[Type.clockwork][EK.genders] = GenderGroup.new(5, 0, 0, 0)
-        storage.homeless[Type.clockwork][EK.ages] = AgeGroup.new(5)
+        InhabitantGroup.merge(
+            storage.homeless[Type.clockwork],
+            InhabitantGroup.new(Type.clockwork, 5, nil, nil, nil, nil, GenderGroup.new(5, 0, 0, 0))
+        )
 
         Inhabitants.try_occupy_empty_housing()
 

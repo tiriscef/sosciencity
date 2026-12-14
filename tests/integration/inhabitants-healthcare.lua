@@ -9,7 +9,6 @@ local InhabitantsConstants = require("constants.inhabitants")
 local Helpers = require("tests.integration.helpers")
 local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
-local ImmunityGroup = require("domain.groups.immunity-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
@@ -232,7 +231,7 @@ Tirislib.Testing.add_test_case(
     "integration|integration.healthcare",
     function()
         local entry = create_healthy_house({0, 0}, 10)
-        DiseaseGroup.make_sick(entry[EK.diseases], IMMUNITY_DISEASE, 5, DiseasedCause.debug)
+        InhabitantGroup.make_sick(entry, IMMUNITY_DISEASE, 5, DiseasedCause.debug)
 
         Inhabitants.update_diseases(entry, 1200)
 
@@ -248,7 +247,7 @@ Tirislib.Testing.add_test_case(
     "integration|integration.healthcare",
     function()
         local entry = create_healthy_house({0, 0}, 10)
-        ImmunityGroup.grant(entry[EK.immunities], "recovered", IMMUNITY_DISEASE, 10, 10)
+        InhabitantGroup.grant_immunity(entry, entry[EK.people], IMMUNITY_DISEASE)
 
         Inhabitants.update_diseases(entry, 20000)
 
@@ -268,7 +267,7 @@ Tirislib.Testing.add_test_case(
         local entry = create_healthy_house({0, 0}, 10)
         local today = AgeGroup.current_day()
         local very_old = today - 10000
-        entry[EK.ages] = {[very_old] = 3, [today] = 7}
+        InhabitantGroup.redraw(entry, nil, nil, {[very_old] = 3, [today] = 7})
 
         Inhabitants.update_diseases(entry, 60)
 
@@ -287,7 +286,7 @@ Tirislib.Testing.add_test_case(
         local young_house = create_healthy_house({10, 0}, 10)
         local today = AgeGroup.current_day()
         local old_age = math.floor(InhabitantGroup.get_frailty_onset(old_house)) + InhabitantsConstants.frailty_doubling
-        old_house[EK.ages] = {[today - old_age] = 10}
+        InhabitantGroup.redraw(old_house, nil, nil, {[today - old_age] = 10})
 
         local old_progress = Inhabitants.get_old_age_disease_progress(old_house, 1000)
         local young_progress = Inhabitants.get_old_age_disease_progress(young_house, 1000)
@@ -317,11 +316,11 @@ Tirislib.Testing.add_test_case(
     function()
         local entry = create_healthy_house({0, 0}, 10)
         local today = AgeGroup.current_day()
-        entry[EK.ages] = {[today - 100] = 2, [today - 50] = 3, [today] = 5}
-        DiseaseGroup.make_sick(entry[EK.diseases], OLDEST_DISEASE, 2, DiseasedCause.debug)
+        InhabitantGroup.redraw(entry, nil, nil, {[today - 100] = 2, [today - 50] = 3, [today] = 5})
+        InhabitantGroup.make_sick(entry, OLDEST_DISEASE, 2, DiseasedCause.debug)
 
-        DiseaseGroup.cure(entry[EK.diseases], OLDEST_DISEASE, 2, RecoveryCause.debug)
-        Inhabitants.apply_cure_side_effects(entry, OLDEST_DISEASE, 2, false)
+        local cured = InhabitantGroup.cure(entry, OLDEST_DISEASE, 2, RecoveryCause.debug)
+        Inhabitants.apply_cure_side_effects(entry, OLDEST_DISEASE, cured, false)
 
         Assert.equals(entry[EK.inhabitants], 8, "both should have died")
         Assert.is_nil(entry[EK.ages][today - 100], "the oldest should have died")
@@ -338,11 +337,11 @@ Tirislib.Testing.add_test_case(
     function()
         local entry = create_healthy_house({0, 0}, 10)
         local today = AgeGroup.current_day()
-        entry[EK.ages] = {[today - 100] = 2, [today - 50] = 3, [today] = 5}
-        DiseaseGroup.make_sick(entry[EK.diseases], YOUNGEST_DISEASE, 3, DiseasedCause.debug)
+        InhabitantGroup.redraw(entry, nil, nil, {[today - 100] = 2, [today - 50] = 3, [today] = 5})
+        InhabitantGroup.make_sick(entry, YOUNGEST_DISEASE, 3, DiseasedCause.debug)
 
-        DiseaseGroup.cure(entry[EK.diseases], YOUNGEST_DISEASE, 3, RecoveryCause.debug)
-        Inhabitants.apply_cure_side_effects(entry, YOUNGEST_DISEASE, 3, false)
+        local cured = InhabitantGroup.cure(entry, YOUNGEST_DISEASE, 3, RecoveryCause.debug)
+        Inhabitants.apply_cure_side_effects(entry, YOUNGEST_DISEASE, cured, false)
 
         Assert.equals(entry[EK.inhabitants], 7, "all three should have died")
         Assert.equals(entry[EK.ages][today], 2, "the youngest should have died")

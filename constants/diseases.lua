@@ -63,8 +63,8 @@ local Diseases = {}
 --- **work_effectivity:** The percentage of the normal points the inhabitants provide<br>
 --- **is_treatable:** false when no hospital can treat the disease; absent means treatable<br>
 --- **reports_per_treatment:** The count of medical reports that a treatment of this disease produces<br>
---- **age_link:** which inhabitants of a house have this disease when some of them leave it (death, transport) -
---- the bookkeeping doesn't know who has which disease; nil means any age<br>
+--- **age_link:** which inhabitants of a house get this disease: the oldest or youngest healthy ones; nil means
+--- random ones<br>
 --- **is_test:** test disease of sosciencity-debug: plain-string name and no flavor text, so it needs no locale entries -
 --- set for every disease of the test block<br>
 Diseases.values = {
