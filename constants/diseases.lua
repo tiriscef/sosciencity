@@ -37,6 +37,7 @@ local Diseases = {}
 --- @field work_effectivity number
 --- @field reports_per_treatment number
 --- @field age_link AgeLink
+--- @field is_test boolean
 
 --- Disease definitions<br>
 --- **name:** prototype name of the disease<br>
@@ -64,6 +65,8 @@ local Diseases = {}
 --- **reports_per_treatment:** The count of medical reports that a treatment of this disease produces<br>
 --- **age_link:** which inhabitants of a house have this disease when some of them leave it (death, transport) -
 --- the bookkeeping doesn't know who has which disease; nil means any age<br>
+--- **is_test:** test disease of sosciencity-debug: plain-string name and no flavor text, so it needs no locale entries -
+--- set for every disease of the test block<br>
 Diseases.values = {
     -- 1+: primarily accidents
     [1] = {
@@ -1354,32 +1357,34 @@ Diseases.disease_causes = {
 
 -- test diseases: only present when sosciencity-debug is active
 if CompanionMods.debug then
-    Diseases.values[99001] = {
+    local test_diseases = {}
+
+    test_diseases[99001] = {
         name = "test-disease-simple",
         curing_workload = 1,
         work_effectivity = 0,
         reports_per_treatment = 0
     }
-    Diseases.values[99002] = {
+    test_diseases[99002] = {
         name = "test-disease-with-items",
         cure_items = {["bandage"] = 1},
         curing_workload = 1,
         work_effectivity = 0,
         reports_per_treatment = 0
     }
-    Diseases.values[99003] = {
+    test_diseases[99003] = {
         name = "test-disease-untreatable",
         is_treatable = false,
         work_effectivity = 0
     }
-    Diseases.values[99004] = {
+    test_diseases[99004] = {
         name = "test-disease-psych-ward",
         curing_workload = 1,
         curing_facility = Type.psych_ward,
         work_effectivity = 0,
         reports_per_treatment = 1
     }
-    Diseases.values[99005] = {
+    test_diseases[99005] = {
         name = "test-disease-immunity",
         curing_workload = 1,
         natural_recovery = 60,
@@ -1388,7 +1393,7 @@ if CompanionMods.debug then
         work_effectivity = 0,
         reports_per_treatment = 0
     }
-    Diseases.values[99006] = {
+    test_diseases[99006] = {
         name = "test-disease-immunity-2",
         curing_workload = 1,
         natural_recovery = 60,
@@ -1397,7 +1402,7 @@ if CompanionMods.debug then
         work_effectivity = 0,
         reports_per_treatment = 0
     }
-    Diseases.values[99007] = {
+    test_diseases[99007] = {
         name = "test-disease-oldest",
         curing_workload = 1,
         lethality = 1,
@@ -1405,7 +1410,7 @@ if CompanionMods.debug then
         reports_per_treatment = 0,
         age_link = AgeLink.oldest
     }
-    Diseases.values[99008] = {
+    test_diseases[99008] = {
         name = "test-disease-youngest",
         curing_workload = 1,
         lethality = 1,
@@ -1413,6 +1418,11 @@ if CompanionMods.debug then
         reports_per_treatment = 0,
         age_link = AgeLink.youngest
     }
+
+    for id, disease in pairs(test_diseases) do
+        disease.is_test = true
+        Diseases.values[id] = disease
+    end
 end
 
 --- Death chance of treated cases for diseases that don't define a complication_lethality. Capped by the lethality,
@@ -1540,7 +1550,8 @@ do
         return Tirislib.Locales.create_enumeration(
             {
                 {"sosciencity.bold", disease.localised_name},
-                {"sosciencity.grey", {"disease-description." .. disease.name}},
+                -- test diseases have no flavor text; pairs skips the nil
+                not disease.is_test and {"sosciencity.grey", {"disease-description." .. disease.name}} or nil,
                 get_localised_properties(disease),
                 {"sosciencity.work-effectivity", disease.work_effectivity * 100},
                 get_localised_cure(disease)
@@ -1555,7 +1566,7 @@ do
             disease.complication_lethality = math.min(disease.lethality, Diseases.default_complication_lethality)
         end
 
-        disease.localised_name = {"disease-name." .. disease.name}
+        disease.localised_name = disease.is_test and disease.name or {"disease-name." .. disease.name}
         disease.localised_description = get_localised_description(disease)
         disease.id = id
 
