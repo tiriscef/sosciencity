@@ -35,6 +35,7 @@ require("prototypes.housing-upgrade-info")
 require("prototypes.tree-tapping-info")
 require("prototypes.buildings")
 require("prototypes.composting-info")
+require("prototypes.blood-donation-info")
 require("prototypes.unlocking-technologies")
 
 require("prototypes.alerts")

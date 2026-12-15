@@ -113,6 +113,10 @@ Tirislib.Prototype.batch_create {
     },
     {
         type = "recipe-category",
+        name = "sosciencity-blood-donation"
+    },
+    {
+        type = "recipe-category",
         name = "sosciencity-apiary"
     },
     {

@@ -76,7 +76,9 @@ ScriptedProducts.crafting_categories = {
     -- tree-tapping.lua: the tappers tap the trees of farms in range, tree-tapping-info.lua shows the products
     {category = "sosciencity-tree-tapping", producers = {Type.tree_tapper}},
     -- composter.lua: the silos compost the items in their inventory, composting-info.lua shows the products
-    {category = "sosciencity-composting", producers = {Type.composter}, ingredients_may_come_later = true}
+    {category = "sosciencity-composting", producers = {Type.composter}, ingredients_may_come_later = true},
+    -- hospital.lua: healthy inhabitants donate blood in the beds, blood-donation-info.lua shows the cost
+    {category = "sosciencity-blood-donation", producers = Types.select("admits_patients")}
 }
 
 --- Recipes that a building's script only lets run with a module inserted, by recipe name.
