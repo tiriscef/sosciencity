@@ -33,6 +33,7 @@ Tirislib.ItemGroups.create {
         "sosciencity-furniture",
         "sosciencity-art-materials",
         "sosciencity-biology-materials",
+        "sosciencity-composting-info",
         "sosciencity-laboratory-materials",
         "sosciencity-data",
         "sosciencity-fluid-materials",

@@ -163,6 +163,25 @@ local generated_subgroups = {
     ["empty-barrel"] = true
 }
 
+--- Categories whose recipes may unlock before some of their ingredients are obtainable,
+--- see ScriptedProducts.crafting_categories.
+local categories_with_later_ingredients = {}
+for _, definition in pairs(ScriptedProducts.crafting_categories) do
+    if definition.ingredients_may_come_later then
+        categories_with_later_ingredients[definition.category] = true
+    end
+end
+
+--- Whether the recipe may unlock before some of its ingredients are obtainable.
+function ProgressionGraph.ingredients_may_come_later(recipe)
+    for _, category in pairs(get_recipe_categories(recipe)) do
+        if categories_with_later_ingredients[category] then
+            return true
+        end
+    end
+    return false
+end
+
 function ProgressionGraph.is_generated_recipe(recipe)
     if generated_subgroups[recipe.subgroup] then
         return true

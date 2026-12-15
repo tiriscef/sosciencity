@@ -67,11 +67,16 @@ ScriptedProducts.hatcheries = {producers = {Type.upbringing_station}}
 
 --- Recipe categories whose recipes buildings carry out by script instead of crafting them.
 --- The recipes only exist to show the costs, like the house upgrades in housing-upgrade-info.lua.
---- @type {category: string, producers: Type[]}[]
+--- ingredients_may_come_later: the recipes unlock together with the mechanic, for every item it takes, and some of
+--- those items only become obtainable later. That's fine, the unlock order checks (tests/progression/unlock-order.lua)
+--- don't count missing ingredients for them, only the rest (like the building).
+--- @type {category: string, producers: Type[], ingredients_may_come_later: boolean?}[]
 ScriptedProducts.crafting_categories = {
     {category = "sosciencity-comfort-upgrade", producers = {Type.empty_house}},
     -- tree-tapping.lua: the tappers tap the trees of farms in range, tree-tapping-info.lua shows the products
-    {category = "sosciencity-tree-tapping", producers = {Type.tree_tapper}}
+    {category = "sosciencity-tree-tapping", producers = {Type.tree_tapper}},
+    -- composter.lua: the silos compost the items in their inventory, composting-info.lua shows the products
+    {category = "sosciencity-composting", producers = {Type.composter}, ingredients_may_come_later = true}
 }
 
 --- Recipes that a building's script only lets run with a module inserted, by recipe name.

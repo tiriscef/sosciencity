@@ -62,9 +62,30 @@ local function check_research(technology_name, technology, state)
     end
 end
 
+--- What the state lacks to craft the recipe. Ingredients don't count for recipes that may unlock before them.
+local function get_missing(state, recipe_name)
+    local missing = state:missing_for_recipe(recipe_name)
+    local recipe = ProgressionGraph.get_model().recipes[recipe_name]
+    if not ProgressionGraph.ingredients_may_come_later(recipe) then
+        return missing
+    end
+
+    local ingredients = {}
+    for _, requirement in pairs(ProgressionGraph.recipe_requirements(recipe)) do
+        ingredients[requirement] = true
+    end
+    local without_ingredients = {}
+    for _, fact in pairs(missing) do
+        if not ingredients[fact] then
+            without_ingredients[#without_ingredients + 1] = fact
+        end
+    end
+    return without_ingredients
+end
+
 --- The problem if the state can't craft the recipe, nil otherwise.
 local function find_recipe_problem(state, recipe_name, technology_name)
-    local missing = state:missing_for_recipe(recipe_name)
+    local missing = get_missing(state, recipe_name)
     if #missing == 0 then
         return nil
     end
