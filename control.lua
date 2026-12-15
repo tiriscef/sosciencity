@@ -86,7 +86,7 @@ require("classes.guis.elements")
 local CityInfo = require("classes.guis.city-info")
 require("classes.guis.debug-widgets")
 require("classes.guis.building-overview")
-require("classes.guis.city-view")
+local CityView = require("classes.guis.city-view")
 -- city view pages; they register themselves with CityView
 require("classes.guis.city-view-pages.report-pages")
 require("classes.guis.city-view-pages.buildings-pages")
@@ -802,3 +802,19 @@ script.on_event(defines.events.on_player_setup_blueprint, on_player_setup_bluepr
 -- forestry selection tool
 script.on_event(defines.events.on_player_selected_area, TreePlanting.on_area_selected)
 script.on_event(defines.events.on_player_alt_selected_area, TreePlanting.on_area_selected)
+
+-- City View hotkey and shortcut bar button (prototypes/controls.lua)
+script.on_event(
+    "sosciencity-toggle-city-view",
+    function(event)
+        CityView.toggle(game.get_player(event.player_index))
+    end
+)
+script.on_event(
+    defines.events.on_lua_shortcut,
+    function(event)
+        if event.prototype_name == "sosciencity-city-view" then
+            CityView.toggle(game.get_player(event.player_index))
+        end
+    end
+)

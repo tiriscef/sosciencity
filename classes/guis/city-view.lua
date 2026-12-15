@@ -7,6 +7,8 @@ local get_subtbl = Tirislib.Tables.get_subtbl
 local get_subtblr = Tirislib.Tables.get_subtbl_recursive
 
 local CITY_VIEW_NAME = "sosciencity-city-view"
+--- the shortcut bar button in prototypes/controls.lua, toggled on while the city view is open
+local SHORTCUT_NAME = "sosciencity-city-view"
 
 local header_icons = {
     "item-group/sosciencity-infrastructure",
@@ -198,6 +200,7 @@ function CityView.open(player)
     if not city_view_frame.valid then
         return
     end
+    player.set_shortcut_toggled(SHORTCUT_NAME, true)
 
     local header =
         city_view_frame.add {
@@ -354,6 +357,7 @@ function CityView.close(player)
 
         gui.destroy()
     end
+    player.set_shortcut_toggled(SHORTCUT_NAME, false)
 end
 local close_city_view = CityView.close
 
@@ -366,7 +370,10 @@ function CityView.rebuild(player)
     end
 end
 
-local function toggle_city_view_opened(player)
+--- Opens the city view of the given player if it is closed, closes it if it is open.
+--- The City button, the hotkey and the shortcut bar button all do this.
+--- @param player LuaPlayer
+function CityView.toggle(player)
     local gui = player.gui.screen[CITY_VIEW_NAME]
     if gui then
         close_city_view(player)
@@ -374,6 +381,7 @@ local function toggle_city_view_opened(player)
         create_city_view(player)
     end
 end
+local toggle_city_view_opened = CityView.toggle
 
 Gui.set_click_handler(
     "toggle-city-view-opened",

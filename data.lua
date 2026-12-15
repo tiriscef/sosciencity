@@ -45,5 +45,6 @@ require("prototypes.hidden.gunfire-turret")
 require("prototypes.hidden.sprites")
 
 require("prototypes.styles")
+require("prototypes.controls")
 
 Tirislib.Prototype.finish()
