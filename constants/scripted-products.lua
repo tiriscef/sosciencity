@@ -14,21 +14,47 @@ local ScriptedProducts = {}
 --- @field item string name of the produced item
 --- @field producers Type[] building types whose scripted logic produces the item
 --- @field needs_inhabitants boolean? whether the logic only runs with inhabitants, in the house or as patients
+--- @field localised_hint locale how the producers make it, shown with them in the item's "Produced by" line
 
 --- @type ScriptedProductDefinition[]
 ScriptedProducts.values = {
     -- housing-update.lua and consumption.lua
-    {item = "garbage", producers = {Type.empty_house}, needs_inhabitants = true},
-    {item = "food-leftovers", producers = {Type.empty_house}, needs_inhabitants = true},
+    {
+        item = "garbage",
+        producers = {Type.empty_house},
+        needs_inhabitants = true,
+        localised_hint = {"scripted-product-hint.garbage"}
+    },
+    {
+        item = "food-leftovers",
+        producers = {Type.empty_house},
+        needs_inhabitants = true,
+        localised_hint = {"scripted-product-hint.food-leftovers"}
+    },
     -- housing-environment.lua, into the house or an egg collector nearby
-    {item = InhabitantsConstants.egg_fertile, producers = {Type.empty_house}, needs_inhabitants = true},
+    {
+        item = InhabitantsConstants.egg_fertile,
+        producers = {Type.empty_house},
+        needs_inhabitants = true,
+        localised_hint = {"scripted-product-hint.huwan-egg"}
+    },
     -- composter.lua: humus and mold directly, necrofall by spawning necrofall circles to mine
-    {item = "humus", producers = {Type.composter}},
-    {item = "mold", producers = {Type.composter}},
-    {item = "necrofall", producers = {Type.composter}},
+    {item = "humus", producers = {Type.composter}, localised_hint = {"scripted-product-hint.humus"}},
+    {item = "mold", producers = {Type.composter}, localised_hint = {"scripted-product-hint.mold"}},
+    {item = "necrofall", producers = {Type.composter}, localised_hint = {"scripted-product-hint.necrofall"}},
     -- hospital.lua: reports from treatments, blood bags from donations
-    {item = "medical-report", producers = Types.select("admits_patients"), needs_inhabitants = true},
-    {item = InhabitantsConstants.blood_donation_item, producers = Types.select("admits_patients"), needs_inhabitants = true}
+    {
+        item = "medical-report",
+        producers = Types.select("admits_patients"),
+        needs_inhabitants = true,
+        localised_hint = {"scripted-product-hint.medical-report"}
+    },
+    {
+        item = InhabitantsConstants.blood_donation_item,
+        producers = Types.select("admits_patients"),
+        needs_inhabitants = true,
+        localised_hint = {"scripted-product-hint.blood-bag"}
+    }
 }
 
 --- Buildings whose script supplies the houses in range with food, from any food item, and drinking water.
