@@ -149,6 +149,51 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+Tirislib.Testing.add_test_case(
+    "Inhabitants who are settling in are not employable",
+    "integration|integration.inhabitants",
+    function()
+        local house = Helpers.create_inhabited_house(test_surface, {0, 0}, Type.plasma, 10)
+        house[EK.moving_cohorts] = {
+            {count = 6, healthy = 6, expires = game.tick + 1000}
+        }
+
+        Assert.equals(Workforce.get_employable_count(house), 4, "only the 4 who aren't settling in can work")
+
+        local hospital = Helpers.create_and_register(test_surface, "test-hospital", {5, 0})
+        Workforce.update(hospital, Buildings.get(hospital).workforce)
+
+        Assert.less_than(house[EK.employed], 5, "the hospital should not hire anyone who is settling in")
+    end,
+    function()
+        test_surface = Helpers.create_test_surface()
+        storage.technologies["plasma-caste"] = 1
+    end,
+    function()
+        Helpers.clean_up()
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "Settling-in inhabitants become employable when their cohort expires",
+    "integration|integration.inhabitants",
+    function()
+        local house = Helpers.create_inhabited_house(test_surface, {0, 0}, Type.plasma, 10)
+        house[EK.moving_cohorts] = {
+            {count = 6, healthy = 6, expires = game.tick}
+        }
+
+        Assert.equals(Workforce.get_employable_count(house), 10)
+    end,
+    function()
+        test_surface = Helpers.create_test_surface()
+        storage.technologies["plasma-caste"] = 1
+    end,
+    function()
+        Helpers.clean_up()
+    end
+)
+
 ---------------------------------------------------------------------------------------------------
 -- << strike >>
 

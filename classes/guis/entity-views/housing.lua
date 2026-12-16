@@ -548,19 +548,15 @@ local function update_occupations_list(flow, entry, player_id)
     )
     Datalist.set_kv_pair_tooltip(occupations_list, "unoccupied", {"sosciencity.explain-unemployed"})
 
-    local strike_level = entry[EK.strike_level]
-    if strike_level > 0 then
-        local healthy = entry[EK.diseases][DiseaseGroup.HEALTHY]
-        local caste = castes[entry[EK.type]]
-        local willing = floor(healthy * (1 - strike_level * (1 - caste.full_strike_worker_fraction)))
-        local striking = healthy - willing
-        if striking > 0 then
-            Datalist.add_operand_entry(occupations_list, "striking", {"sosciencity.striking"}, striking)
-            Datalist.set_kv_pair_tooltip(occupations_list, "striking", {"sosciencity.explain-striking"})
-        end
+    -- the healthy ones are either settling in, on strike or available for work
+    local _, moving_healthy = HousingCore.get_moving_count(entry)
+    local striking = entry[EK.diseases][DiseaseGroup.HEALTHY] - moving_healthy
+        - Workforce.get_available_count(entry, moving_healthy)
+    if striking > 0 then
+        Datalist.add_operand_entry(occupations_list, "striking", {"sosciencity.striking"}, striking)
+        Datalist.set_kv_pair_tooltip(occupations_list, "striking", {"sosciencity.explain-striking"})
     end
 
-    local _, moving_healthy = Inhabitants.get_moving_count(entry)
     if moving_healthy > 0 then
         Datalist.add_operand_entry(occupations_list, "settling-in", {"sosciencity.settling-in"}, moving_healthy)
         Datalist.set_kv_pair_tooltip(occupations_list, "settling-in", {"sosciencity.explain-settling-in"})
@@ -768,7 +764,7 @@ local function update_housing_general_info_tab(tabbed_pane, entry)
     else
         Datalist.set_kv_pair_visibility(general_list, "strike", false)
     end
-    local moving_total, _ = Inhabitants.get_moving_count(entry)
+    local moving_total, _ = HousingCore.get_moving_count(entry)
     if moving_total > 0 then
         Datalist.set_kv_pair_value(general_list, "settling-in", {"sosciencity.show-settling-in", moving_total})
         Datalist.set_kv_pair_visibility(general_list, "settling-in", true)

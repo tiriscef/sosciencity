@@ -7,6 +7,7 @@ local Castes = require("constants.castes")
 
 local Communication = require("classes.communication")
 local DiseaseGroup = require("domain.groups.disease-group")
+local HousingCore = require("classes.inhabitants.housing-core")
 local Neighborhood = require("classes.neighborhood")
 local Register = require("classes.register")
 local Subentities = require("classes.subentities")
@@ -15,6 +16,7 @@ local castes = Castes.values
 
 local get_building_details = Buildings.get
 local try_get = Register.try_get
+local get_moving_count = HousingCore.get_moving_count
 local add_common_sprite = Subentities.add_common_sprite
 local remove_common_sprite = Subentities.remove_common_sprite
 local Utils = Tirislib.Utils
@@ -33,14 +35,27 @@ local Workforce = {}
 -- On the housing side there is a table with the occupations of the inhabitants.
 -- If they work at a manufactory, then the occupation is a (manufactory, count) pair.
 
---- Returns the number of employable inhabitants living in the housing entry.
+--- Returns the number of inhabitants of the housing entry who can work, employed or not: the healthy ones that
+--- aren't settling in, minus the ones on strike.
+--- @param entry Entry with inhabitants
+--- @param moving_healthy integer? healthy inhabitants settling in, looked up when not given
+--- @return integer
+function Workforce.get_available_count(entry, moving_healthy)
+    if not moving_healthy then
+        local _
+        _, moving_healthy = get_moving_count(entry)
+    end
+    local caste = castes[entry[EK.type]]
+    local willing_fraction = 1 - entry[EK.strike_level] * (1 - caste.full_strike_worker_fraction)
+    return floor((entry[EK.diseases][HEALTHY] - moving_healthy) * willing_fraction)
+end
+local get_available_count = Workforce.get_available_count
+
+--- Returns the number of employable inhabitants living in the housing entry: those who can work and have no job.
 --- @param entry Entry with inhabitants
 --- @return integer
 function Workforce.get_employable_count(entry)
-    local caste = castes[entry[EK.type]]
-    local healthy = entry[EK.diseases][HEALTHY]
-    local willing = floor(healthy * (1 - entry[EK.strike_level] * (1 - caste.full_strike_worker_fraction)))
-    return max(0, willing - entry[EK.employed])
+    return max(0, get_available_count(entry) - entry[EK.employed])
 end
 local get_employable_count = Workforce.get_employable_count
 

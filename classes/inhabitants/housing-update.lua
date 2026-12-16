@@ -182,11 +182,7 @@ end
 --- @param entry Entry
 --- @param moving_healthy integer inhabitants currently in moving downtime (healthy)
 local function validate_employment_capacity(entry, moving_healthy)
-    local caste = castes[entry[EK.type]]
-    local healthy = entry[EK.diseases][HEALTHY]
-    local willing_fraction = 1 - entry[EK.strike_level] * (1 - caste.full_strike_worker_fraction)
-    local available = floor((healthy - moving_healthy) * willing_fraction)
-    local excess = entry[EK.employed] - available
+    local excess = entry[EK.employed] - Workforce.get_available_count(entry, moving_healthy)
     if excess > 0 then
         unemploy_inhabitants(entry, excess)
     end

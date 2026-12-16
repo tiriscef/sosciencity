@@ -144,27 +144,6 @@ local function expire_moving_cohorts(entry)
 end
 Inhabitants.expire_moving_cohorts = expire_moving_cohorts
 
---- Returns the count of inhabitants currently in moving downtime, without expiring cohorts.
---- @param entry Entry
---- @return integer total all inhabitants in active cohorts
---- @return integer healthy healthy inhabitants in active cohorts
-local function get_moving_count(entry)
-    local cohorts = entry[EK.moving_cohorts]
-    if not cohorts then return 0, 0 end
-
-    local tick = game.tick
-    local total = 0
-    local healthy = 0
-    for _, cohort in pairs(cohorts) do
-        if cohort.expires > tick then
-            total = total + cohort.count
-            healthy = healthy + cohort.healthy
-        end
-    end
-    return total, healthy
-end
-Inhabitants.get_moving_count = get_moving_count
-
 --- Scales moving cohorts down proportionally after inhabitants are taken from a house.
 --- @param entry Entry
 --- @param taken integer number of inhabitants removed
