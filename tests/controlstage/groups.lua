@@ -1,6 +1,5 @@
 -- [pure] Needs no game: requires only enums, constants, domain and tirislib (hooks/check_architecture.py).
 local Assert = Tirislib.Testing.Assert
-local AgeLink = require("enums.age-link")
 local DeathCause = require("enums.death-cause")
 local DiseaseCategory = require("enums.disease-category")
 local DiseasedCause = require("enums.diseased-cause")
@@ -35,14 +34,15 @@ local VACCINATED = ImmunityGroup.kind_ids.vaccinated
 -- Use clockwork (type 1) as a stand-in caste for tests.
 local TEST_CASTE = Type.clockwork
 
--- test-disease-simple: no lethality, no immunity, no age link
+-- test-disease-simple: no lethality, no immunity, not distributed by frailty
 local SIMPLE_DISEASE = 99001
 -- test-disease-immunity(-2): short immunity after recovery, lifelong immunity from the vaccine
 local IMMUNITY_DISEASE = 99005
 local IMMUNITY_DISEASE_2 = 99006
--- test-disease-oldest / test-disease-youngest: lethality 1, linked to the oldest / youngest
-local OLDEST_DISEASE = 99007
-local YOUNGEST_DISEASE = 99008
+-- test-disease-frail: lethality 1, distributed by frailty
+local FRAIL_DISEASE = 99007
+-- so far apart that the frailty decides who gets a disease distributed by frailty (the old are 2^40 times as frail)
+local OLD_AGE = 2000
 
 ---------------------------------------------------------------------------------------------------
 -- << helpers >>
@@ -219,7 +219,7 @@ Tirislib.Testing.add_test_case(
     "Diseases without complication_lethality get the default, capped by their lethality",
     "groups",
     function()
-        Assert.equals(Diseases.values[OLDEST_DISEASE].complication_lethality, Diseases.default_complication_lethality)
+        Assert.equals(Diseases.values[FRAIL_DISEASE].complication_lethality, Diseases.default_complication_lethality)
         Assert.is_nil(
             Diseases.values[SIMPLE_DISEASE].complication_lethality,
             "a disease that can't kill untreated should stay harmless when treated"
@@ -228,13 +228,13 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
-    "Old age diseases are linked to the oldest inhabitants",
+    "Old age diseases are distributed by frailty",
     "groups",
     function()
         local count = 0
         for disease_id in pairs(Diseases.categories[DiseaseCategory.old_age]) do
             Assert.not_nil(Diseases.values[disease_id])
-            Assert.equals(Diseases.values[disease_id].age_link, AgeLink.oldest)
+            Assert.is_true(Diseases.values[disease_id].distributed_by_frailty)
             count = count + 1
         end
         Assert.greater_than(count, 0)
@@ -298,21 +298,17 @@ Tirislib.Testing.add_test_case(
     end
 )
 
-Tirislib.Testing.add_parameterized_test_case(
-    "InhabitantGroup.new gives a disease linked to the %s the people of that age",
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.new gives a disease distributed by frailty to the frail",
     "groups",
-    {
-        {"oldest", OLDEST_DISEASE, 100},
-        {"youngest", YOUNGEST_DISEASE, 0},
-    },
-    function(_, disease_id, age)
+    function()
         local today = AgeGroup.current_day()
-        local ages = {[today - 100] = 3, [today - 50] = 4, [today] = 3}
+        local ages = {[today - OLD_AGE] = 3, [today - 50] = 4, [today] = 3}
 
-        local group = InhabitantGroup.new(TEST_CASTE, 10, nil, nil, nil, {[HEALTHY] = 7, [disease_id] = 3}, nil, ages)
+        local group = InhabitantGroup.new(TEST_CASTE, 10, nil, nil, nil, {[HEALTHY] = 7, [FRAIL_DISEASE] = 3}, nil, ages)
 
         Assert.equals(count_people(group, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == disease_id and inhabitant[Inhabitant.HATCH_DAY] == today - age
+            return inhabitant[Inhabitant.DISEASE] == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
         end), 3)
     end
 )
@@ -448,9 +444,9 @@ Tirislib.Testing.add_test_case(
             [EK.happiness] = 5,
             [EK.health] = 6,
             [EK.sanity] = 7,
-            [EK.diseases] = {[HEALTHY] = 8, [OLDEST_DISEASE] = 2},
+            [EK.diseases] = {[HEALTHY] = 8, [FRAIL_DISEASE] = 2},
             [EK.genders] = GenderGroup.new(4, 3, 2, 1),
-            [EK.ages] = {[today - 100] = 2, [today] = 8},
+            [EK.ages] = {[today - OLD_AGE] = 2, [today] = 8},
             [EK.immunities] = immunities
         }
 
@@ -458,12 +454,12 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(old[EK.inhabitants], 10)
         Assert.equals(old[EK.happiness], 5)
-        Assert.equals(old[EK.diseases], {[HEALTHY] = 8, [OLDEST_DISEASE] = 2})
+        Assert.equals(old[EK.diseases], {[HEALTHY] = 8, [FRAIL_DISEASE] = 2})
         Assert.equals(old[EK.genders], GenderGroup.new(4, 3, 2, 1))
         Assert.equals(old[EK.immunities].recovered[IMMUNITY_DISEASE], 3)
         Assert.equals(count_people(old, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == OLDEST_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - 100
-        end), 2, "the age link should decide who has the disease")
+            return inhabitant[Inhabitant.DISEASE] == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
+        end), 2, "the frailty should decide who has the disease")
         assert_counts_match(old)
     end
 )
@@ -839,21 +835,49 @@ Tirislib.Testing.add_parameterized_test_case(
     end
 )
 
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick gives a disease distributed by frailty to the frail",
+    "groups",
+    function()
+        local today = AgeGroup.current_day()
+        local group = InhabitantGroup.new(
+            TEST_CASTE, 10, nil, nil, nil, nil, nil, {[today - OLD_AGE] = 3, [today - 50] = 4, [today] = 3}
+        )
+
+        Assert.equals(InhabitantGroup.make_sick(group, FRAIL_DISEASE, 3, DiseasedCause.debug), 3)
+        Assert.equals(count_people(group, function(inhabitant)
+            return inhabitant[Inhabitant.DISEASE] == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
+        end), 3)
+        assert_counts_match(group)
+    end
+)
+
 Tirislib.Testing.add_parameterized_test_case(
-    "InhabitantGroup.make_sick gives a disease linked to the %s the healthy people of that age",
+    "InhabitantGroup.make_sick and frailty: %s",
     "groups",
     {
-        {"oldest", OLDEST_DISEASE, 100},
-        {"youngest", YOUNGEST_DISEASE, 0},
+        -- one doubling apart: the older one is twice as frail, so they get two thirds of the cases
+        {FRAIL_DISEASE, InhabitantsConstants.frailty_doubling, 2 / 3, name = "twice as frail, twice the chance"},
+        {FRAIL_DISEASE, 0, 1 / 2, name = "same age, same chance"},
+        {SIMPLE_DISEASE, OLD_AGE, 1 / 2, name = "other diseases ignore it"},
     },
-    function(_, disease_id, age)
+    function(disease_id, age_difference, expected_share)
         local today = AgeGroup.current_day()
-        local group = InhabitantGroup.new(TEST_CASTE, 10, nil, nil, nil, nil, nil, {[today - 100] = 3, [today - 50] = 4, [today] = 3})
+        local trials = 2000
+        local older_hit = 0
+        for _ = 1, trials do
+            local group = group_of({{today - 200 - age_difference, Gender.fale, HEALTHY}, {today - 200, Gender.fale, HEALTHY}})
+            local older = group[EK.people][1]
 
-        Assert.equals(InhabitantGroup.make_sick(group, disease_id, 3, DiseasedCause.debug), 3)
-        Assert.equals(count_people(group, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == disease_id and inhabitant[Inhabitant.HATCH_DAY] == today - age
-        end), 3)
+            InhabitantGroup.make_sick(group, disease_id, 1, DiseasedCause.debug)
+
+            if older[Inhabitant.DISEASE] == disease_id then
+                older_hit = older_hit + 1
+            end
+        end
+
+        -- about 7 standard deviations, so it practically never fails by chance
+        Assert.is_number_close(older_hit / trials, expected_share, 0.075)
     end
 )
 

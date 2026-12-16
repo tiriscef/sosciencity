@@ -16,7 +16,7 @@ local test_surface
 local HEALTHY = DiseaseGroup.HEALTHY
 local original_is_active = DevMode.is_active
 
--- test-disease-oldest: lethality 1, see the test diseases in constants/diseases.lua
+-- test-disease-frail: lethality 1, see the test diseases in constants/diseases.lua
 local LETHAL_DISEASE = 99007
 
 local function setup()

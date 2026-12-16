@@ -11,6 +11,7 @@ local HousingCore = require("classes.inhabitants.housing-core")
 local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
+local Inhabitant = require("domain.groups.inhabitant")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
 
@@ -282,11 +283,9 @@ Tirislib.Testing.add_test_case(
 )
 
 Tirislib.Testing.add_test_case(
-    "Sanatorium pulls patients of an age-linked disease with the matching ages",
+    "Sanatorium pulls the patients themselves, with their ages",
     "integration|integration.sanatorium",
     function()
-        local YOUNGEST_DISEASE = 99008 -- test-disease-youngest
-
         local hospital_entity = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
         hospital_entity[EK.treatment_permissions] = {}
         hospital_entity[EK.active] = true
@@ -297,16 +296,27 @@ Tirislib.Testing.add_test_case(
         local outpost = create_house({6, 0}, 10)
         local today = AgeGroup.current_day()
         InhabitantGroup.redraw(outpost, nil, nil, {[today - 100] = 7, [today] = 3})
-        make_sick(outpost, YOUNGEST_DISEASE, 3)
+        make_sick(outpost, TREATABLE_DISEASE, 3)
+        local patients = {}
+        local patient_ages = {}
+        for _, inhabitant in pairs(outpost[EK.people]) do
+            if inhabitant[Inhabitant.DISEASE] == TREATABLE_DISEASE then
+                patients[#patients + 1] = inhabitant
+                local hatch_day = inhabitant[Inhabitant.HATCH_DAY]
+                patient_ages[hatch_day] = (patient_ages[hatch_day] or 0) + 1
+            end
+        end
 
-        outpost[EK.unclaimed_disease_ticks] = {[YOUNGEST_DISEASE] = THRESHOLD + 1}
+        outpost[EK.unclaimed_disease_ticks] = {[TREATABLE_DISEASE] = THRESHOLD + 1}
         storage.transport_eligible_houses[outpost[EK.type]][outpost[EK.unit_number]] = true
 
         Inhabitants.update_sanatorium(sanatorium)
 
         Assert.equals(sanatorium[EK.inhabitants], 3, "all three patients should have been pulled")
-        Assert.equals(sanatorium[EK.ages][today], 3, "the patients should be the youngest")
-        Assert.equals(outpost[EK.ages][today - 100], 7, "the old ones should have stayed")
+        for _, inhabitant in pairs(patients) do
+            Assert.contains(sanatorium[EK.people], inhabitant, "the patients themselves should have been pulled")
+        end
+        Assert.equals(sanatorium[EK.ages], patient_ages, "the patients should keep their ages")
     end,
     setup,
     teardown

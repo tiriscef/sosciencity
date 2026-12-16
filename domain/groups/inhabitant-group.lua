@@ -1,4 +1,3 @@
-local AgeLink = require("enums.age-link")
 local DeathCause = require("enums.death-cause")
 local DiseasedCause = require("enums.diseased-cause")
 local DomainEvent = require("enums.domain-event")
@@ -27,12 +26,14 @@ local shuffle = Tirislib.Arrays.shuffle
 local max = math.max
 local min = math.min
 local random = math.random
+local log = math.log
 local sort = table.sort
 local weighted_average = Tirislib.Utils.weighted_average
 local coin_flips = Tirislib.Utils.coin_flips
 local occurrence_probability = Tirislib.Utils.occurrence_probability
 local new_inhabitant = Inhabitant.new
 local is_susceptible = Inhabitant.is_susceptible
+local get_frailty = AgeGroup.get_frailty
 
 --- Object class for holding groups of inhabitants.<br>
 --- The inhabitants are individual Inhabitant records in `EK.people`. The count tables `EK.diseases`, `EK.genders`,
@@ -207,33 +208,49 @@ local function pick_random(candidates, count)
 end
 InhabitantGroup.pick_random = pick_random
 
-local function older_first(a, b)
-    return a[HATCH_DAY] < b[HATCH_DAY]
-end
-
-local function younger_first(a, b)
-    return a[HATCH_DAY] > b[HATCH_DAY]
-end
-
---- Picks the given count of people from the candidates, the oldest or youngest for an age link, random ones
---- otherwise. Reorders and shortens the array.
---- @param candidates Inhabitant[]
+--- Picks the given count of people of the group from the candidates at random, each draw with a chance in
+--- proportion to their frailty. Reorders and shortens the array.
+--- @param group InhabitantGroup
+--- @param candidates Inhabitant[] members of the group
 --- @param count integer
---- @param link AgeLink?
 --- @return Inhabitant[]
-local function pick_for_age_link(candidates, count, link)
-    if not link then
-        return pick_random(candidates, count)
+local function pick_by_frailty(group, candidates, count)
+    local n = #candidates
+    if count >= n then
+        return candidates
     end
 
-    -- shuffled first, so people of the same age have the same chance
-    shuffle(candidates)
-    sort(candidates, (link == AgeLink.oldest) and older_first or younger_first)
-    for i = #candidates, count + 1, -1 do
+    -- weighted sampling without replacement (Efraimidis-Spirakis): the count biggest keys log(u) / weight win
+    local today = AgeGroup.current_day()
+    local onset = InhabitantGroup.get_frailty_onset(group)
+    local keys = {}
+    for i = 1, n do
+        local inhabitant = candidates[i]
+        keys[inhabitant] = log(random()) / get_frailty(inhabitant[HATCH_DAY], today, onset)
+    end
+    sort(candidates, function(a, b)
+        return keys[a] > keys[b]
+    end)
+    for i = n, count + 1, -1 do
         candidates[i] = nil
     end
 
     return candidates
+end
+
+--- Picks the given count of people of the group from the candidates for the cases of the given disease.
+--- Reorders and shortens the array.
+--- @param group InhabitantGroup
+--- @param candidates Inhabitant[] members of the group
+--- @param count integer
+--- @param disease_id DiseaseID
+--- @return Inhabitant[]
+local function pick_for_disease(group, candidates, count, disease_id)
+    local disease = disease_values[disease_id]
+    if disease and disease.distributed_by_frailty then
+        return pick_by_frailty(group, candidates, count)
+    end
+    return pick_random(candidates, count)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -276,7 +293,7 @@ local function random_gender()
 end
 
 --- Adds the given count of new people to the group, drawn from the given count tables. Genders and ages are
---- paired randomly, age-linked diseases go to the oldest or youngest, other diseases and immunities to random
+--- paired randomly, diseases distributed by frailty go mostly to the old, other diseases and immunities to random
 --- people. Nobody gets immunity to their own disease. Counts that don't fit the people are dropped.
 --- @param group InhabitantGroup
 --- @param count integer
@@ -301,14 +318,14 @@ local function draw_people(group, count, diseases, genders, ages, immunities)
     end
 
     if diseases then
-        -- age-linked diseases first, so they can get the people they are linked to
+        -- diseases distributed by frailty first, so the old are still there for them
         local healthy = {}
         for i = 1, count do
             healthy[i] = people[i]
         end
 
-        local function assign(disease_id, disease_count, link)
-            local candidates = pick_for_age_link(healthy, disease_count, link)
+        local function assign(disease_id, disease_count)
+            local candidates = pick_for_disease(group, healthy, disease_count, disease_id)
             for _, inhabitant in pairs(candidates) do
                 inhabitant[DISEASE] = disease_id
             end
@@ -324,13 +341,13 @@ local function draw_people(group, count, diseases, genders, ages, immunities)
 
         for disease_id, disease_count in pairs(diseases) do
             local disease = disease_values[disease_id]
-            if disease_id ~= HEALTHY and disease and disease.age_link then
-                assign(disease_id, disease_count, disease.age_link)
+            if disease_id ~= HEALTHY and disease and disease.distributed_by_frailty then
+                assign(disease_id, disease_count)
             end
         end
         for disease_id, disease_count in pairs(diseases) do
             local disease = disease_values[disease_id]
-            if disease_id ~= HEALTHY and not (disease and disease.age_link) then
+            if disease_id ~= HEALTHY and not (disease and disease.distributed_by_frailty) then
                 assign(disease_id, disease_count)
             end
         end
@@ -716,9 +733,8 @@ end
 -- << diseases >>
 
 --- Tries to make the given number of people sick with the given disease. The cases hit random healthy people,
---- or the oldest or youngest for a disease with an age link. Immune people that are hit don't get sick.<br>
---- For an age-linked disease, immune people at the old or young end absorb the case, it doesn't move on to the
---- next susceptible person. No age-linked disease grants immunity so far; revisit this if one does.
+--- mostly old ones for a disease distributed by frailty. Immune people that are hit don't get sick, the case
+--- doesn't move on to someone else.
 --- Returns the number of people that were actually sickened and emits them as a `diseased` domain event with the given cause.
 --- @param group InhabitantGroup
 --- @param disease_id DiseaseID
@@ -737,9 +753,8 @@ function InhabitantGroup.make_sick(group, disease_id, count, cause)
         end
     end
 
-    local disease = disease_values[disease_id]
     local sickened = 0
-    for _, inhabitant in pairs(pick_for_age_link(candidates, count, disease and disease.age_link)) do
+    for _, inhabitant in pairs(pick_for_disease(group, candidates, count, disease_id)) do
         if is_susceptible(inhabitant, disease_id) then
             set_disease(group, inhabitant, disease_id)
             sickened = sickened + 1

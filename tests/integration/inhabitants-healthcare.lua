@@ -304,47 +304,28 @@ Tirislib.Testing.add_test_case(
 )
 
 ---------------------------------------------------------------------------------------------------
--- << age links >>
+-- << diseases distributed by frailty >>
 
--- test-disease-oldest / test-disease-youngest: lethality 1, see the test diseases in constants/diseases.lua
-local OLDEST_DISEASE = 99007
-local YOUNGEST_DISEASE = 99008
+-- test-disease-frail: lethality 1, distributed by frailty, see the test diseases in constants/diseases.lua
+local FRAIL_DISEASE = 99007
+-- so far apart that the frailty decides who gets the disease (the old are 2^40 times as frail)
+local OLD_AGE = 2000
 
 Tirislib.Testing.add_test_case(
-    "Huwans dying of an oldest-linked disease are the oldest",
+    "Huwans dying of a disease distributed by frailty are the frail",
     "integration|integration.healthcare",
     function()
         local entry = create_healthy_house({0, 0}, 10)
         local today = AgeGroup.current_day()
-        InhabitantGroup.redraw(entry, nil, nil, {[today - 100] = 2, [today - 50] = 3, [today] = 5})
-        InhabitantGroup.make_sick(entry, OLDEST_DISEASE, 2, DiseasedCause.debug)
+        InhabitantGroup.redraw(entry, nil, nil, {[today - OLD_AGE] = 2, [today - 50] = 3, [today] = 5})
+        InhabitantGroup.make_sick(entry, FRAIL_DISEASE, 2, DiseasedCause.debug)
 
-        InhabitantGroup.recover(entry, OLDEST_DISEASE, 2, RecoveryCause.natural)
+        InhabitantGroup.recover(entry, FRAIL_DISEASE, 2, RecoveryCause.natural)
 
         Assert.equals(entry[EK.inhabitants], 8, "both should have died")
-        Assert.is_nil(entry[EK.ages][today - 100], "the oldest should have died")
+        Assert.is_nil(entry[EK.ages][today - OLD_AGE], "the oldest should have died")
         Assert.equals(entry[EK.ages][today - 50], 3)
         Assert.equals(entry[EK.ages][today], 5)
-    end,
-    setup,
-    teardown
-)
-
-Tirislib.Testing.add_test_case(
-    "Huwans dying of a youngest-linked disease are the youngest",
-    "integration|integration.healthcare",
-    function()
-        local entry = create_healthy_house({0, 0}, 10)
-        local today = AgeGroup.current_day()
-        InhabitantGroup.redraw(entry, nil, nil, {[today - 100] = 2, [today - 50] = 3, [today] = 5})
-        InhabitantGroup.make_sick(entry, YOUNGEST_DISEASE, 3, DiseasedCause.debug)
-
-        InhabitantGroup.recover(entry, YOUNGEST_DISEASE, 3, RecoveryCause.natural)
-
-        Assert.equals(entry[EK.inhabitants], 7, "all three should have died")
-        Assert.equals(entry[EK.ages][today], 2, "the youngest should have died")
-        Assert.equals(entry[EK.ages][today - 100], 2)
-        Assert.equals(entry[EK.ages][today - 50], 3)
     end,
     setup,
     teardown

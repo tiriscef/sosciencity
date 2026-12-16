@@ -1,4 +1,3 @@
-local AgeLink = require("enums.age-link")
 local DiseaseCategory = require("enums.disease-category")
 local DiseasedCause = require("enums.diseased-cause")
 local Type = require("enums.type")
@@ -36,7 +35,7 @@ local Diseases = {}
 --- @field complication_lethality number
 --- @field work_effectivity number
 --- @field reports_per_treatment number
---- @field age_link AgeLink
+--- @field distributed_by_frailty boolean
 --- @field is_test boolean
 
 --- Disease definitions<br>
@@ -63,8 +62,8 @@ local Diseases = {}
 --- **work_effectivity:** The percentage of the normal points the inhabitants provide<br>
 --- **is_treatable:** false when no hospital can treat the disease; absent means treatable<br>
 --- **reports_per_treatment:** The count of medical reports that a treatment of this disease produces<br>
---- **age_link:** which inhabitants of a house get this disease: the oldest or youngest healthy ones; nil means
---- random ones<br>
+--- **distributed_by_frailty:** the cases hit the healthy inhabitants of a house with a chance in proportion to their
+--- frailty, so mostly the old ones; nil means every healthy inhabitant has the same chance<br>
 --- **is_test:** test disease of sosciencity-debug: plain-string name and no flavor text, so it needs no locale entries -
 --- set for every disease of the test block<br>
 Diseases.values = {
@@ -537,8 +536,7 @@ Diseases.values = {
         natural_recovery = 1 * Time.nauvis_week,
         lethality = 0.1,
         work_effectivity = 0.3,
-        reports_per_treatment = 1,
-        age_link = AgeLink.youngest
+        reports_per_treatment = 1
     },
     [4005] = {
         name = "environmental-allergy",
@@ -575,8 +573,7 @@ Diseases.values = {
         complication = "vector-rejection",
         complication_probability = 0.1,
         work_effectivity = 1.5,
-        reports_per_treatment = 2,
-        age_link = AgeLink.youngest
+        reports_per_treatment = 2
     },
     [4008] = {
         name = "purple-surplus",
@@ -592,8 +589,7 @@ Diseases.values = {
         complication = "vector-rejection",
         complication_probability = 0.1,
         work_effectivity = 1.3,
-        reports_per_treatment = 2,
-        age_link = AgeLink.youngest
+        reports_per_treatment = 2
     },
     [4009] = {
         name = "hemophilia",
@@ -626,8 +622,7 @@ Diseases.values = {
         complication = "vector-rejection",
         complication_probability = 0.1,
         work_effectivity = 0.4,
-        reports_per_treatment = 2,
-        age_link = AgeLink.youngest
+        reports_per_treatment = 2
     },
     [4011] = {
         name = "mirror-metabolism",
@@ -673,7 +668,7 @@ Diseases.values = {
         natural_recovery = 3 * Time.nauvis_week,
         work_effectivity = 0,
         reports_per_treatment = 1,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     [6001] = {
         name = "elderly-pneumonia",
@@ -689,7 +684,7 @@ Diseases.values = {
         escalation_probability = 0.3,
         work_effectivity = 0.2,
         reports_per_treatment = 1,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     [6002] = {
         name = "tired-heart",
@@ -704,7 +699,7 @@ Diseases.values = {
         natural_recovery = 2 * Time.nauvis_day,
         work_effectivity = 0,
         reports_per_treatment = 2,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     [6003] = {
         name = "stroke",
@@ -721,7 +716,7 @@ Diseases.values = {
         natural_recovery = 2 * Time.nauvis_day,
         work_effectivity = 0,
         reports_per_treatment = 2,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     [6004] = {
         name = "hatching-nostalgia",
@@ -734,7 +729,7 @@ Diseases.values = {
         natural_recovery = 1 * Time.nauvis_month,
         work_effectivity = 0,
         reports_per_treatment = 1,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     [6005] = {
         name = "purple-fade",
@@ -753,7 +748,7 @@ Diseases.values = {
         complication_probability = 0.1,
         work_effectivity = 0.3,
         reports_per_treatment = 2,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     -- 9000+: primarily malnutrition
     [9000] = {
@@ -1098,7 +1093,7 @@ Diseases.values = {
         natural_recovery = 1 * Time.nauvis_month,
         work_effectivity = 0.2,
         reports_per_treatment = 2,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     [40002] = {
         name = "shell-gland-carcinoma",
@@ -1114,7 +1109,7 @@ Diseases.values = {
         natural_recovery = 1 * Time.nauvis_month,
         work_effectivity = 0.2,
         reports_per_treatment = 2,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     },
     [40003] = {
         name = "purple-leukemia",
@@ -1134,7 +1129,7 @@ Diseases.values = {
         natural_recovery = 1 * Time.nauvis_month,
         work_effectivity = 0.2,
         reports_per_treatment = 2,
-        age_link = AgeLink.oldest
+        distributed_by_frailty = true
     }
 }
 
@@ -1403,20 +1398,12 @@ if CompanionMods.debug then
         reports_per_treatment = 0
     }
     test_diseases[99007] = {
-        name = "test-disease-oldest",
+        name = "test-disease-frail",
         curing_workload = 1,
         lethality = 1,
         work_effectivity = 0,
         reports_per_treatment = 0,
-        age_link = AgeLink.oldest
-    }
-    test_diseases[99008] = {
-        name = "test-disease-youngest",
-        curing_workload = 1,
-        lethality = 1,
-        work_effectivity = 0,
-        reports_per_treatment = 0,
-        age_link = AgeLink.youngest
+        distributed_by_frailty = true
     }
 
     for id, disease in pairs(test_diseases) do
