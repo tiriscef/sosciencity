@@ -14,7 +14,6 @@ local Types = require("constants.types")
 local Vaccines = require("constants.vaccines")
 
 local Entity = require("classes.entity")
-local Inhabitants = require("classes.inhabitants")
 local Inventories = require("classes.inventories")
 local Neighborhood = require("classes.neighborhood")
 local Register = require("classes.register")
@@ -22,6 +21,7 @@ local Subentities = require("classes.subentities")
 local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Workforce = require("classes.inhabitants.workforce")
+local DebugPins = require("classes.inhabitants.debug-pins")
 
 local get_building_details = Buildings.get
 local get_chest_inventory = Inventories.get_chest_inventory
@@ -31,8 +31,8 @@ local type_definitions = Types.definitions
 local has_power = Subentities.has_power
 local evaluate_workforce = Workforce.evaluate
 local evaluate_worker_happiness = Workforce.evaluate_worker_happiness
-local apply_cure_side_effects = Inhabitants.apply_cure_side_effects
-local cure = InhabitantGroup.cure
+local recover = InhabitantGroup.recover
+local get_debug_pin = DebugPins.get
 local try_get = Register.try_get
 local Table = Tirislib.Tables
 local Utils = Tirislib.Utils
@@ -307,14 +307,13 @@ local function treat_disease_slot(housing, slot, inventories, available_work, st
         return false
     end
 
-    local cured = cure(housing, disease_id, 1, RecoveryCause.treatment)
+    recover(housing, disease_id, 1, RecoveryCause.treatment, get_debug_pin(housing, "population"))
 
     local reports = coin_flips_overcrit(disease.reports_per_treatment, 1, 5)
     if reports > 0 then
         Inventories.try_insert_into_inventory_range(inventories, "medical-report", reports)
     end
 
-    apply_cure_side_effects(housing, disease_id, cured, true)
     statistics[disease_id] = (statistics[disease_id] or 0) + 1
 
     return true

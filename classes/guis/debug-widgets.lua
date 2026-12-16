@@ -16,7 +16,6 @@ local AgeGroup = require("domain.groups.age-group")
 local DiseaseGroup = require("domain.groups.disease-group")
 local GenderGroup = require("domain.groups.gender-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
-local Inhabitants = require("classes.inhabitants")
 local DebugPins = require("classes.inhabitants.debug-pins")
 local Register = require("classes.register")
 
@@ -539,11 +538,7 @@ function DebugWidgets.apply_cure_to_entry(entry, cap, scope_idx, target_idx)
     local disease_id = pick_disease_to_cure(diseases, scope_idx, target_idx)
     if not disease_id then return 0 end
 
-    local cured = InhabitantGroup.cure(entry, disease_id, cap, RecoveryCause.debug)
-    if #cured > 0 then
-        Inhabitants.apply_cure_side_effects(entry, disease_id, cured, true)
-    end
-    return #cured
+    return InhabitantGroup.recover(entry, disease_id, cap, RecoveryCause.debug, DebugPins.get(entry, "population"))
 end
 
 return DebugWidgets

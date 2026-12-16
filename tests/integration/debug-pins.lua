@@ -215,8 +215,7 @@ Tirislib.Testing.add_test_case(
         DebugPins.set(entry, "population", true)
         InhabitantGroup.make_sick(entry, LETHAL_DISEASE, 4, DiseasedCause.debug)
 
-        local cured = InhabitantGroup.cure(entry, LETHAL_DISEASE, 4, RecoveryCause.debug)
-        Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, cured, false)
+        InhabitantGroup.recover(entry, LETHAL_DISEASE, 4, RecoveryCause.natural, DebugPins.get(entry, "population"))
 
         Assert.equals(entry[EK.inhabitants], 10)
     end,
@@ -259,9 +258,8 @@ Tirislib.Testing.add_test_case(
         Assert.less_than(entry[EK.happiness], 1000, "the value pin doesn't hold")
         Assert.greater_than(count_sick(entry), 0, "the healthy pin doesn't cure")
 
-        local cured = InhabitantGroup.cure(entry, LETHAL_DISEASE, 1, RecoveryCause.debug)
         local before = entry[EK.inhabitants]
-        Inhabitants.apply_cure_side_effects(entry, LETHAL_DISEASE, cured, false)
+        InhabitantGroup.recover(entry, LETHAL_DISEASE, 1, RecoveryCause.natural, DebugPins.get(entry, "population"))
         Assert.equals(entry[EK.inhabitants], before - 1, "the population pin doesn't save anyone")
     end,
     setup,

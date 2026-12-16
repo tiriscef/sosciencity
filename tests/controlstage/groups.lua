@@ -992,6 +992,186 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+-- << recover >>
+
+-- Diseases with follow-ups, registered for the tests that use them.
+-- lethality 1 untreated, harmless treated, short immunity
+local LETHAL_DISEASE = 99901
+-- escalates untreated, complicates treated, both certainly
+local FOLLOW_UP_DISEASE = 99902
+-- what FOLLOW_UP_DISEASE escalates into, recovers as quickly
+local ESCALATED_DISEASE = 99903
+-- escalates certainly, no complication
+local ESCALATING_DISEASE = 99904
+
+local function add_follow_up_diseases()
+    Diseases.values[LETHAL_DISEASE] = {
+        name = "test-disease-lethal",
+        lethality = 1,
+        complication_lethality = 0,
+        immunity_duration = 600,
+        natural_recovery = 1
+    }
+    Diseases.values[FOLLOW_UP_DISEASE] = {
+        name = "test-disease-follow-up",
+        escalation = ESCALATED_DISEASE,
+        escalation_probability = 1,
+        complication = SIMPLE_DISEASE,
+        complication_probability = 1,
+        natural_recovery = 1
+    }
+    Diseases.values[ESCALATED_DISEASE] = {
+        name = "test-disease-escalated",
+        natural_recovery = 1
+    }
+    Diseases.values[ESCALATING_DISEASE] = {
+        name = "test-disease-escalating",
+        escalation = ESCALATED_DISEASE,
+        escalation_probability = 1
+    }
+end
+
+local function remove_follow_up_diseases()
+    Diseases.values[LETHAL_DISEASE] = nil
+    Diseases.values[FOLLOW_UP_DISEASE] = nil
+    Diseases.values[ESCALATED_DISEASE] = nil
+    Diseases.values[ESCALATING_DISEASE] = nil
+end
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.recover of a lethal disease: %s",
+    "groups",
+    {
+        {RecoveryCause.natural, nil, 0, name = "natural recovery kills"},
+        {RecoveryCause.natural, true, 4, name = "nobody dies when immortal"},
+        {RecoveryCause.treatment, nil, 4, name = "treatment uses the complication lethality"},
+        {RecoveryCause.debug, nil, 4, name = "debug cures count as treatment"},
+    },
+    function(cause, immortal, survivors)
+        local group = InhabitantGroup.new(TEST_CASTE, 6, nil, nil, nil, {[HEALTHY] = 2, [LETHAL_DISEASE] = 4})
+
+        local recovered = InhabitantGroup.recover(group, LETHAL_DISEASE, 4, cause, immortal)
+
+        Assert.equals(recovered, 4, "everyone recovers, even those who die of it")
+        Assert.equals(group[EK.inhabitants], 2 + survivors)
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 2 + survivors})
+        Assert.equals(group[EK.immunities].recovered[LETHAL_DISEASE], (survivors > 0) and survivors or nil,
+            "the survivors become immune")
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.recover with %s",
+    "groups",
+    {
+        {RecoveryCause.natural, ESCALATED_DISEASE, name = "natural recovery escalates"},
+        {RecoveryCause.treatment, SIMPLE_DISEASE, name = "treatment complicates instead"},
+        {RecoveryCause.treatment, HEALTHY, ESCALATING_DISEASE, name = "treatment prevents an escalation"},
+    },
+    function(cause, follow_up, disease_id)
+        disease_id = disease_id or FOLLOW_UP_DISEASE
+        local group = InhabitantGroup.new(TEST_CASTE, 5, nil, nil, nil, {[HEALTHY] = 2, [disease_id] = 3})
+        local sick = {}
+        for _, inhabitant in pairs(group[EK.people]) do
+            if inhabitant[Inhabitant.DISEASE] == disease_id then
+                sick[#sick + 1] = inhabitant
+            end
+        end
+
+        InhabitantGroup.recover(group, disease_id, 3, cause)
+
+        Assert.equals(group[EK.diseases][follow_up], (follow_up == HEALTHY) and 5 or 3)
+        for _, inhabitant in pairs(sick) do
+            Assert.equals(inhabitant[Inhabitant.DISEASE], follow_up, "the follow-up hits those who were sick")
+        end
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover of a disease nobody has recovers nobody",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(TEST_CASTE, 5)
+
+        Assert.equals(InhabitantGroup.recover(group, LETHAL_DISEASE, 3, RecoveryCause.natural), 0)
+        Assert.equals(group[EK.inhabitants], 5)
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover from gender dysphoria changes the gender",
+    "groups",
+    function()
+        local GENDER_DYSPHORIA = 4001
+        local group = group_of({
+            {0, Gender.agender, GENDER_DYSPHORIA},
+            {0, Gender.fale, GENDER_DYSPHORIA},
+            {0, Gender.pachin, GENDER_DYSPHORIA},
+            {0, Gender.ga, HEALTHY},
+        })
+        local people = group[EK.people]
+
+        InhabitantGroup.recover(group, GENDER_DYSPHORIA, 3, RecoveryCause.treatment)
+
+        Assert.unequal(people[1][Inhabitant.GENDER], Gender.agender)
+        Assert.unequal(people[2][Inhabitant.GENDER], Gender.fale)
+        Assert.unequal(people[3][Inhabitant.GENDER], Gender.pachin)
+        Assert.equals(people[4][Inhabitant.GENDER], Gender.ga, "the healthy keep their gender")
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 4})
+        assert_counts_match(group)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover_naturally lets the cases with natural recovery recover",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(
+            TEST_CASTE, 10, nil, nil, nil, {[HEALTHY] = 2, [SIMPLE_DISEASE] = 3, [FOLLOW_UP_DISEASE] = 5}
+        )
+
+        InhabitantGroup.recover_naturally(group, 1000000)
+
+        Assert.equals(
+            group[EK.diseases],
+            {[HEALTHY] = 2, [SIMPLE_DISEASE] = 3, [ESCALATED_DISEASE] = 5},
+            "SIMPLE_DISEASE has no natural recovery, and the escalation doesn't recover in the same update"
+        )
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.recover_naturally of a lethal disease: %s",
+    "groups",
+    {
+        {nil, 4, 0, name = "kills"},
+        {nil, 1, 0, name = "a single case"},
+        {true, 4, 4, name = "nobody dies when immortal"},
+    },
+    function(immortal, sick, survivors)
+        local group = InhabitantGroup.new(TEST_CASTE, sick, nil, nil, nil, {[HEALTHY] = 0, [LETHAL_DISEASE] = sick})
+
+        InhabitantGroup.recover_naturally(group, 1000000, immortal)
+
+        Assert.equals(group[EK.inhabitants], survivors)
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
 -- << make_sick_randomly >>
 
 -- A disease category with only test diseases, so that balancing changes to the real categories
@@ -1415,6 +1595,34 @@ Tirislib.Testing.add_test_case(
     end,
     start_recording,
     stop_recording
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover emits the recovery and the follow-up cases with their causes",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(TEST_CASTE, 5, nil, nil, nil, {[HEALTHY] = 2, [FOLLOW_UP_DISEASE] = 3})
+
+        InhabitantGroup.recover(group, FOLLOW_UP_DISEASE, 2, RecoveryCause.natural)
+        InhabitantGroup.recover(group, FOLLOW_UP_DISEASE, 1, RecoveryCause.treatment)
+
+        Assert.equals(
+            recorded[DomainEvent.recovered],
+            {{FOLLOW_UP_DISEASE, 2, RecoveryCause.natural}, {FOLLOW_UP_DISEASE, 1, RecoveryCause.treatment}}
+        )
+        Assert.equals(
+            recorded[DomainEvent.diseased],
+            {{ESCALATED_DISEASE, 2, DiseasedCause.escalation}, {SIMPLE_DISEASE, 1, DiseasedCause.complication}}
+        )
+    end,
+    function()
+        add_follow_up_diseases()
+        start_recording()
+    end,
+    function()
+        remove_follow_up_diseases()
+        stop_recording()
+    end
 )
 
 Tirislib.Testing.add_test_case(

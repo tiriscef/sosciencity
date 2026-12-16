@@ -319,8 +319,7 @@ Tirislib.Testing.add_test_case(
         InhabitantGroup.redraw(entry, nil, nil, {[today - 100] = 2, [today - 50] = 3, [today] = 5})
         InhabitantGroup.make_sick(entry, OLDEST_DISEASE, 2, DiseasedCause.debug)
 
-        local cured = InhabitantGroup.cure(entry, OLDEST_DISEASE, 2, RecoveryCause.debug)
-        Inhabitants.apply_cure_side_effects(entry, OLDEST_DISEASE, cured, false)
+        InhabitantGroup.recover(entry, OLDEST_DISEASE, 2, RecoveryCause.natural)
 
         Assert.equals(entry[EK.inhabitants], 8, "both should have died")
         Assert.is_nil(entry[EK.ages][today - 100], "the oldest should have died")
@@ -340,8 +339,7 @@ Tirislib.Testing.add_test_case(
         InhabitantGroup.redraw(entry, nil, nil, {[today - 100] = 2, [today - 50] = 3, [today] = 5})
         InhabitantGroup.make_sick(entry, YOUNGEST_DISEASE, 3, DiseasedCause.debug)
 
-        local cured = InhabitantGroup.cure(entry, YOUNGEST_DISEASE, 3, RecoveryCause.debug)
-        Inhabitants.apply_cure_side_effects(entry, YOUNGEST_DISEASE, cured, false)
+        InhabitantGroup.recover(entry, YOUNGEST_DISEASE, 3, RecoveryCause.natural)
 
         Assert.equals(entry[EK.inhabitants], 7, "all three should have died")
         Assert.equals(entry[EK.ages][today], 2, "the youngest should have died")

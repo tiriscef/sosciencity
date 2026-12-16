@@ -1,7 +1,9 @@
 local AgeLink = require("enums.age-link")
 local DeathCause = require("enums.death-cause")
+local DiseasedCause = require("enums.diseased-cause")
 local DomainEvent = require("enums.domain-event")
 local EK = require("enums.entry-key")
+local RecoveryCause = require("enums.recovery-cause")
 
 local Castes = require("constants.castes")
 local Diseases = require("constants.diseases")
@@ -787,7 +789,8 @@ function InhabitantGroup.make_sick_randomly(group, disease_category, count, actu
 end
 
 --- Cures the given number of random people of the given disease, at most as many as have it. Returns the cured
---- people and emits them as a `recovered` domain event with the given cause.
+--- people and emits them as a `recovered` domain event with the given cause.<br>
+--- Only the disease goes away: a real recovery goes through InhabitantGroup.recover, which adds the follow-ups.
 --- @param group InhabitantGroup
 --- @param disease_id DiseaseID
 --- @param count integer
@@ -817,7 +820,7 @@ function InhabitantGroup.cure(group, disease_id, count, cause)
     return cured
 end
 
---- Cures everyone in the group of every disease.
+--- Cures everyone in the group of every disease, without the follow-ups of InhabitantGroup.recover.
 --- @param group InhabitantGroup
 --- @param cause RecoveryCause
 function InhabitantGroup.cure_everyone(group, cause)
@@ -826,6 +829,156 @@ function InhabitantGroup.cure_everyone(group, cause)
             InhabitantGroup.cure(group, disease_id, count, cause)
         end
     end
+end
+
+--- Follow-ups of single diseases that the disease definitions can't express.
+--- (DiseaseID -> function(group, survivors))
+local special_recovery_effects = {
+    -- 4001 = gender dysphoria
+    [4001] = function(group, survivors)
+        for _, inhabitant in pairs(survivors) do
+            InhabitantGroup.change_gender(group, inhabitant, Tirislib.Utils.random_different(1, 4, inhabitant[GENDER]))
+        end
+    end
+}
+
+--- Adds a case of a follow-up disease to the collection of new cases.
+local function add_new_case(new_cases, cause, disease_id, inhabitant)
+    local cases = new_cases[cause]
+    if not cases then
+        cases = {}
+        new_cases[cause] = cases
+    end
+    local people = cases[disease_id]
+    if not people then
+        people = {}
+        cases[disease_id] = people
+    end
+    people[#people + 1] = inhabitant
+end
+
+--- Makes the people sick with the collected follow-up cases.
+local function apply_new_cases(group, new_cases)
+    for cause, cases in pairs(new_cases) do
+        for disease_id, people in pairs(cases) do
+            InhabitantGroup.make_people_sick(group, people, disease_id, cause)
+        end
+    end
+end
+
+--- Applies the follow-ups of a disease to the people who just recovered from it: some die of it, the survivors
+--- become immune, and an escalation or complication can make them sick again. Treatment prevents escalations and
+--- uses the complication lethality instead of the lethality.<br>
+--- The follow-up diseases are only collected in new_cases, so the caller can apply them after it has finished
+--- looping over the diseases of the group.
+--- @param group InhabitantGroup
+--- @param disease_id DiseaseID
+--- @param people Inhabitant[] members of the group that were just cured of the disease
+--- @param cause RecoveryCause
+--- @param immortal boolean? nobody dies
+--- @param new_cases table<DiseasedCause, table<DiseaseID, Inhabitant[]>>
+local function apply_recovery_effects(group, disease_id, people, cause, immortal, new_cases)
+    local disease = disease_values[disease_id]
+    local treated = cause ~= RecoveryCause.natural
+
+    -- no and/or idiom here: a nil complication_lethality must not fall back to the lethality
+    local lethality
+    if treated then
+        lethality = disease.complication_lethality
+    else
+        lethality = disease.lethality
+    end
+    -- the following effects cannot occur when the inhabitants died
+    local survivors = people
+    if lethality and not immortal then
+        survivors = select(2, InhabitantGroup.take_deceased(group, people, disease_id, lethality))
+    end
+
+    if #survivors == 0 then
+        return
+    end
+
+    -- living through the disease grants immunity, even when it escalates
+    if disease.immunity_duration then
+        InhabitantGroup.grant_immunity(group, survivors, disease_id)
+    end
+
+    local escalation_disease = (not treated) and disease.escalation
+    local escalation_probability = disease.escalation_probability
+    local complication_disease = disease.complication
+    local complication_probability = disease.complication_probability
+    if escalation_disease or complication_disease then
+        for _, inhabitant in pairs(survivors) do
+            if escalation_disease and random() < escalation_probability then
+                add_new_case(new_cases, DiseasedCause.escalation, escalation_disease, inhabitant)
+            elseif complication_disease and random() < complication_probability then
+                add_new_case(new_cases, DiseasedCause.complication, complication_disease, inhabitant)
+            end
+        end
+    end
+
+    local special_effect = special_recovery_effects[disease_id]
+    if special_effect then
+        special_effect(group, survivors)
+    end
+end
+
+--- Lets the given number of random people recover from the given disease, at most as many as have it, and applies
+--- the follow-ups: some die of it, the survivors become immune, and an escalation or complication can make them
+--- sick again. Treatment (every cause but natural recovery) prevents escalations and uses the complication
+--- lethality instead of the lethality.<br>
+--- Emits the recovered people as a `recovered` domain event with the given cause, like InhabitantGroup.cure.
+--- @param group InhabitantGroup
+--- @param disease_id DiseaseID
+--- @param count integer
+--- @param cause RecoveryCause
+--- @param immortal boolean? nobody dies of the disease
+--- @return integer recovered
+function InhabitantGroup.recover(group, disease_id, count, cause, immortal)
+    local people = InhabitantGroup.cure(group, disease_id, count, cause)
+    if #people == 0 then
+        return 0
+    end
+
+    local new_cases = {}
+    apply_recovery_effects(group, disease_id, people, cause, immortal, new_cases)
+    apply_new_cases(group, new_cases)
+
+    return #people
+end
+
+--- Rolls which sick people of the group recover on their own during the given ticks and lets them recover with
+--- InhabitantGroup.recover's follow-ups. Diseases without a natural recovery time stay.
+--- @param group InhabitantGroup
+--- @param delta_ticks integer
+--- @param immortal boolean? nobody dies of a disease
+function InhabitantGroup.recover_naturally(group, delta_ticks, immortal)
+    -- roll first, the recoveries change the disease counts
+    local recoveries
+    for disease_id, count in pairs(group[EK.diseases]) do
+        if disease_id ~= HEALTHY then
+            local natural_recovery = disease_values[disease_id].natural_recovery
+            if natural_recovery then
+                local recovered = coin_flips(occurrence_probability(natural_recovery, delta_ticks), count, 5)
+                if recovered > 0 then
+                    recoveries = recoveries or {}
+                    recoveries[disease_id] = recovered
+                end
+            end
+        end
+    end
+
+    if not recoveries then
+        return
+    end
+
+    -- the follow-up diseases start after everyone recovered, so nobody recovers from them in the same update
+    local new_cases = {}
+    for disease_id, count in pairs(recoveries) do
+        local people = InhabitantGroup.cure(group, disease_id, count, RecoveryCause.natural)
+        apply_recovery_effects(group, disease_id, people, RecoveryCause.natural, immortal, new_cases)
+    end
+    apply_new_cases(group, new_cases)
 end
 
 ---------------------------------------------------------------------------------------------------
