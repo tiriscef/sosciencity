@@ -646,6 +646,36 @@ Tirislib.Testing.add_test_case(
     end
 )
 
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.take_youngest_healthy of %s",
+    "groups",
+    {
+        {2, {[-1] = 2}, {[-10] = 2, [-1] = 1, [0] = 1}, name = "fewer than the youngest age has"},
+        {4, {[-1] = 3, [-10] = 1}, {[-10] = 1, [0] = 1}, name = "more than the youngest age has"},
+        {9, {[-1] = 3, [-10] = 2}, {[0] = 1}, name = "more than there are healthy"},
+        {0, {}, {[-10] = 2, [-1] = 3, [0] = 1}, name = "nobody"},
+    },
+    function(count, taken_ages, kept_ages)
+        -- the youngest one is sick and stays
+        local group = group_of({
+            {-10, Gender.fale, HEALTHY},
+            {-10, Gender.fale, HEALTHY},
+            {-1, Gender.fale, HEALTHY},
+            {-1, Gender.fale, HEALTHY},
+            {-1, Gender.fale, HEALTHY},
+            {0, Gender.fale, SIMPLE_DISEASE},
+        })
+
+        local taken = InhabitantGroup.take_youngest_healthy(group, count)
+
+        Assert.equals(taken[EK.ages], taken_ages)
+        Assert.equals(group[EK.ages], kept_ages)
+        Assert.equals(taken[EK.diseases][SIMPLE_DISEASE], nil, "the sick should stay")
+        assert_counts_match(group)
+        assert_counts_match(taken)
+    end
+)
+
 Tirislib.Testing.add_test_case(
     "InhabitantGroup.merge_partially takes and merges in one step",
     "groups",

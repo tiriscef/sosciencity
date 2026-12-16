@@ -253,6 +253,24 @@ local function pick_for_disease(group, candidates, count, disease_id)
     return pick_random(candidates, count)
 end
 
+--- Picks the given count of the youngest people from the candidates, random ones among people of the same age.
+--- Reorders and shortens the array.
+--- @param candidates Inhabitant[]
+--- @param count integer
+--- @return Inhabitant[]
+local function pick_youngest(candidates, count)
+    -- shuffled first, so people of the same age have the same chance
+    shuffle(candidates)
+    sort(candidates, function(a, b)
+        return a[HATCH_DAY] > b[HATCH_DAY]
+    end)
+    for i = #candidates, count + 1, -1 do
+        candidates[i] = nil
+    end
+
+    return candidates
+end
+
 ---------------------------------------------------------------------------------------------------
 -- << construction >>
 
@@ -603,6 +621,25 @@ function InhabitantGroup.take_with_diseases(group, diseases)
             taken[#taken + 1] = inhabitant
         end
     end
+    remove_people(group, taken)
+
+    return from_people(group[EK.type], taken, group[EK.happiness], group[EK.health], group[EK.sanity])
+end
+
+--- Takes the youngest healthy inhabitants out of the given InhabitantGroup, at most as many as there are.
+--- Returns a new InhabitantGroup of the taken inhabitants.
+--- @param group InhabitantGroup
+--- @param count integer
+--- @return InhabitantGroup
+function InhabitantGroup.take_youngest_healthy(group, count)
+    local candidates = {}
+    for _, inhabitant in pairs(group[EK.people]) do
+        if inhabitant[DISEASE] == HEALTHY then
+            candidates[#candidates + 1] = inhabitant
+        end
+    end
+
+    local taken = pick_youngest(candidates, count)
     remove_people(group, taken)
 
     return from_people(group[EK.type], taken, group[EK.happiness], group[EK.health], group[EK.sanity])

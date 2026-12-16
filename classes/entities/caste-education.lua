@@ -9,7 +9,6 @@ local Entity = require("classes.entity")
 local Inhabitants = require("classes.inhabitants")
 local Locale = require("classes.locale")
 local Register = require("classes.register")
-local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Workforce = require("classes.inhabitants.workforce")
 
@@ -67,8 +66,7 @@ function CasteEducation.on_recipe_crafted(event)
     for unit_number, student_count in pairs(entry[EK.workers]) do
         local house = try_get(unit_number)
         if house then
-            -- take only healthy inhabitants
-            local students = InhabitantGroup.take_with_diseases(house, DiseaseGroup.new(student_count))
+            local students = InhabitantGroup.take_youngest_healthy(house, student_count)
             InhabitantGroup.merge(converted_group, students, true)
         end
     end
