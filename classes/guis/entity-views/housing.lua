@@ -814,7 +814,6 @@ local function update_housing_general_info_tab(tabbed_pane, entry)
     )
 
     -- occupations
-    local unemployed = Workforce.get_employable_count(entry)
     Datalist.set_kv_pair_value(
         general_list,
         "bonus",
@@ -824,7 +823,7 @@ local function update_housing_general_info_tab(tabbed_pane, entry)
         }
     )
     local employed = entry[EK.employed]
-    local diseased = inhabitants - unemployed - employed
+    local diseased = inhabitants - entry[EK.diseases][DiseaseGroup.HEALTHY]
     Datalist.set_kv_pair_value(general_list, "employed-count", {"sosciencity.show-employed-count", employed})
     Datalist.set_kv_pair_value(general_list, "diseased-count", {"sosciencity.show-diseased-count", diseased})
 end
