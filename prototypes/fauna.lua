@@ -695,6 +695,12 @@ if settings.startup["sosciencity-modify-environment"].value then
         }
     }
 
+    -- since Factorio 2.0 a planet only places the entities its map gen settings list
+    local nauvis = data.raw["planet"]["nauvis"]
+    if nauvis then
+        nauvis.map_gen_settings.autoplace_settings.entity.settings["fishwhirl"] = {}
+    end
+
     -- mining a fishwhirl gives fish before the fishing hut, so it unlocks slaughtering them too
     Tirislib.Technology.create {
         name = "sosciencity-unlock-fishwhirl",
