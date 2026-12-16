@@ -23,6 +23,10 @@ local HEALTHY = DiseaseGroup.HEALTHY
 local TREATABLE_DISEASE = 1
 local UNTREATABLE_DISEASE = 7
 local THRESHOLD = InhabitantsConstants.transport_eligibility_threshold
+local RECOVERY_STAY = InhabitantsConstants.sanatorium_recovery_stay
+local UNTREATABLE_GRACE = InhabitantsConstants.sanatorium_untreatable_grace
+-- an update this long lets everyone move out who has no reason to stay
+local LONG_ENOUGH = math.max(RECOVERY_STAY, UNTREATABLE_GRACE)
 
 local function setup()
     test_surface = Helpers.create_test_surface()
@@ -160,7 +164,7 @@ Tirislib.Testing.add_test_case(
         local healthy_before = sanatorium[EK.diseases][HEALTHY]
         local dest_inhabitants_before = destination[EK.inhabitants]
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, LONG_ENOUGH)
 
         Assert.less_than(sanatorium[EK.diseases][HEALTHY], healthy_before, "sanatorium should have fewer healthy inhabitants after eviction")
         Assert.greater_than(destination[EK.inhabitants], dest_inhabitants_before, "destination house should have received evicted inhabitants")
@@ -185,7 +189,7 @@ Tirislib.Testing.add_test_case(
         sanatorium[EK.is_sanatorium] = true
         local healthy_before = sanatorium[EK.diseases][HEALTHY]
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, LONG_ENOUGH)
 
         Assert.equals(sanatorium[EK.diseases][HEALTHY], healthy_before, "healthy inhabitants should stay when no non-sanatorium house has free space")
     end,
@@ -205,7 +209,7 @@ Tirislib.Testing.add_test_case(
         sanatorium[EK.is_sanatorium] = true
         make_sick(sanatorium, TREATABLE_DISEASE, 5)
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, LONG_ENOUGH)
 
         Assert.equals(other_sanatorium[EK.inhabitants], other_inhabitants_before, "sanatorium should not evict to other sanatoriums")
     end,
@@ -243,7 +247,7 @@ Tirislib.Testing.add_test_case(
         InhabitantGroup.make_people_sick(sanatorium, {treatable_patients[1], healthy[1], healthy[2]}, UNTREATABLE_DISEASE, DiseasedCause.debug)
         local dest_inhabitants_before = destination[EK.inhabitants]
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, LONG_ENOUGH)
 
         Assert.equals(sanatorium[EK.inhabitants], 4, "only the patients with a treatable disease should stay")
         Assert.equals(sanatorium[EK.diseases][TREATABLE_DISEASE], 4)
@@ -255,6 +259,107 @@ Tirislib.Testing.add_test_case(
 )
 
 ---------------------------------------------------------------------------------------------------
+Tirislib.Testing.add_test_case(
+    "Sanatorium keeps recovered inhabitants until the recovery stay is over",
+    "integration|integration.sanatorium",
+    function()
+        local hospital_entity = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
+        hospital_entity[EK.treatment_permissions] = {}
+        hospital_entity[EK.active] = true
+
+        local destination = create_house({6, 0}, 10)
+        local sanatorium = create_house({3, 0}, 6)
+        sanatorium[EK.is_sanatorium] = true
+        make_sick(sanatorium, TREATABLE_DISEASE, 4)
+
+        Inhabitants.update_sanatorium(sanatorium, RECOVERY_STAY - 1)
+        Assert.equals(sanatorium[EK.inhabitants], 6, "the healthy ones should still be there")
+
+        Inhabitants.update_sanatorium(sanatorium, 1)
+        Assert.equals(sanatorium[EK.inhabitants], 4, "the healthy ones should have moved out")
+        Assert.equals(destination[EK.inhabitants], 12)
+        Assert.is_nil(sanatorium[EK.eviction_ticks], "the timer should be gone with them")
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "Sanatorium keeps patients during a short treatment stop and sends them away after a long one",
+    "integration|integration.sanatorium",
+    function()
+        local hospital_entity = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
+        local permissions = {}
+        hospital_entity[EK.treatment_permissions] = permissions
+        hospital_entity[EK.active] = true
+
+        local destination = create_house({6, 0}, 10)
+        local sanatorium = create_house({3, 0}, 4)
+        sanatorium[EK.is_sanatorium] = true
+        make_sick(sanatorium, TREATABLE_DISEASE, 4)
+
+        permissions[TREATABLE_DISEASE] = false
+        Inhabitants.update_sanatorium(sanatorium, UNTREATABLE_GRACE - 1)
+        Assert.equals(sanatorium[EK.inhabitants], 4, "the patients should wait during the grace time")
+
+        permissions[TREATABLE_DISEASE] = nil
+        Inhabitants.update_sanatorium(sanatorium, 1)
+        Assert.is_nil(sanatorium[EK.eviction_ticks], "treatable again: the timer should be gone")
+
+        permissions[TREATABLE_DISEASE] = false
+        Inhabitants.update_sanatorium(sanatorium, UNTREATABLE_GRACE - 1)
+        Assert.equals(sanatorium[EK.inhabitants], 4, "the grace time should start again")
+
+        Inhabitants.update_sanatorium(sanatorium, 1)
+        Assert.equals(sanatorium[EK.inhabitants], 0, "after the grace time the patients should move on")
+        Assert.equals(destination[EK.inhabitants], 14)
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "Sanatorium starts the recovery stay again for the next recovered inhabitants",
+    "integration|integration.sanatorium",
+    function()
+        local hospital_entity = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
+        hospital_entity[EK.treatment_permissions] = {}
+        hospital_entity[EK.active] = true
+
+        create_house({6, 0}, 10)
+        local sanatorium = create_house({3, 0}, 6)
+        sanatorium[EK.is_sanatorium] = true
+        make_sick(sanatorium, TREATABLE_DISEASE, 4)
+
+        Inhabitants.update_sanatorium(sanatorium, RECOVERY_STAY)
+        Assert.equals(sanatorium[EK.inhabitants], 4, "the first healthy ones should have moved out")
+
+        InhabitantGroup.cure(sanatorium, TREATABLE_DISEASE, 1, RecoveryCause.debug)
+        Inhabitants.update_sanatorium(sanatorium, 1)
+        Assert.equals(sanatorium[EK.inhabitants], 4, "the one who just recovered should stay")
+    end,
+    setup,
+    teardown
+)
+
+Tirislib.Testing.add_test_case(
+    "Unflagging a sanatorium drops its eviction timers",
+    "integration|integration.sanatorium",
+    function()
+        local sanatorium = create_house({3, 0}, 6)
+        Inhabitants.set_sanatorium(sanatorium, true)
+        Inhabitants.update_sanatorium(sanatorium, 1)
+        Assert.not_nil(sanatorium[EK.eviction_ticks])
+
+        Inhabitants.set_sanatorium(sanatorium, false)
+
+        Assert.is_nil(sanatorium[EK.is_sanatorium])
+        Assert.is_nil(sanatorium[EK.eviction_ticks])
+    end,
+    setup,
+    teardown
+)
+
 -- << sanatorium: pulling transport-eligible sick inhabitants >>
 
 Tirislib.Testing.add_test_case(
@@ -277,7 +382,7 @@ Tirislib.Testing.add_test_case(
         outpost[EK.unclaimed_disease_ticks] = {[TREATABLE_DISEASE] = THRESHOLD + 1}
         storage.transport_eligible_houses[outpost[EK.type]][outpost[EK.unit_number]] = true
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, 1)
 
         Assert.equals(sanatorium[EK.people], {patient}, "only the patient with the treatable disease should come")
         Assert.equals(sanatorium[EK.diseases][UNTREATABLE_DISEASE], 1, "they bring their other disease along")
@@ -310,7 +415,7 @@ Tirislib.Testing.add_test_case(
         local sanatorium_inhabitants_before = sanatorium[EK.inhabitants]
         local outpost_sick_before = outpost[EK.diseases][TREATABLE_DISEASE]
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, 1)
 
         Assert.greater_than(sanatorium[EK.inhabitants], sanatorium_inhabitants_before, "sanatorium should have gained sick inhabitants")
         Assert.less_than(outpost[EK.diseases][TREATABLE_DISEASE] or 0, outpost_sick_before, "outpost should have fewer sick inhabitants after pull")
@@ -344,7 +449,7 @@ Tirislib.Testing.add_test_case(
         outpost[EK.unclaimed_disease_ticks] = {[TREATABLE_DISEASE] = THRESHOLD + 1, [OTHER_TREATABLE_DISEASE] = THRESHOLD + 1}
         storage.transport_eligible_houses[outpost[EK.type]][outpost[EK.unit_number]] = true
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, 1)
 
         Assert.equals(sanatorium[EK.inhabitants], capacity, "the sanatorium should be full")
         Assert.equals(outpost[EK.inhabitants], 9, "only one patient should have left the outpost")
@@ -381,7 +486,7 @@ Tirislib.Testing.add_test_case(
         outpost[EK.unclaimed_disease_ticks] = {[TREATABLE_DISEASE] = THRESHOLD + 1}
         storage.transport_eligible_houses[outpost[EK.type]][outpost[EK.unit_number]] = true
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, 1)
 
         Assert.equals(sanatorium[EK.inhabitants], 3, "all three patients should have been pulled")
         for _, inhabitant in pairs(patients) do
@@ -407,7 +512,7 @@ Tirislib.Testing.add_test_case(
         outpost[EK.unclaimed_disease_ticks] = {[TREATABLE_DISEASE] = THRESHOLD + 1}
         storage.transport_eligible_houses[caste_id][outpost[EK.unit_number]] = true
 
-        Inhabitants.update_sanatorium(sanatorium)
+        Inhabitants.update_sanatorium(sanatorium, 1)
 
         Assert.equals(sanatorium[EK.inhabitants], 0, "sanatorium without hospital neighbor should not pull sick inhabitants")
     end,

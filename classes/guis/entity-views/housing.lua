@@ -881,7 +881,7 @@ Gui.set_checked_state_handler(
         end
 
         if HousingCore.get(entry).is_improvised then return end
-        entry[EK.is_sanatorium] = event.element.state or nil
+        Inhabitants.set_sanatorium(entry, event.element.state)
     end
 )
 

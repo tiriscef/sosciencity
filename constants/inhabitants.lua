@@ -10,6 +10,14 @@ local InhabitantsConstants = {}
 --- Ticks a treatable disease must go unclaimed before the house becomes transport-eligible.
 InhabitantsConstants.transport_eligibility_threshold = 5 * Time.minute
 
+--- Ticks a sanatorium keeps its healthy inhabitants before they move out. One timer per sanatorium: it starts
+--- when someone there is healthy, then everyone healthy at that moment moves out together.
+InhabitantsConstants.sanatorium_recovery_stay = 2 * Time.minute
+
+--- Ticks a sanatorium keeps patients whose diseases none of its hospital neighbors can treat at the moment (e.g. a
+--- ward without power), before they move out.
+InhabitantsConstants.sanatorium_untreatable_grace = 2 * Time.minute
+
 --- Happiness/health factors applied while inhabitants are starving.
 InhabitantsConstants.starvation = {
     happiness_factor = 0.5,

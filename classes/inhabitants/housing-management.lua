@@ -28,6 +28,8 @@ local is_healthy = Inhabitant.is_healthy
 local has_any_disease = Inhabitant.has_any_disease
 local disease_values = Diseases.values
 local transport_eligibility_threshold = InhabitantsConstants.transport_eligibility_threshold
+local sanatorium_recovery_stay = InhabitantsConstants.sanatorium_recovery_stay
+local sanatorium_untreatable_grace = InhabitantsConstants.sanatorium_untreatable_grace
 local moving_downtime = InhabitantsConstants.moving_downtime
 local relocation_penalty_causes = InhabitantsConstants.relocation_penalty_causes
 local moving_efficiency_applicability = InhabitantsConstants.moving_efficiency_applicability
@@ -531,17 +533,78 @@ local function get_treatable_diseases(diseases, can_treat)
     return treatable, all_treatable
 end
 
---- Evicts the inhabitants without a disease that the sanatorium can treat (the healthy ones and those whose
---- diseases no hospital neighbor treats) to non-sanatorium free houses. Those that cannot be placed stay.
+--- Drops the eviction timers whose reason is gone: no healthy inhabitants anymore, no case of the disease anymore,
+--- or the disease can be treated again.
 --- @param entry Entry
-local function evict_untreatable_from_sanatorium(entry)
-    local treatable, all_treatable = get_treatable_diseases(entry[EK.diseases], treatability_lookup(entry))
-    if all_treatable then return end
+--- @param treatable table<DiseaseID, boolean>? the diseases the sanatorium can treat now, nil to keep these timers
+local function clean_up_eviction_ticks(entry, treatable)
+    local ticks = entry[EK.eviction_ticks]
+    if not ticks then return end
 
-    local function is_untreatable(inhabitant)
-        return not has_any_disease(inhabitant, treatable)
+    local diseases = entry[EK.diseases]
+    for key in pairs(ticks) do
+        local count = diseases[key] or 0
+        if count == 0 or (key ~= HEALTHY and treatable and treatable[key]) then
+            ticks[key] = nil
+        end
     end
-    local evictable = InhabitantGroup.count_matching(entry, is_untreatable)
+    entry[EK.eviction_ticks] = next(ticks) and ticks or nil
+end
+
+--- Advances the eviction timers of the sanatorium: one for its healthy inhabitants and one for each disease it
+--- can't treat at the moment. Returns them.
+--- @param entry Entry
+--- @param treatable table<DiseaseID, boolean> the diseases the sanatorium can treat now
+--- @param delta_ticks integer
+--- @return table<DiseaseID, integer>
+local function update_eviction_ticks(entry, treatable, delta_ticks)
+    local ticks = entry[EK.eviction_ticks] or {}
+    entry[EK.eviction_ticks] = ticks
+
+    for key, count in pairs(entry[EK.diseases]) do
+        if count > 0 and (key == HEALTHY or not treatable[key]) then
+            ticks[key] = (ticks[key] or 0) + delta_ticks
+        end
+    end
+    clean_up_eviction_ticks(entry, treatable)
+
+    return entry[EK.eviction_ticks] or {}
+end
+
+--- Evicts the inhabitants the sanatorium has no reason to keep to non-sanatorium free houses. Those that cannot be
+--- placed stay. The healthy ones move out once the sanatorium has had healthy inhabitants for the recovery stay,
+--- all at once. The sick ones move out when none of their diseases can be treated here and every one of them has
+--- been untreatable for the grace time, so a ward that loses power for a moment doesn't send its patients away.
+--- @param entry Entry
+--- @param delta_ticks integer
+local function evict_untreatable_from_sanatorium(entry, delta_ticks)
+    local treatable, all_treatable = get_treatable_diseases(entry[EK.diseases], treatability_lookup(entry))
+    if all_treatable then
+        entry[EK.eviction_ticks] = nil
+        return
+    end
+
+    local ticks = update_eviction_ticks(entry, treatable, delta_ticks)
+
+    -- the diseases that are a reason to stay: treatable, or untreatable for less than the grace time
+    local keeping = {}
+    for disease_id in pairs(treatable) do
+        keeping[disease_id] = true
+    end
+    for key, tick_count in pairs(ticks) do
+        if key ~= HEALTHY and tick_count < sanatorium_untreatable_grace then
+            keeping[key] = true
+        end
+    end
+    local healthy_leave = (ticks[HEALTHY] or 0) >= sanatorium_recovery_stay
+
+    local function is_evictable(inhabitant)
+        if is_healthy(inhabitant) then
+            return healthy_leave
+        end
+        return not has_any_disease(inhabitant, keeping)
+    end
+    local evictable = InhabitantGroup.count_matching(entry, is_evictable)
     if evictable == 0 then return end
 
     local caste_id = entry[EK.type]
@@ -569,12 +632,15 @@ local function evict_untreatable_from_sanatorium(entry)
         if capacity == 0 then goto next_house end
 
         local to_move = min(evictable, capacity)
-        local taken = take_from_house(entry, to_move, is_untreatable)
+        local taken = take_from_house(entry, to_move, is_evictable)
         add_to_house(house, taken, MoveCause.sanatorium_eviction)
         evictable = evictable - to_move
 
         ::next_house::
     end
+
+    -- a group that moved out completely starts a new timer with the next one
+    clean_up_eviction_ticks(entry)
 end
 
 --- Pulls sick, transport-eligible inhabitants from anywhere in the city to fill this sanatorium.
@@ -619,7 +685,16 @@ end
 --- Runs sanatorium-specific behavior: evict the inhabitants it can't treat, then pull transport-eligible sick ones.
 --- Must be called at the beginning of update_house for sanatorium-flagged houses.
 --- @param entry Entry
-function Inhabitants.update_sanatorium(entry)
-    evict_untreatable_from_sanatorium(entry)
+--- @param delta_ticks integer
+function Inhabitants.update_sanatorium(entry, delta_ticks)
+    evict_untreatable_from_sanatorium(entry, delta_ticks)
     pull_sick_to_sanatorium(entry)
+end
+
+--- Flags or unflags the given house as a sanatorium.
+--- @param entry Entry
+--- @param is_sanatorium boolean
+function Inhabitants.set_sanatorium(entry, is_sanatorium)
+    entry[EK.is_sanatorium] = is_sanatorium or nil
+    entry[EK.eviction_ticks] = nil
 end

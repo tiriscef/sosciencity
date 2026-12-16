@@ -168,6 +168,9 @@ EK.water_contamination = 244
 EK.immunities = 245
 --- the individual inhabitants as an array of Inhabitant records
 EK.people = 246
+--- table of (DiseaseID or DiseaseGroup.HEALTHY -> ticks) of a sanatorium: how long it has had healthy inhabitants
+--- and how long each disease it can't treat has been there, for the delay before they move out
+EK.eviction_ticks = 247
 
 -- water distributer
 

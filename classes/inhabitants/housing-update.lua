@@ -333,7 +333,7 @@ Inhabitants.set_custom_status = set_custom_status
 --- @param delta_ticks integer
 local function update_house(entry, delta_ticks)
     if entry[EK.is_sanatorium] then
-        update_sanatorium(entry)
+        update_sanatorium(entry, delta_ticks)
     end
 
     local moving_still, moving_healthy, has_penalized = expire_moving_cohorts(entry)
