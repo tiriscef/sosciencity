@@ -480,12 +480,12 @@ local HEALTHY = DiseaseGroup.HEALTHY
 
 --- Applies infection to a single housing entry, up to `cap` inhabitants. Immune inhabitants don't get sick.
 --- @param entry Entry housing entry
---- @param cap integer upper bound on infections (caller has already minned against healthy count if needed)
+--- @param cap integer upper bound on infections
 --- @param scope_idx integer 1=specific, 2=random from category, 3=any random
 --- @param target_idx integer index into disease_ids or category_ids depending on scope
 --- @return integer actually_sickened
 function DebugWidgets.apply_infection_to_entry(entry, cap, scope_idx, target_idx)
-    local take = min(cap, entry[EK.diseases][HEALTHY])
+    local take = min(cap, entry[EK.inhabitants])
     if take <= 0 then return 0 end
     if scope_idx == 1 then
         return InhabitantGroup.make_sick(entry, DebugWidgets.disease_ids[target_idx], take, DiseasedCause.debug)

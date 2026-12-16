@@ -36,6 +36,8 @@ local Diseases = {}
 --- @field work_effectivity number
 --- @field reports_per_treatment number
 --- @field distributed_by_frailty boolean
+--- @field staged_disease string
+--- @field stage integer
 --- @field is_test boolean
 
 --- Disease definitions<br>
@@ -66,6 +68,8 @@ local Diseases = {}
 --- frailty, so mostly the old ones; nil means every healthy inhabitant has the same chance<br>
 --- **is_test:** test disease of sosciencity-debug: plain-string name and no flavor text, so it needs no locale entries -
 --- set for every disease of the test block<br>
+--- **staged_disease:** the key in Diseases.stages when the disease is a stage of another one - set during postprocessing<br>
+--- **stage:** the severity of the stage, from 1 for the mildest - set during postprocessing<br>
 Diseases.values = {
     -- 1+: primarily accidents
     [1] = {
@@ -1412,6 +1416,14 @@ if CompanionMods.debug then
     end
 end
 
+--- Diseases that are severity stages of one disease, from the mildest to the worst. A huwan has at most one stage
+--- of each: catching a worse stage replaces the milder one, a milder or the same stage doesn't take hold.
+Diseases.stages = {
+    malnutrition = {"malnutrition", "severe-malnutrition", "extreme-malnutrition"},
+    dehydration = {"dehydration", "severe-dehydration", "extreme-dehydration"},
+    burns = {"burnt-skin", "severe-burns"}
+}
+
 --- Death chance of treated cases for diseases that don't define a complication_lethality. Capped by the lethality,
 --- so diseases that can't kill untreated stay harmless when treated.
 Diseases.default_complication_lethality = 0.01
@@ -1571,6 +1583,14 @@ do
         -- exchange escalation and complication diseases with their ID for efficient lookups
         disease.escalation = disease.escalation and get_disease_id(disease.escalation) or nil
         disease.complication = disease.complication and get_disease_id(disease.complication) or nil
+    end
+
+    for staged_disease, names in pairs(Diseases.stages) do
+        for stage, name in pairs(names) do
+            local disease = Diseases.values[get_disease_id(name)]
+            disease.staged_disease = staged_disease
+            disease.stage = stage
+        end
     end
 end
 

@@ -521,8 +521,22 @@ end
 ---------------------------------------------------------------------------------------------------
 -- << occupied housing >>
 
-local function update_occupations_list(flow, entry)
+local OCCUPATION_DETAILS = "occupation_details"
+
+local function get_disease_combination_name(disease_ids)
+    local names = {}
+    for i, disease_id in pairs(disease_ids) do
+        names[i] = diseases[disease_id].localised_name
+    end
+    return Tirislib.Locales.create_enumeration(names, " + ")
+end
+
+--- Lists what the inhabitants do, everyone once. The short version has one line each for the working and the
+--- sick ones, the detailed version one line per building and per disease (or combination of diseases).
+local function update_occupations_list(flow, entry, player_id)
     local occupations_list = flow.occupations
+    local show_details = Gui.get_preference(player_id, OCCUPATION_DETAILS) or false
+    flow["header-occupations"]["details-checkbox"].state = show_details
 
     occupations_list.clear()
 
@@ -552,33 +566,75 @@ local function update_occupations_list(flow, entry)
         Datalist.set_kv_pair_tooltip(occupations_list, "settling-in", {"sosciencity.explain-settling-in"})
     end
 
-    local employments = entry[EK.employments]
-    for building_number, count in pairs(employments) do
+    local employment_lines = {}
+    local working = 0
+    for building_number, count in pairs(entry[EK.employments]) do
         local building = Register.try_get(building_number)
         if building then
-            Datalist.add_operand_entry(
-                occupations_list,
-                building_number,
-                {"sosciencity.employed", Locale.entry_with_coords(building)},
-                count
-            )
+            local building_name = Locale.entry_with_coords(building)
+            if show_details then
+                Datalist.add_operand_entry(
+                    occupations_list,
+                    building_number,
+                    {"sosciencity.employed", building_name},
+                    count
+                )
+            else
+                employment_lines[#employment_lines + 1] = {"sosciencity.occupation-line", building_name, count}
+                working = working + count
+            end
         end
     end
+    if working > 0 then
+        Datalist.add_operand_entry(occupations_list, "working", {"sosciencity.working"}, working)
+        Datalist.set_kv_pair_tooltip(
+            occupations_list,
+            "working",
+            {"sosciencity.explain-working", Tirislib.Locales.create_enumeration(employment_lines, "\n")}
+        )
+    end
 
-    local disease_group = entry[EK.diseases]
-    for disease_id, count in pairs(disease_group) do
-        if disease_id ~= DiseaseGroup.HEALTHY then
-            local disease = diseases[disease_id]
-            local key = format("disease-%d", disease_id)
-            Datalist.add_operand_entry(occupations_list, key, {"sosciencity.ill", disease.localised_name}, count)
-            Datalist.set_kv_pair_tooltip(occupations_list, key, disease.localised_description)
+    local disease_lines = {}
+    local sick = 0
+    for _, combination in pairs(InhabitantGroup.get_disease_combinations(entry)) do
+        local disease_ids = combination.disease_ids
+        local name = get_disease_combination_name(disease_ids)
+        if show_details then
+            local key = "disease-" .. table.concat(disease_ids, "-")
+            Datalist.add_operand_entry(occupations_list, key, {"sosciencity.ill", name}, combination.count)
+            if #disease_ids == 1 then
+                Datalist.set_kv_pair_tooltip(occupations_list, key, diseases[disease_ids[1]].localised_description)
+            end
+        else
+            disease_lines[#disease_lines + 1] = {"sosciencity.occupation-line", name, combination.count}
+            sick = sick + combination.count
         end
+    end
+    if sick > 0 then
+        Datalist.add_operand_entry(occupations_list, "sick", {"sosciencity.sick"}, sick)
+        Datalist.set_kv_pair_tooltip(
+            occupations_list,
+            "sick",
+            {"sosciencity.explain-sick", Tirislib.Locales.create_enumeration(disease_lines, "\n")}
+        )
     end
 
     local visible = (entry[EK.inhabitants] > 0)
     occupations_list.visible = visible
     flow["header-occupations"].visible = visible
 end
+
+Gui.set_checked_state_handler(
+    "toggle_occupation_details",
+    function(event)
+        Gui.set_preference(event.player_index, OCCUPATION_DETAILS, event.element.state)
+
+        local entry = Register.try_get(storage.details_view[event.player_index])
+        if entry then
+            DetailsView.update_for_entry(entry)
+        end
+    end
+)
 
 local function update_ages_list(flow, entry)
     local ages_list = flow.ages
@@ -1023,7 +1079,7 @@ Gui.set_click_handler(
     end
 )
 
-local function update_housing_detailed_info_tab(tabbed_pane, entry)
+local function update_housing_detailed_info_tab(tabbed_pane, entry, player_id)
     local flow = Elements.Tabs.get_content(tabbed_pane, "details")
 
     local happiness_list = flow["happiness"]
@@ -1056,14 +1112,14 @@ local function update_housing_detailed_info_tab(tabbed_pane, entry)
         SanityFactor
     )
 
-    update_occupations_list(flow, entry)
+    update_occupations_list(flow, entry, player_id)
     update_ages_list(flow, entry)
     update_genders_list(flow, entry)
     update_immunities_list(flow, entry)
 end
 
 
-local function add_housing_detailed_info_tab(tabbed_pane, entry)
+local function add_housing_detailed_info_tab(tabbed_pane, entry, player_id)
     local flow = Elements.Tabs.create(tabbed_pane, "details", {"sosciencity.details"}, "sosciencity_details_tab")
 
     local happiness_list = Datalist.create(flow, "happiness")
@@ -1108,7 +1164,15 @@ local function add_housing_detailed_info_tab(tabbed_pane, entry)
 
     Elements.Utils.separator_line(flow)
 
-    Elements.Label.header_label(flow, "header-occupations", {"sosciencity.occupations"})
+    local occupations_header = flow.add {type = "flow", name = "header-occupations", direction = "horizontal"}
+    Elements.Label.header_label(occupations_header, "header", {"sosciencity.occupations"})
+    occupations_header.add {
+        type = "checkbox",
+        name = "details-checkbox",
+        caption = {"sosciencity.show-details"},
+        state = false,
+        tags = {sosciencity_gui_event = "toggle_occupation_details"}
+    }
     Datalist.create(flow, "occupations")
 
     Elements.Utils.separator_line(flow)
@@ -1127,7 +1191,7 @@ local function add_housing_detailed_info_tab(tabbed_pane, entry)
     Datalist.create(flow, "immunities")
 
     -- call the update function to set the values
-    update_housing_detailed_info_tab(tabbed_pane, entry)
+    update_housing_detailed_info_tab(tabbed_pane, entry, player_id)
 end
 
 local function update_housing_diet_tab(tabbed_pane, entry)
@@ -1243,10 +1307,10 @@ local function update_housing_debug_tab(tabbed_pane, entry)
     end
 end
 
-local function update_housing_details(container, entry)
+local function update_housing_details(container, entry, player_id)
     local tabbed_pane = container.tabpane
     update_housing_general_info_tab(tabbed_pane, entry)
-    update_housing_detailed_info_tab(tabbed_pane, entry)
+    update_housing_detailed_info_tab(tabbed_pane, entry, player_id)
     update_housing_diet_tab(tabbed_pane, entry)
     update_housing_debug_tab(tabbed_pane, entry)
 end
@@ -1423,7 +1487,7 @@ local function create_housing_details(container, entry, player_id)
 
     local caste_id = entry[EK.type]
     add_housing_general_info_tab(tabbed_pane, entry, caste_id, player_id)
-    add_housing_detailed_info_tab(tabbed_pane, entry)
+    add_housing_detailed_info_tab(tabbed_pane, entry, player_id)
     add_housing_diet_tab(tabbed_pane, entry, caste_id)
 
     if DevMode.is_active() then

@@ -38,6 +38,7 @@ function Gui.init()
     storage.details_view = {}
     storage.gui_elements = {}
     storage.placement_settings = {}
+    storage.gui_preferences = {}
 
     for _, player in pairs(game.players) do
         Gui.create_guis(player)
@@ -46,6 +47,34 @@ end
 
 function Gui.load()
     set_locals()
+end
+
+---------------------------------------------------------------------------------------------------
+-- << player preferences >>
+---------------------------------------------------------------------------------------------------
+
+--- Returns the value the player chose for the given GUI preference, nil if they never chose one.
+--- @param player_id integer
+--- @param key string
+--- @return any
+function Gui.get_preference(player_id, key)
+    -- saves from before 0.4.0 get the table with the first preference that is set
+    local preferences = storage.gui_preferences and storage.gui_preferences[player_id]
+    return preferences and preferences[key]
+end
+
+--- Remembers the value the player chose for the given GUI preference.
+--- @param player_id integer
+--- @param key string
+--- @param value any
+function Gui.set_preference(player_id, key, value)
+    storage.gui_preferences = storage.gui_preferences or {}
+    local preferences = storage.gui_preferences[player_id]
+    if not preferences then
+        preferences = {}
+        storage.gui_preferences[player_id] = preferences
+    end
+    preferences[key] = value
 end
 
 ---------------------------------------------------------------------------------------------------

@@ -213,8 +213,79 @@ Tirislib.Testing.add_test_case(
     teardown
 )
 
+--- Returns the people of the house with exactly the given diseases (a set).
+local function people_with(entry, diseases)
+    local ret = {}
+    for _, inhabitant in pairs(entry[EK.people]) do
+        if Tirislib.Tables.equal(Inhabitant.get_diseases(inhabitant) or {}, diseases) then
+            ret[#ret + 1] = inhabitant
+        end
+    end
+    return ret
+end
+
+Tirislib.Testing.add_test_case(
+    "Sanatorium evicts patients without a disease it can treat, but keeps those with one",
+    "integration|integration.sanatorium",
+    function()
+        local hospital_entity = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
+        hospital_entity[EK.treatment_permissions] = {}
+        hospital_entity[EK.active] = true
+
+        local destination = create_house({6, 0}, 10)
+        local sanatorium = create_house({3, 0}, 6)
+        sanatorium[EK.is_sanatorium] = true
+
+        -- 4 with the treatable disease (one of them also with the untreatable one), 2 only with the untreatable one
+        make_sick(sanatorium, TREATABLE_DISEASE, 4)
+        local treatable_patients = people_with(sanatorium, {[TREATABLE_DISEASE] = true})
+        local healthy = people_with(sanatorium, {})
+        InhabitantGroup.make_people_sick(sanatorium, {treatable_patients[1], healthy[1], healthy[2]}, UNTREATABLE_DISEASE, DiseasedCause.debug)
+        local dest_inhabitants_before = destination[EK.inhabitants]
+
+        Inhabitants.update_sanatorium(sanatorium)
+
+        Assert.equals(sanatorium[EK.inhabitants], 4, "only the patients with a treatable disease should stay")
+        Assert.equals(sanatorium[EK.diseases][TREATABLE_DISEASE], 4)
+        Assert.equals(sanatorium[EK.diseases][UNTREATABLE_DISEASE], 1, "the one with both diseases should stay")
+        Assert.equals(destination[EK.inhabitants], dest_inhabitants_before + 2)
+    end,
+    setup,
+    teardown
+)
+
 ---------------------------------------------------------------------------------------------------
 -- << sanatorium: pulling transport-eligible sick inhabitants >>
+
+Tirislib.Testing.add_test_case(
+    "Sanatorium pulls a patient with a treatable disease together with their other disease",
+    "integration|integration.sanatorium",
+    function()
+        local hospital_entity = Helpers.create_and_register(test_surface, "test-hospital", {0, 0})
+        hospital_entity[EK.treatment_permissions] = {}
+        hospital_entity[EK.active] = true
+
+        local sanatorium = create_house({3, 0}, 0)
+        sanatorium[EK.is_sanatorium] = true
+
+        -- one patient with both diseases, one only with the untreatable one
+        local outpost = create_house({6, 0}, 10)
+        make_sick(outpost, TREATABLE_DISEASE, 1)
+        local patient = people_with(outpost, {[TREATABLE_DISEASE] = true})[1]
+        local other = people_with(outpost, {})[1]
+        InhabitantGroup.make_people_sick(outpost, {patient, other}, UNTREATABLE_DISEASE, DiseasedCause.debug)
+        outpost[EK.unclaimed_disease_ticks] = {[TREATABLE_DISEASE] = THRESHOLD + 1}
+        storage.transport_eligible_houses[outpost[EK.type]][outpost[EK.unit_number]] = true
+
+        Inhabitants.update_sanatorium(sanatorium)
+
+        Assert.equals(sanatorium[EK.people], {patient}, "only the patient with the treatable disease should come")
+        Assert.equals(sanatorium[EK.diseases][UNTREATABLE_DISEASE], 1, "they bring their other disease along")
+        Assert.equals(outpost[EK.diseases][UNTREATABLE_DISEASE], 1)
+    end,
+    setup,
+    teardown
+)
 
 Tirislib.Testing.add_test_case(
     "Sanatorium pulls transport-eligible sick inhabitants when hospital neighbor can treat",
@@ -300,7 +371,7 @@ Tirislib.Testing.add_test_case(
         local patients = {}
         local patient_ages = {}
         for _, inhabitant in pairs(outpost[EK.people]) do
-            if inhabitant[Inhabitant.DISEASE] == TREATABLE_DISEASE then
+            if Inhabitant.has_disease(inhabitant, TREATABLE_DISEASE) then
                 patients[#patients + 1] = inhabitant
                 local hatch_day = inhabitant[Inhabitant.HATCH_DAY]
                 patient_ages[hatch_day] = (patient_ages[hatch_day] or 0) + 1

@@ -57,8 +57,15 @@ local function assert_counts_match(group)
     local ages = {}
     local immunities = ImmunityGroup.new()
     for _, inhabitant in pairs(people) do
-        local disease = inhabitant[Inhabitant.DISEASE]
-        diseases[disease] = (diseases[disease] or 0) + 1
+        local inhabitant_diseases = Inhabitant.get_diseases(inhabitant)
+        if inhabitant_diseases then
+            Assert.not_nil(next(inhabitant_diseases), "an empty disease set should be nil")
+            for disease_id in pairs(inhabitant_diseases) do
+                diseases[disease_id] = (diseases[disease_id] or 0) + 1
+            end
+        else
+            diseases[HEALTHY] = diseases[HEALTHY] + 1
+        end
         local gender = inhabitant[Inhabitant.GENDER]
         genders[gender] = genders[gender] + 1
         local hatch_day = inhabitant[Inhabitant.HATCH_DAY]
@@ -78,6 +85,29 @@ local function assert_counts_match(group)
     Assert.equals(group[EK.immunities], immunities, "the immunity counts should match the people")
 end
 
+--- Returns the disease of an inhabitant with at most one disease, HEALTHY for a healthy one.
+local function disease_of(inhabitant)
+    local diseases = Inhabitant.get_diseases(inhabitant)
+    if not diseases then
+        return HEALTHY
+    end
+    local disease_id = next(diseases)
+    Assert.is_nil(next(diseases, disease_id), "the inhabitant should have only one disease")
+    return disease_id
+end
+
+--- Returns a disease set for the test data: a single disease id (HEALTHY for none) or a list of ids.
+local function disease_set(disease)
+    if type(disease) == "table" then
+        local set = {}
+        for _, disease_id in pairs(disease) do
+            set[disease_id] = true
+        end
+        return set
+    end
+    return (disease and disease ~= HEALTHY) and {[disease] = true} or nil
+end
+
 --- Returns how many people of the group fulfill the predicate.
 local function count_people(group, predicate)
     local count = 0
@@ -89,11 +119,12 @@ local function count_people(group, predicate)
     return count
 end
 
---- Returns a group of the given people, each given as {hatch_day, gender, disease, immunities}.
+--- Returns a group of the given people, each given as {hatch_day, gender, disease, immunities}. The disease is a
+--- disease id (HEALTHY for none) or a list of disease ids.
 local function group_of(people_data)
     local people = {}
     for i, data in pairs(people_data) do
-        people[i] = Inhabitant.new(data[1], data[2], data[3], data[4] and Table.copy(data[4]))
+        people[i] = Inhabitant.new(data[1], data[2], disease_set(data[3]), data[4] and Table.copy(data[4]))
     end
     return InhabitantGroup.from_people(TEST_CASTE, people)
 end
@@ -308,7 +339,7 @@ Tirislib.Testing.add_test_case(
         local group = InhabitantGroup.new(TEST_CASTE, 10, nil, nil, nil, {[HEALTHY] = 7, [FRAIL_DISEASE] = 3}, nil, ages)
 
         Assert.equals(count_people(group, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
+            return disease_of(inhabitant) == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
         end), 3)
     end
 )
@@ -326,7 +357,7 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(group[EK.immunities].recovered[IMMUNITY_DISEASE], 6, "only the healthy can be immune")
         Assert.equals(count_people(group, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == IMMUNITY_DISEASE and Inhabitant.is_immune(inhabitant, IMMUNITY_DISEASE)
+            return disease_of(inhabitant) == IMMUNITY_DISEASE and Inhabitant.is_immune(inhabitant, IMMUNITY_DISEASE)
         end), 0)
         assert_counts_match(group)
     end
@@ -458,7 +489,7 @@ Tirislib.Testing.add_test_case(
         Assert.equals(old[EK.genders], GenderGroup.new(4, 3, 2, 1))
         Assert.equals(old[EK.immunities].recovered[IMMUNITY_DISEASE], 3)
         Assert.equals(count_people(old, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
+            return disease_of(inhabitant) == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
         end), 2, "the frailty should decide who has the disease")
         assert_counts_match(old)
     end
@@ -588,47 +619,134 @@ Tirislib.Testing.add_test_case(
         local sanatorium = group_of({{today - 40, Gender.fale, SIMPLE_DISEASE}, {today - 2, Gender.pachin, IMMUNITY_DISEASE}})
 
         local home = InhabitantGroup.new(TEST_CASTE)
-        local taken = InhabitantGroup.take_with_diseases(sanatorium, {[SIMPLE_DISEASE] = 1})
+        local taken = InhabitantGroup.take_matching(sanatorium, function(inhabitant)
+            return Inhabitant.has_disease(inhabitant, SIMPLE_DISEASE)
+        end, 1)
         InhabitantGroup.merge(home, taken)
 
-        Assert.equals(home[EK.people], {Inhabitant.new(today - 40, Gender.fale, SIMPLE_DISEASE)})
-        Assert.equals(sanatorium[EK.people], {Inhabitant.new(today - 2, Gender.pachin, IMMUNITY_DISEASE)})
+        Assert.equals(home[EK.people], {Inhabitant.new(today - 40, Gender.fale, disease_set(SIMPLE_DISEASE))})
+        Assert.equals(sanatorium[EK.people], {Inhabitant.new(today - 2, Gender.pachin, disease_set(IMMUNITY_DISEASE))})
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.take_matching of %s",
+    "groups",
+    {
+        {2, 2, 3, name = "fewer than match"},
+        {3, 3, 2, name = "all that match"},
+        {9, 3, 2, name = "more than match"},
+        {0, 0, 5, name = "nobody"},
+    },
+    function(count, expected_taken, expected_kept)
+        -- two people have SIMPLE_DISEASE, one of them and one other have IMMUNITY_DISEASE
+        local group = group_of({
+            {0, Gender.fale, {SIMPLE_DISEASE, IMMUNITY_DISEASE}},
+            {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, IMMUNITY_DISEASE},
+            {0, Gender.fale, HEALTHY},
+            {0, Gender.fale, HEALTHY}
+        })
+        local function is_sick(inhabitant)
+            return not Inhabitant.is_healthy(inhabitant)
+        end
+
+        local taken = InhabitantGroup.take_matching(group, is_sick, count)
+
+        Assert.equals(taken[EK.inhabitants], expected_taken)
+        Assert.equals(group[EK.inhabitants], expected_kept)
+        Assert.equals(count_people(taken, is_sick), expected_taken, "only the matching ones should be taken")
+        assert_counts_match(group)
+        assert_counts_match(taken)
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.count_matching with limit %s counts %s",
+    "groups",
+    {
+        {nil, 3},
+        {2, 2, name = "stops at the limit"},
+        {3, 3, name = "limit equal to the count"},
+        {9, 3, name = "limit above the count"},
+        {0, 0, name = "limit 0"},
+    },
+    function(limit, expected)
+        local group = group_of({
+            {0, Gender.fale, {SIMPLE_DISEASE, IMMUNITY_DISEASE}},
+            {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, IMMUNITY_DISEASE},
+            {0, Gender.fale, HEALTHY}
+        })
+
+        Assert.equals(InhabitantGroup.count_matching(group, function(inhabitant)
+            return Inhabitant.has_any_disease(inhabitant, {[SIMPLE_DISEASE] = true, [IMMUNITY_DISEASE] = true})
+        end, limit), expected)
     end
 )
 
 Tirislib.Testing.add_test_case(
-    "InhabitantGroup.take_with_diseases takes only people with the given diseases",
+    "InhabitantGroup.get_disease_combinations counts someone with several diseases once, after the single diseases",
     "groups",
     function()
-        local group = InhabitantGroup.new(
-            TEST_CASTE, 10, nil, nil, nil, {[HEALTHY] = 5, [SIMPLE_DISEASE] = 3, [IMMUNITY_DISEASE] = 2}
-        )
+        local group = group_of({
+            {0, Gender.fale, {IMMUNITY_DISEASE, SIMPLE_DISEASE}},
+            {0, Gender.fale, {SIMPLE_DISEASE, IMMUNITY_DISEASE}},
+            {0, Gender.fale, {SIMPLE_DISEASE, IMMUNITY_DISEASE, IMMUNITY_DISEASE_2}},
+            {0, Gender.fale, IMMUNITY_DISEASE},
+            {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, HEALTHY}
+        })
 
-        local taken = InhabitantGroup.take_with_diseases(group, {[HEALTHY] = 2, [SIMPLE_DISEASE] = 3})
+        Assert.equals(InhabitantGroup.get_disease_combinations(group), {
+            {disease_ids = {SIMPLE_DISEASE}, count = 2},
+            {disease_ids = {IMMUNITY_DISEASE}, count = 1},
+            {disease_ids = {SIMPLE_DISEASE, IMMUNITY_DISEASE}, count = 2},
+            {disease_ids = {SIMPLE_DISEASE, IMMUNITY_DISEASE, IMMUNITY_DISEASE_2}, count = 1}
+        })
+    end
+)
 
-        Assert.equals(taken[EK.diseases], {[HEALTHY] = 2, [SIMPLE_DISEASE] = 3})
-        Assert.equals(group[EK.diseases], {[HEALTHY] = 3, [IMMUNITY_DISEASE] = 2})
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.get_disease_combinations with %s",
+    "groups",
+    {
+        {{{0, Gender.fale, HEALTHY}}, {}, name = "only healthy people"},
+        {
+            {{0, Gender.fale, IMMUNITY_DISEASE}, {0, Gender.fale, SIMPLE_DISEASE}, {0, Gender.fale, SIMPLE_DISEASE}},
+            {{disease_ids = {SIMPLE_DISEASE}, count = 2}, {disease_ids = {IMMUNITY_DISEASE}, count = 1}},
+            name = "one disease each"
+        },
+    },
+    function(people_data, expected)
+        Assert.equals(InhabitantGroup.get_disease_combinations(group_of(people_data)), expected)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.take_matching takes someone with several diseases only once",
+    "groups",
+    function()
+        local group = group_of({
+            {0, Gender.fale, {SIMPLE_DISEASE, IMMUNITY_DISEASE}},
+            {0, Gender.fale, HEALTHY}
+        })
+
+        local taken = InhabitantGroup.take_matching(group, function(inhabitant)
+            return Inhabitant.has_any_disease(inhabitant, {[SIMPLE_DISEASE] = true, [IMMUNITY_DISEASE] = true})
+        end, 2)
+
+        Assert.equals(taken[EK.inhabitants], 1)
+        Assert.equals(taken[EK.diseases], {[HEALTHY] = 0, [SIMPLE_DISEASE] = 1, [IMMUNITY_DISEASE] = 1})
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 1})
         assert_counts_match(group)
         assert_counts_match(taken)
     end
 )
 
 Tirislib.Testing.add_test_case(
-    "InhabitantGroup.take_with_diseases takes at most as many as there are",
-    "groups",
-    function()
-        local group = InhabitantGroup.new(TEST_CASTE, 5, nil, nil, nil, {[HEALTHY] = 4, [SIMPLE_DISEASE] = 1})
-
-        local taken = InhabitantGroup.take_with_diseases(group, {[SIMPLE_DISEASE] = 3, [IMMUNITY_DISEASE] = 2})
-
-        Assert.equals(taken[EK.inhabitants], 1)
-        Assert.equals(group[EK.diseases], {[HEALTHY] = 4})
-        assert_counts_match(group)
-    end
-)
-
-Tirislib.Testing.add_test_case(
-    "InhabitantGroup.take_with_diseases leaves the immunities of the healthy behind",
+    "InhabitantGroup.take_matching leaves the immunities of the others behind",
     "groups",
     function()
         -- the healthy are immune to the disease, the sick can't be
@@ -639,7 +757,9 @@ Tirislib.Testing.add_test_case(
             {0, Gender.fale, IMMUNITY_DISEASE}
         })
 
-        local taken = InhabitantGroup.take_with_diseases(group, {[IMMUNITY_DISEASE] = 2})
+        local taken = InhabitantGroup.take_matching(group, function(inhabitant)
+            return Inhabitant.has_disease(inhabitant, IMMUNITY_DISEASE)
+        end, 2)
 
         Assert.is_table_empty(taken[EK.immunities].recovered, "the sick shouldn't carry immunity to their own disease")
         Assert.equals(group[EK.immunities].recovered[IMMUNITY_DISEASE], 2)
@@ -846,21 +966,25 @@ Tirislib.Testing.add_test_case(
 -- << diseases >>
 
 Tirislib.Testing.add_parameterized_test_case(
-    "InhabitantGroup.make_sick of %s with %s healthy sickens %s",
+    "InhabitantGroup.make_sick of %s with %s that have it sickens %s",
     "groups",
     {
-        {3, 10, 3},
-        {5, 2, 2, name = "caps at the healthy count"},
-        {1, 1, 1, name = "the last healthy inhabitant"},
-        {3, 0, 0, name = "nobody healthy"},
-        {0, 10, 0, name = "no cases"},
+        {3, 0, 3},
+        {5, 8, 2, name = "caps at the people without it"},
+        {1, 9, 1, name = "the last one without it"},
+        {3, 10, 0, name = "everyone has it"},
+        {0, 0, 0, name = "no cases"},
     },
-    function(count, healthy, expected)
-        local group = InhabitantGroup.new(TEST_CASTE, 10, nil, nil, nil, {[HEALTHY] = healthy, [SIMPLE_DISEASE] = 10 - healthy})
+    function(count, with_disease, expected)
+        -- everyone is sick: the others with another disease
+        local group = InhabitantGroup.new(
+            TEST_CASTE, 10, nil, nil, nil, {[HEALTHY] = 0, [IMMUNITY_DISEASE] = with_disease, [SIMPLE_DISEASE] = 10 - with_disease}
+        )
 
         Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, count, DiseasedCause.debug), expected)
-        Assert.equals(group[EK.diseases][IMMUNITY_DISEASE], (expected > 0) and expected or nil)
-        Assert.equals(group[EK.diseases][SIMPLE_DISEASE], (healthy < 10) and 10 - healthy or nil, "the sick should stay sick")
+        local total = with_disease + expected
+        Assert.equals(group[EK.diseases][IMMUNITY_DISEASE], (total > 0) and total or nil)
+        Assert.equals(group[EK.diseases][SIMPLE_DISEASE], (with_disease < 10) and 10 - with_disease or nil, "the other disease should stay")
         assert_counts_match(group)
     end
 )
@@ -876,7 +1000,7 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(InhabitantGroup.make_sick(group, FRAIL_DISEASE, 3, DiseasedCause.debug), 3)
         Assert.equals(count_people(group, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
+            return disease_of(inhabitant) == FRAIL_DISEASE and inhabitant[Inhabitant.HATCH_DAY] == today - OLD_AGE
         end), 3)
         assert_counts_match(group)
     end
@@ -901,7 +1025,7 @@ Tirislib.Testing.add_parameterized_test_case(
 
             InhabitantGroup.make_sick(group, disease_id, 1, DiseasedCause.debug)
 
-            if older[Inhabitant.DISEASE] == disease_id then
+            if disease_of(older) == disease_id then
                 older_hit = older_hit + 1
             end
         end
@@ -951,7 +1075,7 @@ Tirislib.Testing.add_test_case(
 
         Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 10, DiseasedCause.debug), 2)
         Assert.equals(count_people(group, function(inhabitant)
-            return inhabitant[Inhabitant.DISEASE] == IMMUNITY_DISEASE and Inhabitant.is_immune(inhabitant, IMMUNITY_DISEASE)
+            return disease_of(inhabitant) == IMMUNITY_DISEASE and Inhabitant.is_immune(inhabitant, IMMUNITY_DISEASE)
         end), 0)
     end
 )
@@ -969,29 +1093,33 @@ Tirislib.Testing.add_test_case(
         })
 
         Assert.equals(InhabitantGroup.get_vaccinable(group, {IMMUNITY_DISEASE}), 2)
-        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 2, DiseasedCause.debug), 2)
+        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 4, DiseasedCause.debug), 2)
     end
 )
 
 Tirislib.Testing.add_test_case(
-    "InhabitantGroup.make_people_sick sickens the given people unless they are sick or immune",
+    "InhabitantGroup.make_people_sick sickens the given people unless they already have it or are immune",
     "groups",
     function()
         local group = group_of({
             {0, Gender.fale, HEALTHY},
             {0, Gender.fale, HEALTHY, {[IMMUNITY_DISEASE] = VACCINATED}},
             {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, IMMUNITY_DISEASE},
             {0, Gender.fale, HEALTHY}
         })
         local people = group[EK.people]
 
-        local sickened = InhabitantGroup.make_people_sick(group, {people[1], people[2], people[3]}, IMMUNITY_DISEASE, DiseasedCause.debug)
+        local sickened = InhabitantGroup.make_people_sick(
+            group, {people[1], people[2], people[3], people[4]}, IMMUNITY_DISEASE, DiseasedCause.debug
+        )
 
-        Assert.equals(sickened, 1)
-        Assert.equals(people[1][Inhabitant.DISEASE], IMMUNITY_DISEASE)
-        Assert.equals(people[2][Inhabitant.DISEASE], HEALTHY)
-        Assert.equals(people[3][Inhabitant.DISEASE], SIMPLE_DISEASE)
-        Assert.equals(people[4][Inhabitant.DISEASE], HEALTHY, "people that weren't given stay healthy")
+        Assert.equals(sickened, 2)
+        Assert.equals(disease_of(people[1]), IMMUNITY_DISEASE)
+        Assert.equals(disease_of(people[2]), HEALTHY)
+        Assert.equals(Inhabitant.get_diseases(people[3]), {[SIMPLE_DISEASE] = true, [IMMUNITY_DISEASE] = true}, "the sick get it on top")
+        Assert.equals(disease_of(people[4]), IMMUNITY_DISEASE)
+        Assert.equals(disease_of(people[5]), HEALTHY, "people that weren't given stay healthy")
         assert_counts_match(group)
     end
 )
@@ -1013,7 +1141,7 @@ Tirislib.Testing.add_parameterized_test_case(
 
         Assert.equals(#cured, expected)
         for _, inhabitant in pairs(cured) do
-            Assert.equals(inhabitant[Inhabitant.DISEASE], HEALTHY)
+            Assert.equals(disease_of(inhabitant), HEALTHY)
             Assert.contains(group[EK.people], inhabitant, "the cured should stay in the group")
         end
         Assert.equals(group[EK.diseases][SIMPLE_DISEASE], (expected < 5) and 5 - expected or nil)
@@ -1130,7 +1258,7 @@ Tirislib.Testing.add_parameterized_test_case(
         local group = InhabitantGroup.new(TEST_CASTE, 5, nil, nil, nil, {[HEALTHY] = 2, [disease_id] = 3})
         local sick = {}
         for _, inhabitant in pairs(group[EK.people]) do
-            if inhabitant[Inhabitant.DISEASE] == disease_id then
+            if disease_of(inhabitant) == disease_id then
                 sick[#sick + 1] = inhabitant
             end
         end
@@ -1139,7 +1267,7 @@ Tirislib.Testing.add_parameterized_test_case(
 
         Assert.equals(group[EK.diseases][follow_up], (follow_up == HEALTHY) and 5 or 3)
         for _, inhabitant in pairs(sick) do
-            Assert.equals(inhabitant[Inhabitant.DISEASE], follow_up, "the follow-up hits those who were sick")
+            Assert.equals(disease_of(inhabitant), follow_up, "the follow-up hits those who were sick")
         end
         assert_counts_match(group)
     end,
@@ -1550,12 +1678,12 @@ Tirislib.Testing.add_test_case(
 
         InhabitantGroup.make_sick(group, SIMPLE_DISEASE, 3, DiseasedCause.debug)
         InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5, DiseasedCause.infection)
-        InhabitantGroup.make_sick(group, IMMUNITY_DISEASE_2, 1, DiseasedCause.debug)
+        InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 1, DiseasedCause.debug)
 
         Assert.equals(
             recorded[DomainEvent.diseased],
-            {{SIMPLE_DISEASE, 3, DiseasedCause.debug}, {IMMUNITY_DISEASE, 1, DiseasedCause.infection}},
-            "only the last healthy inhabitant falls sick in the second call, nobody is left for the third"
+            {{SIMPLE_DISEASE, 3, DiseasedCause.debug}, {IMMUNITY_DISEASE, 4, DiseasedCause.infection}},
+            "everyone falls sick in the second call, nobody is left without it for the third"
         )
     end,
     start_recording,
@@ -1581,9 +1709,9 @@ Tirislib.Testing.add_test_case(
         local group = group_of({{0, Gender.fale, HEALTHY}, {0, Gender.fale, SIMPLE_DISEASE}})
 
         InhabitantGroup.make_people_sick(group, group[EK.people], IMMUNITY_DISEASE, DiseasedCause.escalation)
-        InhabitantGroup.make_people_sick(group, group[EK.people], IMMUNITY_DISEASE_2, DiseasedCause.escalation)
+        InhabitantGroup.make_people_sick(group, group[EK.people], IMMUNITY_DISEASE, DiseasedCause.escalation)
 
-        Assert.equals(recorded[DomainEvent.diseased], {{IMMUNITY_DISEASE, 1, DiseasedCause.escalation}})
+        Assert.equals(recorded[DomainEvent.diseased], {{IMMUNITY_DISEASE, 2, DiseasedCause.escalation}}, "nobody falls sick twice")
     end,
     start_recording,
     stop_recording
@@ -1710,4 +1838,374 @@ Tirislib.Testing.add_test_case(
     end,
     start_recording,
     stop_recording
+)
+
+---------------------------------------------------------------------------------------------------
+-- << several diseases >>
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick hits sick people too",
+    "groups",
+    function()
+        local group = group_of({
+            {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, SIMPLE_DISEASE}
+        })
+
+        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 3, DiseasedCause.debug), 3)
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 0, [SIMPLE_DISEASE] = 3, [IMMUNITY_DISEASE] = 3})
+        assert_counts_match(group)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick doesn't count people that already have the disease",
+    "groups",
+    function()
+        local group = group_of({
+            {0, Gender.fale, IMMUNITY_DISEASE},
+            {0, Gender.fale, IMMUNITY_DISEASE},
+            {0, Gender.fale, HEALTHY}
+        })
+
+        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5, DiseasedCause.debug), 1)
+        Assert.equals(InhabitantGroup.make_sick(group, IMMUNITY_DISEASE, 5, DiseasedCause.debug), 0, "everyone has it")
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 0, [IMMUNITY_DISEASE] = 3})
+        assert_counts_match(group)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.cure keeps the other diseases",
+    "groups",
+    function()
+        local group = group_of({{0, Gender.fale, {SIMPLE_DISEASE, IMMUNITY_DISEASE}}})
+        local inhabitant = group[EK.people][1]
+
+        InhabitantGroup.cure(group, SIMPLE_DISEASE, 1, RecoveryCause.debug)
+        Assert.equals(Inhabitant.get_diseases(inhabitant), {[IMMUNITY_DISEASE] = true})
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 0, [IMMUNITY_DISEASE] = 1}, "still sick")
+        assert_counts_match(group)
+
+        InhabitantGroup.cure(group, IMMUNITY_DISEASE, 1, RecoveryCause.debug)
+        Assert.is_true(Inhabitant.is_healthy(inhabitant))
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 1})
+        assert_counts_match(group)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover_naturally drops the follow-up of someone who dies of another disease",
+    "groups",
+    function()
+        -- FOLLOW_UP_DISEASE escalates for sure, LETHAL_DISEASE kills for sure, both recover in this update
+        local group = group_of({
+            {0, Gender.fale, {FOLLOW_UP_DISEASE, LETHAL_DISEASE}},
+            {0, Gender.fale, {FOLLOW_UP_DISEASE, LETHAL_DISEASE}}
+        })
+
+        InhabitantGroup.recover_naturally(group, 1000000)
+
+        Assert.equals(group[EK.inhabitants], 0)
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 0}, "the dead shouldn't get the escalation")
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover_naturally keeps the follow-ups of the survivors when someone dies",
+    "groups",
+    function()
+        local group = group_of({
+            {0, Gender.fale, {FOLLOW_UP_DISEASE, LETHAL_DISEASE}},
+            {0, Gender.fale, FOLLOW_UP_DISEASE}
+        })
+        local survivor = group[EK.people][2]
+
+        InhabitantGroup.recover_naturally(group, 1000000)
+
+        Assert.equals(group[EK.people], {survivor})
+        Assert.equals(Inhabitant.get_diseases(survivor), {[ESCALATED_DISEASE] = true}, "the survivor's escalation should apply")
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover of one disease keeps the escalation of another one",
+    "groups",
+    function()
+        local group = group_of({{0, Gender.fale, {SIMPLE_DISEASE, ESCALATING_DISEASE}}})
+        local inhabitant = group[EK.people][1]
+
+        InhabitantGroup.recover(group, ESCALATING_DISEASE, 1, RecoveryCause.natural)
+
+        Assert.equals(
+            Inhabitant.get_diseases(inhabitant), {[SIMPLE_DISEASE] = true, [ESCALATED_DISEASE] = true},
+            "the escalation replaces its source, the other disease stays"
+        )
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    remove_follow_up_diseases
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.recover with an escalation into a disease the inhabitant already has",
+    "groups",
+    function()
+        local group = group_of({{0, Gender.fale, {ESCALATING_DISEASE, ESCALATED_DISEASE}}})
+        local inhabitant = group[EK.people][1]
+        start_recording()
+
+        InhabitantGroup.recover(group, ESCALATING_DISEASE, 1, RecoveryCause.natural)
+
+        Assert.equals(Inhabitant.get_diseases(inhabitant), {[ESCALATED_DISEASE] = true}, "they keep the one case they had")
+        Assert.equals(recorded[DomainEvent.diseased], {}, "no new case")
+        assert_counts_match(group)
+    end,
+    add_follow_up_diseases,
+    function()
+        stop_recording()
+        remove_follow_up_diseases()
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.new with disease counts %s for 4 people",
+    "groups",
+    {
+        {{[HEALTHY] = 1, [SIMPLE_DISEASE] = 2, [IMMUNITY_DISEASE] = 1}, 0, name = "counts that fit give nobody two"},
+        {{[HEALTHY] = 0, [SIMPLE_DISEASE] = 3, [IMMUNITY_DISEASE] = 3}, 2, name = "overlapping counts"},
+        {{[HEALTHY] = 0, [SIMPLE_DISEASE] = 3, [IMMUNITY_DISEASE] = 2}, 1, name = "one case too many"},
+        {{[HEALTHY] = 0, [SIMPLE_DISEASE] = 4, [IMMUNITY_DISEASE] = 4}, 4, name = "everyone has both"},
+    },
+    function(diseases, expected_several)
+        local group = InhabitantGroup.new(TEST_CASTE, 4, nil, nil, nil, Table.copy(diseases))
+
+        Assert.equals(group[EK.diseases][SIMPLE_DISEASE], diseases[SIMPLE_DISEASE])
+        Assert.equals(group[EK.diseases][IMMUNITY_DISEASE], diseases[IMMUNITY_DISEASE])
+        Assert.equals(count_people(group, Inhabitant.has_several_diseases), expected_several)
+        assert_counts_match(group)
+    end
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.migrate_to_disease_sets turns single diseases into sets",
+    "groups",
+    function()
+        local group = group_of({
+            {0, Gender.fale, SIMPLE_DISEASE},
+            {0, Gender.fale, HEALTHY},
+            {0, Gender.fale, {SIMPLE_DISEASE, IMMUNITY_DISEASE}}
+        })
+        local people = group[EK.people]
+        -- the old format: a single disease id, HEALTHY for healthy people
+        people[1][Inhabitant.DISEASES] = SIMPLE_DISEASE
+        people[2][Inhabitant.DISEASES] = HEALTHY
+
+        InhabitantGroup.migrate_to_disease_sets(group)
+
+        Assert.equals(Inhabitant.get_diseases(people[1]), {[SIMPLE_DISEASE] = true})
+        Assert.is_nil(Inhabitant.get_diseases(people[2]))
+        Assert.equals(Inhabitant.get_diseases(people[3]), {[SIMPLE_DISEASE] = true, [IMMUNITY_DISEASE] = true}, "sets stay")
+        assert_counts_match(group)
+    end
+)
+
+-- diseases with work effectivities, registered for the tests that use them
+local WORK_DISEASES = {[99921] = 0.5, [99922] = 0.5, [99923] = 1.5, [99924] = 1.3, [99925] = 0}
+
+local function add_work_diseases()
+    for disease_id, work_effectivity in pairs(WORK_DISEASES) do
+        Diseases.values[disease_id] = {name = "test-disease-work-" .. disease_id, work_effectivity = work_effectivity}
+    end
+end
+
+local function remove_work_diseases()
+    for disease_id in pairs(WORK_DISEASES) do
+        Diseases.values[disease_id] = nil
+    end
+end
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Inhabitant.get_work_effectivity of %s is %s",
+    "groups",
+    {
+        {{}, 1, name = "healthy"},
+        {{99921}, 0.5, name = "one disease"},
+        {{99921, 99922}, 0.25, name = "two sicknesses multiply"},
+        {{99923, 99921}, 0.75, name = "overdrive and sickness multiply"},
+        {{99923, 99924}, 1.5, name = "overdrives don't stack beyond the highest"},
+        {{99923, 99925}, 0, name = "unfit for work stays unfit"},
+    },
+    function(disease_ids, expected)
+        local inhabitant = Inhabitant.new(0, Gender.fale, disease_set(disease_ids))
+
+        Assert.is_number_close(Inhabitant.get_work_effectivity(inhabitant), expected, 1e-9)
+    end,
+    add_work_diseases,
+    remove_work_diseases
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.get_manpower: %s",
+    "groups",
+    {
+        {{HEALTHY, HEALTHY}, 2, name = "everyone healthy"},
+        {{HEALTHY, 99921, 99923}, 3, name = "one disease each"},
+        {{HEALTHY, 99921, {99921, 99922}, {99923, 99924}}, 3.25, name = "several diseases"},
+        {{}, 0, name = "nobody"},
+    },
+    function(diseases, expected)
+        local people_data = {}
+        for i, disease in pairs(diseases) do
+            people_data[i] = {0, Gender.fale, disease}
+        end
+        local group = group_of(people_data)
+
+        Assert.is_number_close(InhabitantGroup.get_manpower(group), expected, 1e-9)
+    end,
+    add_work_diseases,
+    remove_work_diseases
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Inhabitant disease checks for %s",
+    "groups",
+    {
+        {HEALTHY, true, false, false, false},
+        {SIMPLE_DISEASE, false, true, true, false},
+        {IMMUNITY_DISEASE, false, false, false, false, name = "another disease"},
+        {{IMMUNITY_DISEASE, SIMPLE_DISEASE}, false, true, true, true, name = "several diseases"},
+    },
+    function(disease, healthy, has_simple, has_any, several)
+        local inhabitant = Inhabitant.new(0, Gender.fale, disease_set(disease))
+
+        Assert.equals(Inhabitant.is_healthy(inhabitant), healthy, "is_healthy")
+        Assert.equals(Inhabitant.has_disease(inhabitant, SIMPLE_DISEASE), has_simple, "has_disease")
+        Assert.equals(Inhabitant.has_any_disease(inhabitant, {[SIMPLE_DISEASE] = true, [99999] = true}), has_any, "has_any_disease")
+        Assert.equals(Inhabitant.has_several_diseases(inhabitant), several, "has_several_diseases")
+    end
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Inhabitant immunity checks for %s with %s",
+    "groups",
+    {
+        {HEALTHY, nil, false, true, name = "healthy, not immune"},
+        {HEALTHY, {[IMMUNITY_DISEASE] = RECOVERED}, true, false, name = "healthy, immune"},
+        {HEALTHY, {[SIMPLE_DISEASE] = RECOVERED}, false, true, name = "immune to another disease"},
+        {SIMPLE_DISEASE, nil, false, true, name = "sick with another disease"},
+        {IMMUNITY_DISEASE, nil, false, false, name = "has the disease"},
+    },
+    function(disease, immunities, immune, susceptible)
+        local inhabitant = Inhabitant.new(0, Gender.fale, disease_set(disease), immunities)
+
+        Assert.equals(Inhabitant.is_immune(inhabitant, IMMUNITY_DISEASE), immune, "is_immune")
+        Assert.equals(Inhabitant.is_susceptible(inhabitant, IMMUNITY_DISEASE), susceptible, "is_susceptible")
+    end
+)
+
+---------------------------------------------------------------------------------------------------
+-- << stages of a disease >>
+
+-- three stages of one disease, registered for the tests that use them
+local STAGE_1 = 99931
+local STAGE_2 = 99932
+local STAGE_3 = 99933
+
+local function add_stage_diseases()
+    for stage, disease_id in pairs({STAGE_1, STAGE_2, STAGE_3}) do
+        Diseases.values[disease_id] = {
+            name = "test-disease-stage-" .. stage,
+            work_effectivity = 0,
+            staged_disease = "test-stages",
+            stage = stage
+        }
+    end
+end
+
+local function remove_stage_diseases()
+    Diseases.values[STAGE_1] = nil
+    Diseases.values[STAGE_2] = nil
+    Diseases.values[STAGE_3] = nil
+end
+
+Tirislib.Testing.add_parameterized_test_case(
+    "InhabitantGroup.make_people_sick with %s, catching %s",
+    "groups",
+    {
+        {{STAGE_1}, STAGE_2, {STAGE_2}, 1, name = "a worse stage replaces the milder one"},
+        {{STAGE_1}, STAGE_3, {STAGE_3}, 1, name = "skipping a stage"},
+        {{STAGE_2}, STAGE_2, {STAGE_2}, 0, name = "the same stage doesn't take hold"},
+        {{STAGE_3}, STAGE_1, {STAGE_3}, 0, name = "a milder stage doesn't take hold"},
+        {{SIMPLE_DISEASE, STAGE_1}, STAGE_2, {SIMPLE_DISEASE, STAGE_2}, 1, name = "other diseases stay"},
+        {{SIMPLE_DISEASE}, STAGE_2, {SIMPLE_DISEASE, STAGE_2}, 1, name = "first stage on top of another disease"},
+    },
+    function(before, caught, after, expected_sickened)
+        local group = group_of({{0, Gender.fale, before}, {0, Gender.fale, HEALTHY}})
+        local inhabitant = group[EK.people][1]
+
+        Assert.equals(Inhabitant.is_susceptible(inhabitant, caught), expected_sickened == 1, "is_susceptible")
+        Assert.equals(InhabitantGroup.make_people_sick(group, {inhabitant}, caught, DiseasedCause.debug), expected_sickened)
+        Assert.equals(Inhabitant.get_diseases(inhabitant), disease_set(after))
+        assert_counts_match(group)
+    end,
+    add_stage_diseases,
+    remove_stage_diseases
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.make_sick with a worse stage replaces the milder stages in the house",
+    "groups",
+    function()
+        local group = group_of({
+            {0, Gender.fale, STAGE_1},
+            {0, Gender.fale, STAGE_3},
+            {0, Gender.fale, HEALTHY}
+        })
+
+        Assert.equals(InhabitantGroup.make_sick(group, STAGE_2, 3, DiseasedCause.debug), 2, "the one with stage 3 stays as they are")
+        Assert.equals(group[EK.diseases], {[HEALTHY] = 0, [STAGE_2] = 2, [STAGE_3] = 1})
+        assert_counts_match(group)
+    end,
+    add_stage_diseases,
+    remove_stage_diseases
+)
+
+Tirislib.Testing.add_test_case(
+    "InhabitantGroup.new gives nobody two stages of a disease",
+    "groups",
+    function()
+        local group = InhabitantGroup.new(TEST_CASTE, 2, nil, nil, nil, {[HEALTHY] = 0, [STAGE_1] = 2, [STAGE_2] = 2})
+
+        Assert.equals(count_people(group, Inhabitant.has_several_diseases), 0)
+        assert_counts_match(group)
+    end,
+    add_stage_diseases,
+    remove_stage_diseases
+)
+
+Tirislib.Testing.add_parameterized_test_case(
+    "Inhabitant.get_same_disease of %s for %s is %s",
+    "groups",
+    {
+        {HEALTHY, STAGE_2, nil, name = "healthy"},
+        {{SIMPLE_DISEASE}, STAGE_2, nil, name = "another disease"},
+        {{SIMPLE_DISEASE, STAGE_3}, STAGE_2, STAGE_3, name = "another stage"},
+        {{STAGE_2}, STAGE_2, STAGE_2, name = "the same stage"},
+        {{SIMPLE_DISEASE}, SIMPLE_DISEASE, SIMPLE_DISEASE, name = "the same disease without stages"},
+    },
+    function(diseases, disease_id, expected)
+        local inhabitant = Inhabitant.new(0, Gender.fale, disease_set(diseases))
+
+        Assert.equals(Inhabitant.get_same_disease(inhabitant, disease_id), expected)
+    end,
+    add_stage_diseases,
+    remove_stage_diseases
 )

@@ -190,6 +190,22 @@ function Inhabitants.migrate_to_people()
     end
 end
 
+--- Turns the people of saves from when an inhabitant could only have one disease into people with a set of
+--- diseases. Only saves made on the develop branch between both changes have such people; for all others it does
+--- nothing.<br>
+--- Called by the 0.4.0-several-diseases migration script, so it only uses storage.
+function Inhabitants.migrate_to_disease_sets()
+    for _, entry in pairs(storage.register) do
+        if entry[EK.diseases] then
+            InhabitantGroup.migrate_to_disease_sets(entry)
+        end
+    end
+
+    for _, group in pairs(storage.homeless) do
+        InhabitantGroup.migrate_to_disease_sets(group)
+    end
+end
+
 --- Sets local references during on_load
 function Inhabitants.load()
     set_locals()

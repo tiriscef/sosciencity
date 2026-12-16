@@ -5,7 +5,6 @@ local HappinessFactor = require("enums.happiness-factor")
 local WarningType = require("enums.warning-type")
 
 local Castes = require("constants.castes")
-local Diseases = require("constants.diseases")
 local Housing = require("constants.housing")
 
 local DiseaseGroup = require("domain.groups.disease-group")
@@ -21,7 +20,6 @@ local Technologies = require("classes.technologies")
 local Communication = require("classes.communication")
 
 local castes = Castes.values
-local disease_values = Diseases.values
 local Utils = Tirislib.Utils
 local Tables = Tirislib.Tables
 local map_range = Utils.map_range
@@ -241,12 +239,7 @@ local function update_housing_census(entry, moving_still)
 
     local caste = castes[caste_id]
     local efficiency = Technologies.get_caste_efficiency_multiplier(caste_id)
-    local manpower = entry[EK.diseases][HEALTHY]
-    for disease, count in pairs(entry[EK.diseases]) do
-        if disease ~= HEALTHY then
-            manpower = manpower + count * disease_values[disease].work_effectivity
-        end
-    end
+    local manpower = InhabitantGroup.get_manpower(entry)
 
     -- moving inhabitants provide no caste points; scale manpower proportionally
     if (moving_still or 0) > 0 and inhabitants > 0 then

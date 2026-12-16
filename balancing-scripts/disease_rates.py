@@ -16,6 +16,9 @@ Model:
   the workplaces of the employed ones (an average job, as if there was one of every workplace).
 - Food poisoning and waterborne diseases come from the diet's average poisoning risk (--food-risk) and the
   contamination of the drinking water (--water), the same for every house.
+- Several diseases: without treatment every disease is an independent share (cases * natural recovery), and
+  sick huwans catch further diseases like healthy ones. That gives the share with several diseases at once.
+  The stages of one disease (Diseases.stages in constants/diseases.lua) count as one disease.
 - Bed demand is the bed-minutes those cases need per minute, assuming every treatable case gets a bed
   right away. That's an upper bound: natural recovery only cuts it short for patients who wait.
   Complications of treatments are added (one level deep); escalations are left out, because they only
@@ -27,7 +30,8 @@ Contagion model (--contagion), re-implements SocialEnvironment.spread_infections
 and InhabitantGroup.make_sick in domain/groups/inhabitant-group.lua:
 - A house has K * V^EXPONENT social meetings per minute (V = inhabitants * caste social coefficient of its
   social environment; K and EXPONENT from the meeting constants in constants/inhabitants.lua). Per meeting, every sick huwan infects with the disease's contagiousness, and the
-  infection lands with the chance susceptible / healthy. So per sick huwan: beta = meetings * contagiousness.
+  infection hits someone who doesn't have the disease yet (sick with other diseases or not) and lands with the
+  chance susceptible / (susceptible + immune). So per sick huwan: beta = meetings * contagiousness.
 - That gives an SIR model where the success chance is S / (S + R), not S / N:
       dS = -beta*I*S/(S+R) + w*R,  dI = beta*I*S/(S+R) - gamma*I,  dR = gamma*I - w*R
   with gamma = 1 / natural recovery, w = 1 / immunity duration and R0 = beta / gamma.
@@ -102,7 +106,15 @@ def parse_diseases():
             "contagiousness": field(r"contagiousness = ([\d.]+)", float),
             "immunity_minutes": evaluate_time(immunity) / TICKS_PER_MINUTE if immunity else None,
             "vaccine_immunity_minutes": evaluate_time(vaccine_immunity) / TICKS_PER_MINUTE if vaccine_immunity else None,
+            "staged_disease": None,
         }
+
+    # stages of one disease (Diseases.stages): a huwan has at most one of them
+    block = src[src.index("Diseases.stages = {") :]
+    block = block[: block.index("\n}\n")]
+    for staged_disease, names in re.findall(r"(\w+) = \{([^}]*)\}", block):
+        for name in re.findall(r'"([\w-]+)"', names):
+            diseases[name]["staged_disease"] = staged_disease
     return diseases
 
 
@@ -226,6 +238,32 @@ def bed_demand(cases, diseases, speed):
     return demand
 
 
+def sick_shares(cases, diseases, population):
+    """Share of the population that is sick and that has several diseases at once, if nobody gets treated.
+
+    Every disease is a share p = cases per minute * natural recovery / population, independent of the others
+    (a huwan can catch further diseases while sick, InhabitantGroup.make_sick). The stages of one disease
+    (Diseases.stages) add up to one share, a huwan has at most one of them. Returns the sick share, the share
+    with two or more diseases and the diseases without natural recovery, which pile up without treatment and are
+    left out."""
+    shares = defaultdict(float)
+    chronic = []
+    for name, rate in cases.items():
+        recovery = diseases[name]["recovery_minutes"]
+        if not recovery:
+            chronic.append(name)
+            continue
+        shares[diseases[name]["staged_disease"] or name] += rate * recovery / population
+
+    healthy = 1.0
+    exactly_one = 0.0
+    for share in shares.values():
+        p = min(1.0, share)
+        exactly_one = exactly_one * (1 - p) + healthy * p
+        healthy *= 1 - p
+    return 1 - healthy, 1 - healthy - exactly_one, sorted(chronic)
+
+
 def city_cases(args, castes, base_rates, work_rates):
     category_rates = defaultdict(float)
     for caste_name in args.castes:
@@ -267,6 +305,14 @@ def print_city(args, castes, base_rates, categories, diseases, work_rates, speed
     print("Busy beds (upper bound: every treatable case gets a bed right away):")
     for kind, beds in sorted(demand.items(), key=lambda x: -x[1]):
         print(f"  {kind:<16} {beds:7.1f}   ({beds / population * 1000:.1f} per 1000 inhabitants)")
+    print()
+
+    sick, several, chronic = sick_shares(cases, diseases, population)
+    print("Without any treatment (no escalations, no contagion):")
+    print(f"  sick {sick:.1%}, with several diseases at once {several:.2%} ({several / sick:.1%} of the sick)"
+          if sick > 0 else "  nobody sick")
+    if chronic:
+        print(f"  left out, no natural recovery: {', '.join(chronic)}")
     print()
 
     print("Busy beds per 1000 inhabitants, general medicine / all wards, by health (rows) and sanity (columns):")

@@ -33,6 +33,8 @@ local coin_flips = Tirislib.Utils.coin_flips
 local occurrence_probability = Tirislib.Utils.occurrence_probability
 local new_inhabitant = Inhabitant.new
 local is_susceptible = Inhabitant.is_susceptible
+local get_work_effectivity = Inhabitant.get_work_effectivity
+local get_same_disease = Inhabitant.get_same_disease
 local get_frailty = AgeGroup.get_frailty
 
 --- Object class for holding groups of inhabitants.<br>
@@ -45,7 +47,7 @@ local InhabitantGroup = {}
 local HEALTHY = DiseaseGroup.HEALTHY
 local HATCH_DAY = Inhabitant.HATCH_DAY
 local GENDER = Inhabitant.GENDER
-local DISEASE = Inhabitant.DISEASE
+local DISEASES = Inhabitant.DISEASES
 local IMMUNITIES = Inhabitant.IMMUNITIES
 local KIND_NAMES = ImmunityGroup.kind_names
 local KIND_IDS = ImmunityGroup.kind_ids
@@ -70,7 +72,15 @@ end
 
 --- Adds the inhabitant to the count tables of the group.
 local function count_in(group, inhabitant)
-    increment(group[EK.diseases], inhabitant[DISEASE])
+    local disease_counts = group[EK.diseases]
+    local diseases = inhabitant[DISEASES]
+    if diseases then
+        for disease_id in pairs(diseases) do
+            increment(disease_counts, disease_id)
+        end
+    else
+        disease_counts[HEALTHY] = disease_counts[HEALTHY] + 1
+    end
     local genders = group[EK.genders]
     local gender = inhabitant[GENDER]
     genders[gender] = genders[gender] + 1
@@ -87,12 +97,14 @@ end
 
 --- Removes the inhabitant from the count tables of the group.
 local function count_out(group, inhabitant)
-    local diseases = group[EK.diseases]
-    local disease = inhabitant[DISEASE]
-    if disease == HEALTHY then
-        diseases[HEALTHY] = diseases[HEALTHY] - 1
+    local disease_counts = group[EK.diseases]
+    local diseases = inhabitant[DISEASES]
+    if diseases then
+        for disease_id in pairs(diseases) do
+            decrement(disease_counts, disease_id)
+        end
     else
-        decrement(diseases, disease)
+        disease_counts[HEALTHY] = disease_counts[HEALTHY] - 1
     end
     local genders = group[EK.genders]
     local gender = inhabitant[GENDER]
@@ -147,17 +159,34 @@ local function remove_people(group, removed)
     group[EK.inhabitants] = kept
 end
 
---- Changes the disease of an inhabitant of the group.
-local function set_disease(group, inhabitant, disease_id)
-    local diseases = group[EK.diseases]
-    local before = inhabitant[DISEASE]
-    if before == HEALTHY then
-        diseases[HEALTHY] = diseases[HEALTHY] - 1
-    else
-        decrement(diseases, before)
+--- Takes the given disease from an inhabitant of the group. They must have it.
+local function remove_disease(group, inhabitant, disease_id)
+    local disease_counts = group[EK.diseases]
+    local diseases = inhabitant[DISEASES]
+    diseases[disease_id] = nil
+    decrement(disease_counts, disease_id)
+    if next(diseases) == nil then
+        inhabitant[DISEASES] = nil
+        disease_counts[HEALTHY] = disease_counts[HEALTHY] + 1
     end
-    inhabitant[DISEASE] = disease_id
-    increment(diseases, disease_id)
+end
+
+--- Gives an inhabitant of the group the given disease, replacing a milder stage of it. They must be susceptible.
+local function add_disease(group, inhabitant, disease_id)
+    local milder_stage = get_same_disease(inhabitant, disease_id)
+    if milder_stage then
+        remove_disease(group, inhabitant, milder_stage)
+    end
+
+    local disease_counts = group[EK.diseases]
+    local diseases = inhabitant[DISEASES]
+    if not diseases then
+        diseases = {}
+        inhabitant[DISEASES] = diseases
+        disease_counts[HEALTHY] = disease_counts[HEALTHY] - 1
+    end
+    diseases[disease_id] = true
+    increment(disease_counts, disease_id)
 end
 
 --- Gives an inhabitant of the group the given kind of immunity, unless they are already immune.
@@ -312,7 +341,8 @@ end
 
 --- Adds the given count of new people to the group, drawn from the given count tables. Genders and ages are
 --- paired randomly, diseases distributed by frailty go mostly to the old, other diseases and immunities to random
---- people. Nobody gets immunity to their own disease. Counts that don't fit the people are dropped.
+--- people. Diseases go to healthy people first; only when there aren't enough, people get several. Nobody gets
+--- immunity to their own disease. Counts that don't fit the people are dropped.
 --- @param group InhabitantGroup
 --- @param count integer
 --- @param diseases DiseaseGroup?
@@ -336,25 +366,33 @@ local function draw_people(group, count, diseases, genders, ages, immunities)
     end
 
     if diseases then
-        -- diseases distributed by frailty first, so the old are still there for them
-        local healthy = {}
-        for i = 1, count do
-            healthy[i] = people[i]
+        -- the cases go to healthy people first, so the people only get several diseases when the counts don't fit
+        -- otherwise; diseases distributed by frailty first, so the old are still there for them
+        local function give(candidates, disease_id)
+            for _, inhabitant in pairs(candidates) do
+                local inhabitant_diseases = inhabitant[DISEASES] or {}
+                inhabitant_diseases[disease_id] = true
+                inhabitant[DISEASES] = inhabitant_diseases
+            end
         end
 
         local function assign(disease_id, disease_count)
-            local candidates = pick_for_disease(group, healthy, disease_count, disease_id)
-            for _, inhabitant in pairs(candidates) do
-                inhabitant[DISEASE] = disease_id
-            end
-
-            local remaining = {}
+            local healthy = {}
+            local sick = {}
             for _, inhabitant in pairs(people) do
-                if inhabitant[DISEASE] == HEALTHY then
-                    remaining[#remaining + 1] = inhabitant
+                local inhabitant_diseases = inhabitant[DISEASES]
+                if not inhabitant_diseases then
+                    healthy[#healthy + 1] = inhabitant
+                elseif not get_same_disease(inhabitant, disease_id) then
+                    sick[#sick + 1] = inhabitant
                 end
             end
-            healthy = remaining
+
+            local rest = disease_count - #healthy
+            give(pick_for_disease(group, healthy, disease_count, disease_id), disease_id)
+            if rest > 0 then
+                give(pick_for_disease(group, sick, rest, disease_id), disease_id)
+            end
         end
 
         for disease_id, disease_count in pairs(diseases) do
@@ -377,7 +415,7 @@ local function draw_people(group, count, diseases, genders, ages, immunities)
             for disease_id, immune_count in pairs(counts) do
                 local candidates = {}
                 for _, inhabitant in pairs(people) do
-                    if inhabitant[DISEASE] ~= disease_id and not Inhabitant.is_immune(inhabitant, disease_id) then
+                    if is_susceptible(inhabitant, disease_id) then
                         candidates[#candidates + 1] = inhabitant
                     end
                 end
@@ -530,6 +568,24 @@ function InhabitantGroup.migrate_to_people(group)
     draw_people(group, count, diseases, genders, ages, immunities)
 end
 
+--- Turns the people of a group from when an inhabitant had a single disease id (DiseaseGroup.HEALTHY when
+--- healthy) into people with a set of diseases. The count tables keep their shape, so they stay as they are.
+--- Does nothing for groups without people or with people that already have sets.
+--- @param group InhabitantGroup
+function InhabitantGroup.migrate_to_disease_sets(group)
+    local people = group[EK.people]
+    if not people then
+        return
+    end
+
+    for _, inhabitant in pairs(people) do
+        local disease = inhabitant[DISEASES]
+        if type(disease) == "number" then
+            inhabitant[DISEASES] = (disease ~= HEALTHY) and {[disease] = true} or nil
+        end
+    end
+end
+
 ---------------------------------------------------------------------------------------------------
 -- << moving people >>
 
@@ -595,33 +651,109 @@ function InhabitantGroup.take(group, count)
     return from_people(group[EK.type], taken, group[EK.happiness], group[EK.health], group[EK.sanity])
 end
 
---- Takes random inhabitants with the given diseases out of the given InhabitantGroup, at most as many as there
---- are. Returns a new InhabitantGroup of the taken inhabitants.
+--- Returns the number of people of the group for whom the predicate is true.
 --- @param group InhabitantGroup
---- @param diseases DiseaseGroup count of people to take per disease (DiseaseGroup.HEALTHY for healthy ones)
---- @return InhabitantGroup
-function InhabitantGroup.take_with_diseases(group, diseases)
-    local candidates = {}
-    for disease_id, count in pairs(diseases) do
-        if count > 0 then
-            candidates[disease_id] = {}
-        end
+--- @param predicate fun(inhabitant: Inhabitant): boolean reads the inhabitant with the functions of Inhabitant
+--- @param limit integer? stops counting at this number
+--- @return integer
+function InhabitantGroup.count_matching(group, predicate, limit)
+    limit = limit or math.huge
+    local count = 0
+    if limit <= 0 then
+        return 0
     end
-
     for _, inhabitant in pairs(group[EK.people]) do
-        local list = candidates[inhabitant[DISEASE]]
-        if list then
-            list[#list + 1] = inhabitant
+        if predicate(inhabitant) then
+            count = count + 1
+            if count >= limit then
+                break
+            end
+        end
+    end
+    return count
+end
+
+local function compare_disease_combinations(a, b)
+    local ids_a, ids_b = a.disease_ids, b.disease_ids
+    if #ids_a ~= #ids_b then
+        return #ids_a < #ids_b
+    end
+    for i = 1, #ids_a do
+        if ids_a[i] ~= ids_b[i] then
+            return ids_a[i] < ids_b[i]
+        end
+    end
+    return false
+end
+
+--- Returns the sick people of the group grouped by the diseases they have, so everyone is counted once: an array
+--- of {disease_ids = sorted array of DiseaseIDs, count = integer}. Single diseases come first, then the
+--- combinations of two, three and so on, each ordered by their DiseaseIDs.
+--- @param group InhabitantGroup
+--- @return {disease_ids: DiseaseID[], count: integer}[]
+function InhabitantGroup.get_disease_combinations(group)
+    local disease_group = group[EK.diseases]
+    local healthy = DiseaseGroup.HEALTHY
+    local cases = 0
+    for disease_id, count in pairs(disease_group) do
+        if disease_id ~= healthy then
+            cases = cases + count
         end
     end
 
-    local taken = {}
-    for disease_id, list in pairs(candidates) do
-        for _, inhabitant in pairs(pick_random(list, diseases[disease_id])) do
-            taken[#taken + 1] = inhabitant
+    local combinations = {}
+    if cases == group[EK.inhabitants] - disease_group[healthy] then
+        -- nobody has more than one disease, the counts are enough
+        for disease_id, count in pairs(disease_group) do
+            if disease_id ~= healthy and count > 0 then
+                combinations[#combinations + 1] = {disease_ids = {disease_id}, count = count}
+            end
+        end
+    else
+        local by_key = {}
+        for _, inhabitant in pairs(group[EK.people]) do
+            local diseases = Inhabitant.get_diseases(inhabitant)
+            if diseases then
+                local disease_ids = {}
+                for disease_id in pairs(diseases) do
+                    disease_ids[#disease_ids + 1] = disease_id
+                end
+                sort(disease_ids)
+
+                local key = table.concat(disease_ids, ",")
+                local combination = by_key[key]
+                if combination then
+                    combination.count = combination.count + 1
+                else
+                    combination = {disease_ids = disease_ids, count = 1}
+                    by_key[key] = combination
+                    combinations[#combinations + 1] = combination
+                end
+            end
         end
     end
-    remove_people(group, taken)
+
+    sort(combinations, compare_disease_combinations)
+    return combinations
+end
+
+--- Takes the given number of random people for whom the predicate is true out of the given InhabitantGroup, at
+--- most as many as there are. Returns a new InhabitantGroup of the taken inhabitants.
+--- @param group InhabitantGroup
+--- @param predicate fun(inhabitant: Inhabitant): boolean reads the inhabitant with the functions of Inhabitant
+--- @param count integer
+--- @return InhabitantGroup
+function InhabitantGroup.take_matching(group, predicate, count)
+    local taken = {}
+    if count > 0 then
+        for _, inhabitant in pairs(group[EK.people]) do
+            if predicate(inhabitant) then
+                taken[#taken + 1] = inhabitant
+            end
+        end
+        pick_random(taken, count)
+        remove_people(group, taken)
+    end
 
     return from_people(group[EK.type], taken, group[EK.happiness], group[EK.health], group[EK.sanity])
 end
@@ -634,7 +766,7 @@ end
 function InhabitantGroup.take_youngest_healthy(group, count)
     local candidates = {}
     for _, inhabitant in pairs(group[EK.people]) do
-        if inhabitant[DISEASE] == HEALTHY then
+        if not inhabitant[DISEASES] then
             candidates[#candidates + 1] = inhabitant
         end
     end
@@ -670,8 +802,8 @@ function InhabitantGroup.get_frailty_onset(group)
 end
 
 --- Rolls which of the given people don't survive the given disease and takes them out of the group. They have to
---- be bookkept as healthy already, like the people InhabitantGroup.cure returns. The lethality rises with their
---- frailty. Emits the dead as a `died` domain event.
+--- be cured of it already, like the people InhabitantGroup.cure returns. The lethality rises with their frailty.
+--- Emits the dead as a `died` domain event.
 --- @param group InhabitantGroup
 --- @param people Inhabitant[] members of the group
 --- @param disease_id DiseaseID
@@ -769,9 +901,10 @@ end
 ---------------------------------------------------------------------------------------------------
 -- << diseases >>
 
---- Tries to make the given number of people sick with the given disease. The cases hit random healthy people,
---- mostly old ones for a disease distributed by frailty. Immune people that are hit don't get sick, the case
---- doesn't move on to someone else.
+--- Tries to make the given number of people sick with the given disease. The cases hit random people that
+--- don't have the disease yet, sick ones too, mostly old ones for a disease distributed by frailty. A worse stage
+--- of a disease replaces a milder one (see Diseases.stages). Immune people and people with a stage that is as bad
+--- or worse don't get sick when they are hit, the case doesn't move on to someone else.
 --- Returns the number of people that were actually sickened and emits them as a `diseased` domain event with the given cause.
 --- @param group InhabitantGroup
 --- @param disease_id DiseaseID
@@ -779,13 +912,14 @@ end
 --- @param cause DiseasedCause
 --- @return integer
 function InhabitantGroup.make_sick(group, disease_id, count, cause)
-    if count <= 0 or group[EK.diseases][HEALTHY] == 0 then
+    if count <= 0 or (group[EK.diseases][disease_id] or 0) >= group[EK.inhabitants] then
         return 0
     end
 
     local candidates = {}
     for _, inhabitant in pairs(group[EK.people]) do
-        if inhabitant[DISEASE] == HEALTHY then
+        local diseases = inhabitant[DISEASES]
+        if not (diseases and diseases[disease_id]) then
             candidates[#candidates + 1] = inhabitant
         end
     end
@@ -793,7 +927,7 @@ function InhabitantGroup.make_sick(group, disease_id, count, cause)
     local sickened = 0
     for _, inhabitant in pairs(pick_for_disease(group, candidates, count, disease_id)) do
         if is_susceptible(inhabitant, disease_id) then
-            set_disease(group, inhabitant, disease_id)
+            add_disease(group, inhabitant, disease_id)
             sickened = sickened + 1
         end
     end
@@ -806,7 +940,8 @@ function InhabitantGroup.make_sick(group, disease_id, count, cause)
 end
 local make_group_sick = InhabitantGroup.make_sick
 
---- Makes the given people of the group sick with the given disease, unless they are already sick or immune.
+--- Makes the given people of the group sick with the given disease, unless they already have it (or a stage that is
+--- as bad or worse) or are immune. A worse stage replaces a milder one.
 --- Returns the number of people that were actually sickened and emits them as a `diseased` domain event with the given cause.
 --- @param group InhabitantGroup
 --- @param people Inhabitant[] members of the group
@@ -817,7 +952,7 @@ function InhabitantGroup.make_people_sick(group, people, disease_id, cause)
     local sickened = 0
     for _, inhabitant in pairs(people) do
         if is_susceptible(inhabitant, disease_id) then
-            set_disease(group, inhabitant, disease_id)
+            add_disease(group, inhabitant, disease_id)
             sickened = sickened + 1
         end
     end
@@ -840,8 +975,8 @@ function InhabitantGroup.make_sick_randomly(group, disease_category, count, actu
     return DiseaseGroup.sicken_randomly(make_group_sick, group, disease_category, count, actual_count, cause)
 end
 
---- Cures the given number of random people of the given disease, at most as many as have it. Returns the cured
---- people and emits them as a `recovered` domain event with the given cause.<br>
+--- Cures the given number of random people of the given disease, at most as many as have it. Their other diseases
+--- stay. Returns the cured people and emits them as a `recovered` domain event with the given cause.<br>
 --- Only the disease goes away: a real recovery goes through InhabitantGroup.recover, which adds the follow-ups.
 --- @param group InhabitantGroup
 --- @param disease_id DiseaseID
@@ -855,14 +990,15 @@ function InhabitantGroup.cure(group, disease_id, count, cause)
 
     local candidates = {}
     for _, inhabitant in pairs(group[EK.people]) do
-        if inhabitant[DISEASE] == disease_id then
+        local diseases = inhabitant[DISEASES]
+        if diseases and diseases[disease_id] then
             candidates[#candidates + 1] = inhabitant
         end
     end
 
     local cured = pick_random(candidates, count)
     for _, inhabitant in pairs(cured) do
-        set_disease(group, inhabitant, HEALTHY)
+        remove_disease(group, inhabitant, disease_id)
     end
 
     if #cured > 0 then
@@ -909,10 +1045,29 @@ local function add_new_case(new_cases, cause, disease_id, inhabitant)
     people[#people + 1] = inhabitant
 end
 
---- Makes the people sick with the collected follow-up cases.
-local function apply_new_cases(group, new_cases)
+--- Makes the people sick with the collected follow-up cases.<br>
+--- With someone_died, people may have died of another disease since their case was collected: their cases are
+--- dropped, they're no longer members of the group.
+local function apply_new_cases(group, new_cases, someone_died)
+    local members
+    if someone_died and next(new_cases) then
+        members = {}
+        for _, inhabitant in pairs(group[EK.people]) do
+            members[inhabitant] = true
+        end
+    end
+
     for cause, cases in pairs(new_cases) do
         for disease_id, people in pairs(cases) do
+            if members then
+                local living = {}
+                for _, inhabitant in pairs(people) do
+                    if members[inhabitant] then
+                        living[#living + 1] = inhabitant
+                    end
+                end
+                people = living
+            end
             InhabitantGroup.make_people_sick(group, people, disease_id, cause)
         end
     end
@@ -929,6 +1084,7 @@ end
 --- @param cause RecoveryCause
 --- @param immortal boolean? nobody dies
 --- @param new_cases table<DiseasedCause, table<DiseaseID, Inhabitant[]>>
+--- @return integer dead_count
 local function apply_recovery_effects(group, disease_id, people, cause, immortal, new_cases)
     local disease = disease_values[disease_id]
     local treated = cause ~= RecoveryCause.natural
@@ -942,12 +1098,13 @@ local function apply_recovery_effects(group, disease_id, people, cause, immortal
     end
     -- the following effects cannot occur when the inhabitants died
     local survivors = people
+    local dead_count = 0
     if lethality and not immortal then
-        survivors = select(2, InhabitantGroup.take_deceased(group, people, disease_id, lethality))
+        dead_count, survivors = InhabitantGroup.take_deceased(group, people, disease_id, lethality)
     end
 
     if #survivors == 0 then
-        return
+        return dead_count
     end
 
     -- living through the disease grants immunity, even when it escalates
@@ -973,6 +1130,8 @@ local function apply_recovery_effects(group, disease_id, people, cause, immortal
     if special_effect then
         special_effect(group, survivors)
     end
+
+    return dead_count
 end
 
 --- Lets the given number of random people recover from the given disease, at most as many as have it, and applies
@@ -1000,7 +1159,8 @@ function InhabitantGroup.recover(group, disease_id, count, cause, immortal)
 end
 
 --- Rolls which sick people of the group recover on their own during the given ticks and lets them recover with
---- InhabitantGroup.recover's follow-ups. Diseases without a natural recovery time stay.
+--- InhabitantGroup.recover's follow-ups. Diseases without a natural recovery time stay. Every disease rolls on
+--- its own, so someone with several diseases can recover from (or die of) more than one in the same update.
 --- @param group InhabitantGroup
 --- @param delta_ticks integer
 --- @param immortal boolean? nobody dies of a disease
@@ -1024,13 +1184,15 @@ function InhabitantGroup.recover_naturally(group, delta_ticks, immortal)
         return
     end
 
-    -- the follow-up diseases start after everyone recovered, so nobody recovers from them in the same update
+    -- the follow-up diseases start after everyone recovered, so nobody recovers from them in the same update;
+    -- someone can die of a later disease in the loop after their follow-up case of an earlier one was collected
     local new_cases = {}
+    local dead_count = 0
     for disease_id, count in pairs(recoveries) do
         local people = InhabitantGroup.cure(group, disease_id, count, RecoveryCause.natural)
-        apply_recovery_effects(group, disease_id, people, RecoveryCause.natural, immortal, new_cases)
+        dead_count = dead_count + apply_recovery_effects(group, disease_id, people, RecoveryCause.natural, immortal, new_cases)
     end
-    apply_new_cases(group, new_cases)
+    apply_new_cases(group, new_cases, dead_count > 0)
 end
 
 ---------------------------------------------------------------------------------------------------
@@ -1089,7 +1251,7 @@ end
 
 --- Checks if the inhabitant is healthy and susceptible to at least one of the given diseases.
 local function could_use_vaccine(inhabitant, disease_ids)
-    if inhabitant[DISEASE] ~= HEALTHY then
+    if inhabitant[DISEASES] then
         return false
     end
     for _, disease_id in pairs(disease_ids) do
@@ -1178,6 +1340,40 @@ function InhabitantGroup.change_gender(group, inhabitant, gender)
     genders[before] = genders[before] - 1
     genders[gender] = genders[gender] + 1
     inhabitant[GENDER] = gender
+end
+
+--- Returns the number of inhabitants the group's caste points are based on: healthy inhabitants count fully,
+--- sick ones with the work effectivity of their diseases (see Inhabitant.get_work_effectivity).
+--- @param group InhabitantGroup
+--- @return number
+function InhabitantGroup.get_manpower(group)
+    local disease_counts = group[EK.diseases]
+    local healthy = disease_counts[HEALTHY]
+    local inhabitants = group[EK.inhabitants]
+    if healthy == inhabitants then
+        return inhabitants
+    end
+
+    -- as long as nobody has several diseases, the count tables are enough
+    local manpower = healthy
+    local cases = 0
+    for disease_id, count in pairs(disease_counts) do
+        if disease_id ~= HEALTHY then
+            manpower = manpower + count * disease_values[disease_id].work_effectivity
+            cases = cases + count
+        end
+    end
+    if cases == inhabitants - healthy then
+        return manpower
+    end
+
+    manpower = healthy
+    for _, inhabitant in pairs(group[EK.people]) do
+        if inhabitant[DISEASES] then
+            manpower = manpower + get_work_effectivity(inhabitant)
+        end
+    end
+    return manpower
 end
 
 --- Returns the total power demand of the given InhabitantGroup.

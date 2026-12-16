@@ -6,6 +6,8 @@ local disease_causes = Diseases.disease_causes
 
 --- Count table of the diseases of an InhabitantGroup: (disease_id, count of people)-pairs, with the healthy
 --- people under DiseaseGroup.HEALTHY. The healthy count always exists, even at 0; other diseases are nil at 0.<br>
+--- People can have several diseases and count under each of them, so the counts of the diseases can add up to
+--- more than the sick people. Those are `inhabitants - healthy`.<br>
 --- The InhabitantGroup keeps it up to date from its people, so only read it - change diseases through
 --- InhabitantGroup.make_sick and InhabitantGroup.cure.
 --- @class DiseaseGroup

@@ -9,6 +9,7 @@ local Diseases = require("constants.diseases")
 local Helpers = require("tests.integration.helpers")
 local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
+local Inhabitant = require("domain.groups.inhabitant")
 local Inventories = require("classes.inventories")
 local Inhabitants = require("classes.inhabitants")
 local Assert = Tirislib.Testing.Assert
@@ -128,7 +129,13 @@ Tirislib.Testing.add_test_case(
         InhabitantGroup.make_sick(entry, 1, 3, DiseasedCause.debug)
         InhabitantGroup.make_sick(entry, 2, 2, DiseasedCause.debug)
 
-        Assert.equals(diseases[DiseaseGroup.HEALTHY], 15, "healthy should be 15 after sickening 3+2")
+        -- disease 2 can also hit someone who has disease 1 already
+        local sick = InhabitantGroup.count_matching(entry, function(inhabitant)
+            return not Inhabitant.is_healthy(inhabitant)
+        end)
+        Assert.equals(diseases[DiseaseGroup.HEALTHY], 20 - sick, "healthy should be everyone who isn't sick")
+        Assert.greater_than(sick, 2, "at least the 3 with disease 1 are sick")
+        Assert.less_than(sick, 6, "at most 5 are sick")
         Assert.equals(diseases[1], 3, "disease 1 count should be 3")
         Assert.equals(diseases[2], 2, "disease 2 count should be 2")
 

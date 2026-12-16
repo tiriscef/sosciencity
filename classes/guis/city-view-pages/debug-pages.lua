@@ -13,13 +13,11 @@ local Gui = require("classes.gui")
 local CityView = require("classes.guis.city-view")
 local DebugWidgets = require("classes.guis.debug-widgets")
 local Elements = require("classes.guis.elements")
-local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
 local Inhabitants = require("classes.inhabitants")
 local Register = require("classes.register")
 
 local CONTEXT = "debug-broadcast"
-local HEALTHY = DiseaseGroup.HEALTHY
 
 local shuffle = Tirislib.Arrays.shuffle
 
@@ -118,7 +116,7 @@ local function gather_diseaseable_entries()
     local entries = {}
     for _, caste in pairs(Castes.all) do
         for _, entry in Register.iterate_type(caste.type) do
-            if entry[EK.diseases][HEALTHY] > 0 then
+            if entry[EK.inhabitants] > 0 then
                 entries[#entries + 1] = entry
             end
         end

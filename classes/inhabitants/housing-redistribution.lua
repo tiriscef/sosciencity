@@ -5,6 +5,7 @@ local Castes = require("constants.castes")
 local Housing = require("constants.housing")
 
 local DiseaseGroup = require("domain.groups.disease-group")
+local Inhabitant = require("domain.groups.inhabitant")
 local Inhabitants = require("classes.inhabitants")
 local HousingCore = require("classes.inhabitants.housing-core")
 local Technologies = require("classes.technologies")
@@ -70,7 +71,7 @@ function Inhabitants.passive_redistribution_pass()
                 take_idx = take_idx - 1
             else
                 local to_move = min(vacancy, take_house[EK.diseases][HEALTHY], budget)
-                local taken = take_from_house(take_house, to_move, {[HEALTHY] = to_move})
+                local taken = take_from_house(take_house, to_move, Inhabitant.is_healthy)
                 local added = add_to_house(fill_house, taken, MoveCause.passive_redistribution, true)
                 budget = budget - added
 

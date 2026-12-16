@@ -11,6 +11,7 @@ local Inhabitants = require("classes.inhabitants")
 local late_require = require("classes.late-require")
 local DiseaseGroup = require("domain.groups.disease-group")
 local InhabitantGroup = require("domain.groups.inhabitant-group")
+local Inhabitant = require("domain.groups.inhabitant")
 local HousingCore = require("classes.inhabitants.housing-core")
 local Technologies = require("classes.technologies")
 local Communication = require("classes.communication")
@@ -22,8 +23,9 @@ local try_get = Register.try_get
 local floor = math.floor
 local max = math.max
 local min = math.min
-local take_proportionally = Tirislib.Tables.take_proportionally
 local HEALTHY = DiseaseGroup.HEALTHY
+local is_healthy = Inhabitant.is_healthy
+local has_any_disease = Inhabitant.has_any_disease
 local disease_values = Diseases.values
 local transport_eligibility_threshold = InhabitantsConstants.transport_eligibility_threshold
 local moving_downtime = InhabitantsConstants.moving_downtime
@@ -196,13 +198,14 @@ end
 --- Takes inhabitants from a house, scaling moving cohorts proportionally.
 --- @param house Entry
 --- @param count integer
---- @param diseases DiseaseGroup? specific disease composition to take (nil for random inhabitants)
+--- @param predicate (fun(inhabitant: Inhabitant): boolean)? takes only people it's true for (nil for random
+--- inhabitants), at most as many as there are
 --- @return InhabitantGroup
-local function take_from_house(house, count, diseases)
+local function take_from_house(house, count, predicate)
     local total_before = house[EK.inhabitants]
     local taken_group
-    if diseases then
-        taken_group = InhabitantGroup.take_with_diseases(house, diseases)
+    if predicate then
+        taken_group = InhabitantGroup.take_matching(house, predicate, count)
     else
         taken_group = InhabitantGroup.take(house, count)
     end
@@ -304,7 +307,7 @@ function Inhabitants.pull_to_house(entry, all_sources)
         if healthy == 0 then goto continue end
 
         local to_take = min(healthy, capacity)
-        local taken_group = take_from_house(source, to_take, {[HEALTHY] = to_take})
+        local taken_group = take_from_house(source, to_take, is_healthy)
         local added = add_to_house(entry, taken_group, MoveCause.pull)
         pulled = pulled + added
         capacity = capacity - added
@@ -492,12 +495,54 @@ local function sanatorium_can_treat_disease(sanatorium, disease_id)
     return false
 end
 
---- Evicts all healthy inhabitants from a sanatorium to non-sanatorium free houses.
---- Healthy inhabitants that cannot be placed stay in the sanatorium.
+--- Returns a function that tells for a disease if any hospital neighbor of this sanatorium can treat it, and
+--- remembers the answers.
+--- @param sanatorium Entry
+--- @return fun(disease_id: DiseaseID): boolean
+local function treatability_lookup(sanatorium)
+    local known = {}
+    return function(disease_id)
+        local treatable = known[disease_id]
+        if treatable == nil then
+            treatable = sanatorium_can_treat_disease(sanatorium, disease_id)
+            known[disease_id] = treatable
+        end
+        return treatable
+    end
+end
+
+--- Returns the set of diseases in the given count table that the lookup says are treatable.
+--- @param diseases DiseaseGroup
+--- @param can_treat fun(disease_id: DiseaseID): boolean
+--- @return table<DiseaseID, boolean> treatable
+--- @return boolean all_treatable whether every disease of the table is treatable and nobody is healthy
+local function get_treatable_diseases(diseases, can_treat)
+    local treatable = {}
+    local all_treatable = diseases[HEALTHY] == 0
+    for disease_id, count in pairs(diseases) do
+        if disease_id ~= HEALTHY and count > 0 then
+            if can_treat(disease_id) then
+                treatable[disease_id] = true
+            else
+                all_treatable = false
+            end
+        end
+    end
+    return treatable, all_treatable
+end
+
+--- Evicts the inhabitants without a disease that the sanatorium can treat (the healthy ones and those whose
+--- diseases no hospital neighbor treats) to non-sanatorium free houses. Those that cannot be placed stay.
 --- @param entry Entry
-local function evict_healthy_from_sanatorium(entry)
-    local healthy = entry[EK.diseases][HEALTHY]
-    if healthy == 0 then return end
+local function evict_untreatable_from_sanatorium(entry)
+    local treatable, all_treatable = get_treatable_diseases(entry[EK.diseases], treatability_lookup(entry))
+    if all_treatable then return end
+
+    local function is_untreatable(inhabitant)
+        return not has_any_disease(inhabitant, treatable)
+    end
+    local evictable = InhabitantGroup.count_matching(entry, is_untreatable)
+    if evictable == 0 then return end
 
     local caste_id = entry[EK.type]
 
@@ -518,22 +563,22 @@ local function evict_healthy_from_sanatorium(entry)
 
     for _, house in query:iterate() do
         if house[EK.is_sanatorium] then break end
-        if healthy == 0 then break end
+        if evictable == 0 then break end
 
         local capacity = get_free_capacity(house)
         if capacity == 0 then goto next_house end
 
-        local to_move = min(healthy, capacity)
-        local taken = take_from_house(entry, to_move, {[HEALTHY] = to_move})
+        local to_move = min(evictable, capacity)
+        local taken = take_from_house(entry, to_move, is_untreatable)
         add_to_house(house, taken, MoveCause.sanatorium_eviction)
-        healthy = healthy - to_move
+        evictable = evictable - to_move
 
         ::next_house::
     end
 end
 
 --- Pulls sick, transport-eligible inhabitants from anywhere in the city to fill this sanatorium.
---- Only pulls diseases that hospital neighbors of this sanatorium can treat.
+--- Pulls everyone who has at least one disease that hospital neighbors of this sanatorium can treat.
 --- @param entry Entry
 local function pull_sick_to_sanatorium(entry)
     local free_capacity = get_free_capacity(entry)
@@ -541,6 +586,7 @@ local function pull_sick_to_sanatorium(entry)
 
     local caste_id = entry[EK.type]
     local eligible_houses = storage.transport_eligible_houses[caste_id]
+    local can_treat = treatability_lookup(entry)
 
     for unit_number in pairs(eligible_houses) do
         if free_capacity == 0 then break end
@@ -551,28 +597,16 @@ local function pull_sick_to_sanatorium(entry)
             goto next_house
         end
 
-        -- collect diseases this sanatorium can actually treat
-        local treatable_diseases = {}
-        local treatable_count = 0
-        for disease_id, count in pairs(source[EK.diseases]) do
-            if disease_id ~= HEALTHY and count > 0 then
-                if sanatorium_can_treat_disease(entry, disease_id) then
-                    treatable_diseases[disease_id] = count
-                    treatable_count = treatable_count + count
-                end
-            end
+        local treatable = get_treatable_diseases(source[EK.diseases], can_treat)
+        if next(treatable) == nil then goto next_house end
+
+        local function is_treatable(inhabitant)
+            return has_any_disease(inhabitant, treatable)
         end
+        local to_pull = InhabitantGroup.count_matching(source, is_treatable, free_capacity)
+        if to_pull == 0 then goto next_house end
 
-        if treatable_count == 0 then goto next_house end
-
-        local to_pull = min(treatable_count, free_capacity)
-
-        if to_pull < treatable_count then
-            -- split the free places among the diseases, so that exactly as many patients come as fit in
-            treatable_diseases = take_proportionally(treatable_diseases, to_pull, treatable_count)
-        end
-
-        local taken = take_from_house(source, to_pull, treatable_diseases)
+        local taken = take_from_house(source, to_pull, is_treatable)
         add_to_house(entry, taken, MoveCause.sanatorium_eviction)
 
         update_transport_eligible_status(source)
@@ -582,10 +616,10 @@ local function pull_sick_to_sanatorium(entry)
     end
 end
 
---- Runs sanatorium-specific behavior: evict healthy inhabitants, then pull transport-eligible sick ones.
+--- Runs sanatorium-specific behavior: evict the inhabitants it can't treat, then pull transport-eligible sick ones.
 --- Must be called at the beginning of update_house for sanatorium-flagged houses.
 --- @param entry Entry
 function Inhabitants.update_sanatorium(entry)
-    evict_healthy_from_sanatorium(entry)
+    evict_untreatable_from_sanatorium(entry)
     pull_sick_to_sanatorium(entry)
 end
