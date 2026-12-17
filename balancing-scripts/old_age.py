@@ -27,7 +27,7 @@ Model, per huwan of age a (nauvis days) in a house with health H and sanity S:
 - Survival from day a to a + 1: exp(-(sum of the death hazards)), deaths tracked by cause.
 - Population: births b per huwan per day, independent of age. The stable growth rate r solves the
   Euler-Lotka equation 1 = b * sum S(a) e^(-r a); the age pyramid is then S(a) e^(-r a).
-- Not modelled: hatching delay, egg limits, the one-disease-per-patient rule, waiting for a bed, infections.
+- Not modelled: hatching delay, egg limits, waiting for a bed, infections.
 
 Usage, from the mod folder:
     python3 balancing-scripts/old_age.py
