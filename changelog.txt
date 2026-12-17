@@ -1,7 +1,27 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.4.0
+Date: 2026.12.17
   Info:
     - Taught the mod object permanence: huwans now keep their age, gender and immunities when they move, instead of being re-rolled from statistics.
+
+  Features:
+    - Huwans can have several diseases at once.
+    - Sanatoriums keep recovered huwans and patients they can't treat at the moment for a small while instead of instantly pushing them out.
+
+  Minor Features:
+    - The City View opens with Alt+I or a button in the shortcut bar.
+    - The ICHD can filter by treatment and by cause.
+    - Tooltips and Factoriopedia show which buildings make scripted items like mold and blood bags.
+    - Added 'informational' recipes that explain blood donations and all compostable items.
+
+  Changes:
+    - Old age diseases strike huwans according to their frailty instead of always the oldest ones.
+    - Caste education takes the youngest healthy huwans as students.
+
+  Bugfixes:
+    - Fixed fishwhirls no longer spawning on Nauvis.
+    - Fixed huwans who are still settling in getting hired, and being shown as unemployed or on strike.
+    - Fixed the house view counting striking huwans and those settling in as sick.
 
 ---------------------------------------------------------------------------------------------------
 Version: 0.3.1
