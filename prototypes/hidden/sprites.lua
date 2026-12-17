@@ -1,3 +1,5 @@
+local Diseases = require("constants.diseases")
+
 local sprites_to_create = {
     "empty",
     "clockwork",
@@ -160,3 +162,15 @@ Tirislib.Prototype.create {
     mipmap_count = 2,
     flags = {"gui-icon"}
 }
+
+-- icons of the kinds of treatment a disease needs
+for _, treatment in pairs(Diseases.treatments) do
+    Tirislib.Prototype.create {
+        type = "sprite",
+        name = treatment.sprite,
+        filename = "__sosciencity-graphics__/graphics/utility/treatment-" .. treatment.name .. ".png",
+        size = 64,
+        scale = 0.5,
+        flags = {"gui-icon"}
+    }
+end

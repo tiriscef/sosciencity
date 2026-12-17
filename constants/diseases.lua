@@ -38,6 +38,7 @@ local Diseases = {}
 --- @field distributed_by_frailty boolean
 --- @field staged_disease string
 --- @field stage integer
+--- @field treatment integer key in Diseases.treatments
 --- @field is_test boolean
 
 --- Disease definitions<br>
@@ -70,6 +71,7 @@ local Diseases = {}
 --- set for every disease of the test block<br>
 --- **staged_disease:** the key in Diseases.stages when the disease is a stage of another one - set during postprocessing<br>
 --- **stage:** the severity of the stage, from 1 for the mildest - set during postprocessing<br>
+--- **treatment:** the key of the kind of treatment in Diseases.treatments - set during postprocessing<br>
 Diseases.values = {
     -- 1+: primarily accidents
     [1] = {
@@ -1424,6 +1426,70 @@ Diseases.stages = {
     burns = {"burnt-skin", "severe-burns"}
 }
 
+--- The kinds of treatment a disease can need, in the order the disease catalogue shows them.<br>
+--- **name:** names the sprite `sosciencity-treatment-<name>`<br>
+--- **facility:** the curing_facility of its diseases; nil for general medicine and the untreatable ones<br>
+--- **localised_name:** set during postprocessing for the facilities<br>
+--- **sprite:** sprite name - set during postprocessing<br>
+--- **icon:** rich text of the sprite - set during postprocessing
+Diseases.treatments = {
+    [1] = {name = "general-medicine", localised_name = {"sosciencity.general-medicine"}},
+    [2] = {name = "psych-ward", facility = Type.psych_ward},
+    [3] = {name = "intensive-care-unit", facility = Type.intensive_care_unit},
+    [4] = {name = "gene-clinic", facility = Type.gene_clinic},
+    [5] = {name = "not-treatable", localised_name = {"sosciencity.not-treatable"}}
+}
+
+local TREATMENT_GENERAL_MEDICINE = 1
+local TREATMENT_NOT_TREATABLE = 5
+
+--- The disease categories grouped by kind of cause, in the order the disease catalogue shows them.
+Diseases.category_groups = {
+    {
+        name = "daily-life",
+        categories = {
+            DiseaseCategory.health,
+            DiseaseCategory.sanity,
+            DiseaseCategory.accident,
+            DiseaseCategory.old_age,
+            DiseaseCategory.zoonosis
+        }
+    },
+    {
+        name = "supply",
+        categories = {
+            DiseaseCategory.malnutrition,
+            DiseaseCategory.dehydration,
+            DiseaseCategory.food_poisoning,
+            DiseaseCategory.waterborne
+        }
+    },
+    {
+        name = "work",
+        categories = {
+            DiseaseCategory.hard_work,
+            DiseaseCategory.moderate_work,
+            DiseaseCategory.office_work,
+            DiseaseCategory.fishing_hut,
+            DiseaseCategory.hunting_hut
+        }
+    },
+    {
+        name = "other-diseases",
+        categories = {
+            DiseaseCategory.escalation,
+            DiseaseCategory.complication,
+            DiseaseCategory.infection
+        }
+    },
+    {
+        name = "birth",
+        categories = {
+            DiseaseCategory.birth_defect
+        }
+    }
+}
+
 --- Death chance of treated cases for diseases that don't define a complication_lethality. Capped by the lethality,
 --- so diseases that can't kill untreated stay harmless when treated.
 Diseases.default_complication_lethality = 0.01
@@ -1434,12 +1500,42 @@ do
         return math.ceil(n * 100)
     end
 
-    local function get_localised_cure(disease)
+    local treatment_by_facility = {}
+    for id, treatment in pairs(Diseases.treatments) do
+        if treatment.facility then
+            treatment_by_facility[treatment.facility] = id
+            treatment.localised_name = Types.definitions[treatment.facility].localised_name
+        end
+        treatment.sprite = "sosciencity-treatment-" .. treatment.name
+        treatment.icon = "[img=" .. treatment.sprite .. "]"
+    end
+
+    local function get_treatment(disease)
         if disease.is_treatable == false then
-            return {"sosciencity.not-curable"}
+            return TREATMENT_NOT_TREATABLE
+        end
+        if not disease.curing_facility then
+            return TREATMENT_GENERAL_MEDICINE
         end
 
-        local points = {{"sosciencity.cure-workload", disease.curing_workload}}
+        local treatment = treatment_by_facility[disease.curing_facility]
+        if not treatment then
+            error(string.format("Disease '%s' has a curing facility without a treatment entry.", disease.name))
+        end
+        return treatment
+    end
+
+    local function get_localised_cure(disease)
+        local treatment = Diseases.treatments[disease.treatment]
+
+        if disease.is_treatable == false then
+            return {"sosciencity.not-curable", treatment.icon}
+        end
+
+        local points = {
+            {"sosciencity.treated-in", treatment.icon, treatment.localised_name},
+            {"sosciencity.cure-workload", disease.curing_workload}
+        }
 
         if disease.cure_items then
             points[#points + 1] = {
@@ -1452,13 +1548,6 @@ do
                     ):to_array(),
                     ", "
                 )
-            }
-        end
-
-        if disease.curing_facility then
-            points[#points + 1] = {
-                "sosciencity.cure-facility",
-                Types.definitions[disease.curing_facility].localised_name
             }
         end
 
@@ -1566,6 +1655,7 @@ do
         end
 
         disease.localised_name = disease.is_test and disease.name or {"disease-name." .. disease.name}
+        disease.treatment = get_treatment(disease)
         disease.localised_description = get_localised_description(disease)
         disease.id = id
 

@@ -1,5 +1,3 @@
-local DiseaseCategory = require("enums.disease-category")
-
 local Diseases = require("constants.diseases")
 local Food = require("constants.food")
 
@@ -98,48 +96,80 @@ CityView.add_page {
     end
 }
 
-local function fill_disease_catalogue(container, filter)
-    local filtered_content = Tirislib.Luaq.from(Diseases.values)
-    if filter then
-        filtered_content:where(filter)
-    end
+local CATALOGUE = "disease-catalogue"
 
-    local list = container.ichd
+--- Fills the disease list of the given player's catalogue with the diseases that pass its filters.
+--- The filters are kept in the tags of the list: the selected treatment and the selected category, both optional.
+--- @param player_id integer
+local function fill_disease_catalogue(player_id)
+    local list = Gui.get_element(CATALOGUE, "list", player_id)
+    local filters = list.tags
+    local treatment = filters.treatment
+    local category_diseases = filters.category and Diseases.categories[filters.category]
+
     list.clear()
-    for _, disease in filtered_content:pairs() do
-        list.add {
-            type = "label",
-            caption = disease.localised_description,
-            style = "sosciencity_paragraph"
-        }
+    for id, disease in pairs(Diseases.values) do
+        if (not treatment or disease.treatment == treatment)
+            and (not category_diseases or category_diseases[id] ~= nil) then
+            local disease_treatment = Diseases.treatments[disease.treatment]
+            local row = list.add {type = "flow", direction = "horizontal"}
+            row.add {
+                type = "sprite",
+                sprite = disease_treatment.sprite,
+                tooltip = disease_treatment.localised_name
+            }
+            row.add {
+                type = "label",
+                caption = disease.localised_description,
+                style = "sosciencity_paragraph"
+            }
+        end
     end
 end
 
+--- Toggles one filter button. Each filter (treatment or category) has at most one selected button.
 Gui.set_click_handler(
     "filter_ichd",
     function(event)
-        local button = event.element
-        local tags = button.tags
+        local player_id = event.player_index
+        local tags = event.element.tags
+        local filter = tags.filter
+        local value = tags.value
 
-        local is_checked = not button.toggled
-        button.toggled = is_checked
+        local list = Gui.get_element(CATALOGUE, "list", player_id)
+        local filters = list.tags
+        local previous = filters[filter]
 
-        local flow = button.parent
-        for name in pairs(DiseaseCategory) do
-            if name ~= tags.category_name then
-                flow[name].toggled = false
-            end
+        if previous then
+            Gui.get_element(CATALOGUE, filter .. previous, player_id).toggled = false
         end
+        if previous == value then
+            filters[filter] = nil
+        else
+            filters[filter] = value
+            event.element.toggled = true
+        end
+        list.tags = filters
 
-        local category = tags.category
-        fill_disease_catalogue(
-            flow.parent,
-            is_checked and function(_, disease)
-                    return Diseases.categories[category][disease.id] ~= nil
-                end or nil
-        )
+        fill_disease_catalogue(player_id)
     end
 )
+
+local function add_filter_button(parent, filter, value, caption, tooltip)
+    local button =
+        parent.add {
+        type = "button",
+        caption = caption,
+        tooltip = tooltip,
+        tags = {
+            sosciencity_gui_event = "filter_ichd",
+            filter = filter,
+            value = value
+        },
+        style = "sosciencity_sortable_list_head"
+    }
+    Gui.register_element(button, CATALOGUE, filter .. value, parent.player_index)
+end
 
 CityView.add_page {
     name = "diseases",
@@ -148,38 +178,65 @@ CityView.add_page {
     creator = function(container)
         Elements.Label.heading_1(container, {"city-view.ICHD"})
         Elements.Label.paragraph(container, {"city-view.ICHD-intro"})
-        Elements.Label.heading_3(container, {"city-view.filter-by-category"})
 
-        local filter_flow =
+        Elements.Label.heading_3(container, {"city-view.filter-by-treatment"})
+        local treatment_filters =
             container.add {
             type = "table",
-            name = "filters",
-            column_count = 7
+            column_count = #Diseases.treatments
         }
-
-        for name, id in pairs(DiseaseCategory) do
-            filter_flow.add {
-                type = "button",
-                name = name,
-                caption = Locale.disease_category(id),
-                tooltip = Locale.disease_category_description(id),
-                tags = {
-                    sosciencity_gui_event = "filter_ichd",
-                    category = id,
-                    category_name = name
-                },
-                style = "sosciencity_sortable_list_head"
-            }
+        for id, treatment in pairs(Diseases.treatments) do
+            add_filter_button(
+                treatment_filters,
+                "treatment",
+                id,
+                {"", treatment.icon, " ", treatment.localised_name},
+                {"treatment-description." .. treatment.name}
+            )
         end
 
-        container.add {
+        Elements.Label.heading_3(container, {"city-view.filter-by-cause"})
+        local largest_group = 0
+        for _, group in pairs(Diseases.category_groups) do
+            largest_group = math.max(largest_group, #group.categories)
+        end
+        local category_filters =
+            container.add {
             type = "table",
-            name = "ichd",
-            column_count = 1,
-            style = "sosciencity_sortable_list"
+            column_count = 1 + largest_group
         }
+        for _, group in pairs(Diseases.category_groups) do
+            local group_label =
+                category_filters.add {
+                type = "label",
+                caption = {"disease-category-group." .. group.name}
+            }
+            group_label.style.font = "default-bold"
 
-        fill_disease_catalogue(container)
+            for _, category in pairs(group.categories) do
+                add_filter_button(
+                    category_filters,
+                    "category",
+                    category,
+                    Locale.disease_category(category),
+                    Locale.disease_category_description(category)
+                )
+            end
+            for _ = #group.categories + 1, largest_group do
+                category_filters.add {type = "empty-widget"}
+            end
+        end
+
+        local list =
+            container.add {
+            type = "table",
+            column_count = 1,
+            style = "sosciencity_sortable_list",
+            tags = {}
+        }
+        Gui.register_element(list, CATALOGUE, "list", container.player_index)
+
+        fill_disease_catalogue(container.player_index)
     end
 }
 
